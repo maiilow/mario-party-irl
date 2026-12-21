@@ -1,0 +1,50 @@
+// POST /api/action
+// Accepts any game action, dispatches it through the reducer, and saves the result.
+// Host-only actions require the HOST_PIN in the request body.
+// Player actions require a valid session token matching action.playerId.
+import { NextRequest, NextResponse } from 'next/server';
+import { dispatch } from '@/lib/reducer';
+import { loadStore, saveStore, getSession } from '@/lib/db';
+import type { Action } from '@/lib/game.types';
+
+// Actions only the host may send.
+const HOST_ACTIONS = new Set([
+  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'nextRound', 'skipTurn', 'undo',
+]);
+
+export async function POST(req: NextRequest) {
+  let body: { action: Action; pin?: string; token?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  const { action, pin, token } = body;
+  if (!action?.id || !action?.type) {
+    return NextResponse.json({ error: 'Missing action.id or action.type' }, { status: 400 });
+  }
+
+  // Authorization
+  if (HOST_ACTIONS.has(action.type)) {
+    if (!pin || pin !== process.env.HOST_PIN) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
+  } else if (action.type !== 'join') {
+    // Player action — session token must match action.playerId
+    if (!token) {
+      return NextResponse.json({ error: 'Missing session token' }, { status: 401 });
+    }
+    const sessionPlayerId = await getSession(token);
+    const actionPlayerId = (action as { playerId?: string }).playerId;
+    if (!sessionPlayerId || sessionPlayerId !== actionPlayerId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
+  }
+
+  const store = await loadStore();
+  const newStore = dispatch(store, action);
+  await saveStore(newStore);
+
+  return NextResponse.json({ ok: true, state: newStore.current });
+}
