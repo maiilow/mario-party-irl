@@ -1,0 +1,820 @@
+import {
+  type Action,
+  type GameState,
+  type GameStore,
+  type ItemId,
+  type LogEntry,
+  type PendingStep,
+  type Player,
+} from './game.types';
+import {
+  ALL_ITEM_IDS,
+  BOWSER_WHEEL,
+  CONFIG,
+  EVENTS,
+  ITEMS,
+  LUCKY_OUTCOMES,
+  MINIGAME_PAYOUT_OTHER,
+  MINIGAME_PAYOUTS,
+  TWO_TEAM_PAYOUTS,
+  YOSHI_EGG_OUTCOMES,
+  type BowserEventId,
+  type EventId,
+} from './game.config';
+import {
+  START_ID,
+  checkStarPass,
+  getSpace,
+  getStarSpot,
+  shopsPassedEnRoute,
+} from './board';
+
+// ─── Utility helpers ─────────────────────────────────────────────────────────
+
+function uid(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function clampCoins(n: number): number {
+  return Math.max(0, n);
+}
+
+function logEntry(
+  playerId: string | null,
+  description: string,
+  coinDelta?: number,
+  starDelta?: number,
+): LogEntry {
+  return { id: uid(), timestamp: Date.now(), playerId, description, coinDelta, starDelta };
+}
+
+/** Pick a random item from a weighted list. */
+function weightedPick<T extends { weight: number }>(items: readonly T[], rng: () => number): T {
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  let r = rng() * total;
+  for (const item of items) {
+    r -= item.weight;
+    if (r < 0) return item;
+  }
+  return items[items.length - 1];
+}
+
+/** Pick a random other player ID (excluding excludeId). */
+function pickOtherPlayer(state: GameState, excludeId: string, rng: () => number): string {
+  const others = state.turnOrder.filter(id => id !== excludeId);
+  return others[Math.floor(rng() * others.length)];
+}
+
+/** Pick a random star spot that is not the current one. */
+function pickOtherStarSpot(current: 1 | 2 | 3 | 4, rng: () => number): 1 | 2 | 3 | 4 {
+  const others = ([1, 2, 3, 4] as const).filter(s => s !== current);
+  return others[Math.floor(rng() * others.length)];
+}
+
+/** Give an item to a player. Returns updated state (coins not changed). */
+function giveItem(state: GameState, playerId: string, itemId: ItemId): GameState {
+  const p = state.players[playerId];
+  return setPlayer(state, { ...p, items: [...p.items, itemId] });
+}
+
+/** Pick a random item from the gift weight pool. */
+function pickRandomItem(rng: () => number): ItemId {
+  return weightedPick(
+    ALL_ITEM_IDS.map(id => ({ id, weight: ITEMS[id].giftWeight })),
+    rng,
+  ).id;
+}
+
+function setPlayer(state: GameState, player: Player): GameState {
+  return { ...state, players: { ...state.players, [player.id]: player } };
+}
+
+function addCoins(state: GameState, playerId: string, delta: number): GameState {
+  const p = state.players[playerId];
+  return setPlayer(state, { ...p, coins: clampCoins(p.coins + delta) });
+}
+
+function addLog(state: GameState, entry: LogEntry): GameState {
+  return { ...state, log: [entry, ...state.log] };
+}
+
+function enqueue(state: GameState, ...steps: PendingStep[]): GameState {
+  return { ...state, pendingQueue: [...state.pendingQueue, ...steps] };
+}
+
+function dequeueFirst(state: GameState): GameState {
+  return { ...state, pendingQueue: state.pendingQueue.slice(1) };
+}
+
+function prependQueue(state: GameState, ...steps: PendingStep[]): GameState {
+  return { ...state, pendingQueue: [...steps, ...state.pendingQueue] };
+}
+
+// ─── Initial state ────────────────────────────────────────────────────────────
+
+export function emptyState(): GameState {
+  return {
+    phase: 'lobby',
+    round: 1,
+    turnOrder: [],
+    turnIndex: 0,
+    starSpot: 1,
+    players: {},
+    pendingQueue: [],
+    log: [],
+    processedActionIds: [],
+  };
+}
+
+export function initialStore(): GameStore {
+  return { current: emptyState(), history: [] };
+}
+
+// ─── Turn management ─────────────────────────────────────────────────────────
+
+function advanceTurn(state: GameState): GameState {
+  const next = (state.turnIndex + 1) % state.turnOrder.length;
+  const isLastPlayerInRound = state.turnIndex === state.turnOrder.length - 1;
+
+  if (isLastPlayerInRound) {
+    return { ...state, turnIndex: 0, phase: 'minigame' };
+  }
+  return { ...state, turnIndex: next };
+}
+
+function currentPlayerId(state: GameState): string {
+  return state.turnOrder[state.turnIndex];
+}
+
+// ─── Space effects ────────────────────────────────────────────────────────────
+
+function applyCoinsSpace(state: GameState, playerId: string): GameState {
+  state = addCoins(state, playerId, CONFIG.coinsGain);
+  return addLog(state, logEntry(playerId, `+${CONFIG.coinsGain} coins`, CONFIG.coinsGain));
+}
+
+function applyLoseCoinsSpace(state: GameState, playerId: string): GameState {
+  state = addCoins(state, playerId, -CONFIG.coinsLoss);
+  return addLog(state, logEntry(playerId, `−${CONFIG.coinsLoss} coins`, -CONFIG.coinsLoss));
+}
+
+function applyGiftSpace(state: GameState, playerId: string, rng: () => number): GameState {
+  const p = state.players[playerId];
+  const item = pickRandomItem(rng);
+
+  if (p.items.length >= CONFIG.itemLimit) {
+    state = addLog(state, logEntry(playerId, `Gift space: would receive ${ITEMS[item].name} (choose swap)`));
+    return enqueue(state, { type: 'giftSwap', newItem: item });
+  }
+
+  state = giveItem(state, playerId, item);
+  return addLog(state, logEntry(playerId, `Gift: received ${ITEMS[item].name}`));
+}
+
+function applyLuckySpace(state: GameState, playerId: string, rng: () => number): GameState {
+  const outcome = weightedPick(LUCKY_OUTCOMES, rng);
+
+  if (outcome.type === 'coins') {
+    state = addCoins(state, playerId, outcome.amount);
+    return addLog(state, logEntry(playerId, `Lucky! +${outcome.amount} coins`, outcome.amount));
+  }
+
+  // item outcome
+  return applyGiftSpace(state, playerId, rng);
+}
+
+function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
+  const event = weightedPick(
+    EVENTS.map(e => ({ ...e, weight: 1 })),
+    rng,
+  );
+  return applyEvent(state, playerId, event.id, rng);
+}
+
+function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: () => number): GameState {
+  switch (eventId) {
+    case 'yoshisEgg': {
+      const outcome = weightedPick(YOSHI_EGG_OUTCOMES, rng);
+      if (outcome.type === 'coins') {
+        state = addCoins(state, playerId, CONFIG.yoshiEggCoins);
+        state = addLog(state, logEntry(playerId, "Yoshi's Egg: +5 coins!", CONFIG.yoshiEggCoins));
+      } else if (outcome.type === 'item') {
+        state = applyGiftSpace(state, playerId, rng);
+      } else {
+        state = addLog(state, logEntry(playerId, "Yoshi's Egg: nothing."));
+      }
+      return state;
+    }
+
+    case 'boosBargain': {
+      state = addLog(state, logEntry(playerId, "Boo's Bargain: choose your deal"));
+      return enqueue(state, { type: 'booBargain' });
+    }
+
+    case 'hauntedMirror': {
+      const targetId = pickOtherPlayer(state, playerId, rng);
+      const p = state.players[playerId];
+      const t = state.players[targetId];
+      state = setPlayer(state, { ...p, space: t.space });
+      state = setPlayer(state, { ...t, space: p.space });
+      state = addLog(state, logEntry(playerId, `Haunted Mirror: swapped spaces with ${t.character}`));
+      return state;
+    }
+
+    case 'starShuffle': {
+      const newSpot = pickOtherStarSpot(state.starSpot, rng);
+      state = { ...state, starSpot: newSpot };
+      state = addLog(state, logEntry(null, `Star Shuffle: Star moved to spot ${newSpot}`));
+      return state;
+    }
+
+    case 'shootingStar': {
+      let gained = 0;
+      for (const otherId of state.turnOrder) {
+        if (otherId === playerId) continue;
+        const other = state.players[otherId];
+        const give = Math.min(1, other.coins);
+        if (give > 0) {
+          state = addCoins(state, otherId, -give);
+          gained += give;
+        }
+      }
+      state = addCoins(state, playerId, gained);
+      state = addLog(state, logEntry(playerId, `Shooting Star: +${gained} coins`, gained));
+      return state;
+    }
+
+    default:
+      return state;
+  }
+}
+
+function applyVsSpace(state: GameState): GameState {
+  return enqueue(state, { type: 'chooseVsOpponent' });
+}
+
+function applyShopSpace(state: GameState, shopId: 1 | 2 | 3): GameState {
+  return enqueue(state, { type: 'shop', shopId });
+}
+
+function applyBowserSpace(state: GameState, playerId: string, rng: () => number): GameState {
+  if (state.round <= CONFIG.bowserSleepRounds) {
+    state = addCoins(state, playerId, -CONFIG.bowserSleepCost);
+    state = addLog(state, logEntry(playerId, `Bowser: asleep, −${CONFIG.bowserSleepCost} coins`, -CONFIG.bowserSleepCost));
+    return state;
+  }
+
+  const spin = weightedPick(BOWSER_WHEEL, rng);
+  return applyBowserEvent(state, playerId, spin.id, rng);
+}
+
+function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEventId, rng: () => number): GameState {
+  switch (eventId) {
+    case 'bowsersToll': {
+      const p = state.players[playerId];
+      const lost = Math.floor(p.coins / 2);
+      state = addCoins(state, playerId, -lost);
+      state = addLog(state, logEntry(playerId, `Bowser's Toll: −${lost} coins`, -lost));
+      return state;
+    }
+
+    case 'starGrab': {
+      const p = state.players[playerId];
+      if (p.stars > 0) {
+        state = setPlayer(state, { ...p, stars: p.stars - 1 });
+        state = addLog(state, logEntry(playerId, 'Bowser Star Grab: lost 1 Star', 0, -1));
+      } else {
+        state = addCoins(state, playerId, -CONFIG.starGrabFallback);
+        state = addLog(state, logEntry(playerId, `Bowser Star Grab: no Star, −${CONFIG.starGrabFallback} coins`, -CONFIG.starGrabFallback));
+      }
+      return state;
+    }
+
+    case 'bowserTax': {
+      for (const id of state.turnOrder) {
+        state = addCoins(state, id, -5);
+      }
+      state = addLog(state, logEntry(null, 'Bowser Tax: everyone −5 coins'));
+      return state;
+    }
+
+    case 'bowserRevolution': {
+      const total = Object.values(state.players).reduce((s, p) => s + p.coins, 0);
+      const share = Math.floor(total / state.turnOrder.length);
+      for (const id of state.turnOrder) {
+        state = setPlayer(state, { ...state.players[id], coins: share });
+      }
+      state = addLog(state, logEntry(null, `Bowser Revolution: each player gets ${share} coins`));
+      return state;
+    }
+
+    case 'bowsersChallenge': {
+      state = addLog(state, logEntry(playerId, "Bowser's Challenge: host sets a 1-minute challenge"));
+      state = enqueue(state, { type: 'bowserChallenge' });
+      return state;
+    }
+
+    case 'fakeGift': {
+      state = addCoins(state, playerId, 1);
+      state = addLog(state, logEntry(playerId, 'Fake Gift: +1 coin', 1));
+      return state;
+    }
+
+    default: {
+      const _: never = eventId;
+      return state;
+    }
+  }
+}
+
+// ─── Queue processing ─────────────────────────────────────────────────────────
+
+/**
+ * Processes all automatic pending steps from the front of the queue.
+ * Stops at the first interactive step.
+ * When the queue empties, advances the turn.
+ */
+function processQueue(state: GameState, rng: () => number): GameState {
+  while (state.pendingQueue.length > 0) {
+    const step = state.pendingQueue[0];
+
+    if (step.type !== 'applySpace') {
+      // Interactive step — stop and wait for answerPending
+      return state;
+    }
+
+    // applySpace is automatic: dequeue first, then apply the effect
+    state = dequeueFirst(state);
+    const { spaceId } = step;
+    const playerId = currentPlayerId(state);
+    const space = getSpace(spaceId);
+
+    switch (space.type) {
+      case 'coins':
+        state = applyCoinsSpace(state, playerId);
+        break;
+      case 'loseCoins':
+        state = applyLoseCoinsSpace(state, playerId);
+        break;
+      case 'gift':
+        state = applyGiftSpace(state, playerId, rng);
+        break;
+      case 'lucky':
+        state = applyLuckySpace(state, playerId, rng);
+        break;
+      case 'event':
+        state = applyEventSpace(state, playerId, rng);
+        break;
+      case 'vs':
+        state = applyVsSpace(state);
+        break;
+      case 'shop':
+        if (space.shop != null) {
+          state = applyShopSpace(state, space.shop as 1 | 2 | 3);
+        }
+        break;
+      case 'bowser':
+        state = applyBowserSpace(state, playerId, rng);
+        break;
+    }
+    // Loop continues — might be more automatic steps (e.g., giftSwap could follow)
+  }
+
+  // Queue is empty — advance turn unless we're not in playing phase
+  if (state.phase === 'playing') {
+    state = advanceTurn(state);
+  }
+
+  return state;
+}
+
+// ─── Enter space ──────────────────────────────────────────────────────────────
+
+function handleEnterSpace(
+  state: GameState,
+  playerId: string,
+  spaceId: number,
+  rng: () => number,
+): GameState {
+  if (state.phase !== 'playing') return state;
+  if (currentPlayerId(state) !== playerId) return state;
+  if (state.pendingQueue.length > 0) return state;
+
+  const player = state.players[playerId];
+  const fromId = player.space ?? START_ID;
+
+  // Move the player
+  state = setPlayer(state, { ...player, space: spaceId });
+
+  // Build the pending queue
+  const queue: PendingStep[] = [];
+
+  // Check star on route
+  const starSpot = getStarSpot(state.starSpot);
+  const starResult = checkStarPass(fromId, spaceId, starSpot, 20);
+  if (starResult !== 'none' && player.coins >= CONFIG.starPrice) {
+    queue.push({ type: 'starOffer', starSpot: state.starSpot });
+  }
+
+  // Check shops passed en route (not the landing space)
+  const passedShops = shopsPassedEnRoute(fromId, spaceId, 20);
+  for (const shopId of passedShops) {
+    queue.push({ type: 'shop', shopId });
+  }
+
+  // Deferred space effect
+  queue.push({ type: 'applySpace', spaceId });
+
+  state = { ...state, pendingQueue: queue };
+
+  return processQueue(state, rng);
+}
+
+// ─── Answer pending ───────────────────────────────────────────────────────────
+
+function handleAnswerPending(
+  state: GameState,
+  playerId: string,
+  answer: { type: string; [k: string]: unknown },
+  rng: () => number,
+): GameState {
+  if (state.pendingQueue.length === 0) return state;
+  const step = state.pendingQueue[0];
+  if (step.type !== answer.type) return state;
+
+  switch (step.type) {
+    case 'starOffer': {
+      const ans = answer as { type: 'starOffer'; buy: boolean };
+      state = dequeueFirst(state);
+      if (ans.buy) {
+        state = addCoins(state, playerId, -CONFIG.starPrice);
+        const p = state.players[playerId];
+        state = setPlayer(state, { ...p, stars: p.stars + 1 });
+        // Star moves to a different spot after purchase
+        const newSpot = pickOtherStarSpot(step.starSpot, rng);
+        state = { ...state, starSpot: newSpot };
+        state = addLog(state, logEntry(playerId, `Bought a Star! (−${CONFIG.starPrice} coins, Star moves to spot ${newSpot})`, -CONFIG.starPrice, 1));
+      } else {
+        state = addLog(state, logEntry(playerId, 'Passed on the Star'));
+      }
+      return processQueue(state, rng);
+    }
+
+    case 'shop': {
+      const ans = answer as { type: 'shop'; itemId: ItemId | null };
+      state = dequeueFirst(state);
+      if (ans.itemId !== null) {
+        const p = state.players[playerId];
+        const item = ITEMS[ans.itemId];
+        if (p.coins >= item.price && p.items.length < CONFIG.itemLimit && item.shops.includes(step.shopId)) {
+          state = addCoins(state, playerId, -item.price);
+          state = giveItem(state, playerId, ans.itemId);
+          state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: bought ${item.name} (−${item.price} coins)`, -item.price));
+        }
+      } else {
+        state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: browsed and left`));
+      }
+      return processQueue(state, rng);
+    }
+
+    case 'chooseVsOpponent': {
+      const ans = answer as { type: 'chooseVsOpponent'; opponentId: string };
+      state = dequeueFirst(state);
+
+      const attacker = state.players[playerId];
+      const defender = state.players[ans.opponentId];
+      if (!defender) return state;
+
+      const stakeRoll = Math.floor(rng() * CONFIG.maxRoll) + 1;
+      const stake = Math.min(
+        stakeRoll * CONFIG.vsStakeMultiplier,
+        Math.min(attacker.coins, defender.coins),
+      );
+
+      state = addLog(state, logEntry(playerId, `VS ${defender.character}: stake ${stake} coins (die rolled ${stakeRoll})`));
+      state = prependQueue(state, {
+        type: 'deathroll',
+        attackerId: playerId,
+        defenderId: ans.opponentId,
+        stake,
+        currentRollerId: playerId,
+        currentMax: CONFIG.deathrollStart,
+      });
+      return processQueue(state, rng);
+    }
+
+    case 'deathroll': {
+      const ans = answer as { type: 'deathroll'; roll: number };
+      const { roll } = ans;
+
+      if (roll < 1 || roll > step.currentMax) return state; // invalid roll
+
+      if (roll === 1) {
+        // Current roller loses
+        const loserId = step.currentRollerId;
+        const winnerId = loserId === step.attackerId ? step.defenderId : step.attackerId;
+        const actual = Math.min(step.stake, state.players[loserId].coins);
+        state = dequeueFirst(state);
+        state = addCoins(state, loserId, -actual);
+        state = addCoins(state, winnerId, actual);
+        state = addLog(state, logEntry(loserId, `Deathroll: rolled 1! Loses ${actual} coins to ${state.players[winnerId].character}`, -actual));
+        return processQueue(state, rng);
+      }
+
+      // Not 1 — update deathroll with new max and swap roller
+      const nextRollerId =
+        step.currentRollerId === step.attackerId ? step.defenderId : step.attackerId;
+
+      state = {
+        ...state,
+        pendingQueue: [
+          { ...step, currentMax: roll, currentRollerId: nextRollerId },
+          ...state.pendingQueue.slice(1),
+        ],
+      };
+      return state;
+    }
+
+    case 'giftSwap': {
+      const ans = answer as { type: 'giftSwap'; swapOut: ItemId | null };
+      state = dequeueFirst(state);
+      const p = state.players[playerId];
+      if (ans.swapOut !== null && p.items.includes(ans.swapOut)) {
+        const newItems = p.items.filter(i => i !== ans.swapOut);
+        newItems.push(step.newItem);
+        state = setPlayer(state, { ...p, items: newItems });
+        state = addLog(state, logEntry(playerId, `Swapped ${ITEMS[ans.swapOut].name} for ${ITEMS[step.newItem].name}`));
+      } else {
+        state = addLog(state, logEntry(playerId, `Declined ${ITEMS[step.newItem].name} (inventory full)`));
+      }
+      return processQueue(state, rng);
+    }
+
+    case 'booBargain': {
+      const ans = answer as { type: 'booBargain'; choice: string; targetId?: string };
+      state = dequeueFirst(state);
+
+      if (ans.choice === 'stealCoins' && ans.targetId) {
+        const p = state.players[playerId];
+        if (p.coins >= CONFIG.booBargainCoinCost) {
+          const target = state.players[ans.targetId];
+          const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
+          state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
+          state = addCoins(state, ans.targetId, -steal);
+          state = addLog(state, logEntry(playerId, `Boo's Bargain: stole ${steal} coins from ${target.character}`, steal - CONFIG.booBargainCoinCost));
+        }
+      } else if (ans.choice === 'stealStar' && ans.targetId) {
+        const p = state.players[playerId];
+        const target = state.players[ans.targetId];
+        if (p.coins >= CONFIG.booBargainStarCost && target.stars > 0) {
+          state = addCoins(state, playerId, -CONFIG.booBargainStarCost);
+          state = setPlayer(state, { ...target, stars: target.stars - 1 });
+          const updatedP = state.players[playerId];
+          state = setPlayer(state, { ...updatedP, stars: updatedP.stars + 1 });
+          state = addLog(state, logEntry(playerId, `Boo's Bargain: stole a Star from ${target.character}`, -CONFIG.booBargainStarCost, 1));
+        }
+      } else {
+        state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
+      }
+      return processQueue(state, rng);
+    }
+
+    case 'bowserChallenge': {
+      const ans = answer as { type: 'bowserChallenge'; won: boolean };
+      state = dequeueFirst(state);
+      if (ans.won) {
+        state = addCoins(state, playerId, CONFIG.bowserChallengePayout);
+        state = addLog(state, logEntry(playerId, `Bowser's Challenge: won! +${CONFIG.bowserChallengePayout} coins`, CONFIG.bowserChallengePayout));
+      } else {
+        state = addCoins(state, playerId, -CONFIG.bowserChallengePayout);
+        state = addLog(state, logEntry(playerId, `Bowser's Challenge: lost! −${CONFIG.bowserChallengePayout} coins`, -CONFIG.bowserChallengePayout));
+      }
+      return processQueue(state, rng);
+    }
+
+    case 'applySpace':
+      return state; // applySpace is handled by processQueue, not here
+
+    default: {
+      const _: never = step;
+      return state;
+    }
+  }
+}
+
+// ─── Use item ─────────────────────────────────────────────────────────────────
+
+function handleUseItem(
+  state: GameState,
+  playerId: string,
+  itemId: ItemId,
+  targetId: string | undefined,
+  _rng: () => number,
+): GameState {
+  const p = state.players[playerId];
+  if (!p.items.includes(itemId)) return state;
+  if (state.phase !== 'playing') return state;
+  if (currentPlayerId(state) !== playerId) return state;
+  if (state.pendingQueue.length > 0) return state;
+
+  // Remove item first
+  const newItems = [...p.items];
+  newItems.splice(newItems.indexOf(itemId), 1);
+  state = setPlayer(state, { ...p, items: newItems });
+
+  switch (itemId) {
+    case 'shell': {
+      if (!targetId) return state;
+      const target = state.players[targetId];
+      if (!target) return state;
+      state = addCoins(state, targetId, -CONFIG.shellCost);
+      state = addLog(state, logEntry(playerId, `Shell: ${target.character} loses ${CONFIG.shellCost} coins`));
+      return state;
+    }
+
+    case 'warpCard': {
+      if (!targetId) return state;
+      const target = state.players[targetId];
+      if (!target) return state;
+      const mySpace = p.space;
+      const theirSpace = target.space;
+      state = setPlayer(state, { ...state.players[playerId], space: theirSpace });
+      state = setPlayer(state, { ...target, space: mySpace });
+      state = addLog(state, logEntry(playerId, `Warp Card: swapped positions with ${target.character}`));
+      return state;
+    }
+
+    case 'booBell': {
+      if (!targetId) return state;
+      const target = state.players[targetId];
+      if (!target) return state;
+      const steal = Math.min(CONFIG.booBellMax, target.coins);
+      state = addCoins(state, targetId, -steal);
+      state = addCoins(state, playerId, steal);
+      state = addLog(state, logEntry(playerId, `Boo Bell: stole ${steal} coins from ${target.character}`));
+      return state;
+    }
+
+    // Mushroom, Golden Mushroom, Custom Dice — movement bonuses noted in the log;
+    // the actual extra movement is handled when the player enters their new space.
+    case 'mushroom':
+      state = addLog(state, logEntry(playerId, `Mushroom: +${CONFIG.mushRoll} extra spaces this turn`));
+      return state;
+
+    case 'goldenMushroom':
+      state = addLog(state, logEntry(playerId, `Golden Mushroom: +${CONFIG.goldenRoll} extra spaces this turn`));
+      return state;
+
+    case 'customDice':
+      state = addLog(state, logEntry(playerId, 'Custom Dice: choose your roll (1–10)'));
+      return state;
+
+    case 'superShield':
+      state = addLog(state, logEntry(playerId, 'Super Shield activated (cancels next attack on you)'));
+      return state;
+
+    default: {
+      const _: never = itemId;
+      return state;
+    }
+  }
+}
+
+// ─── Minigame payout ──────────────────────────────────────────────────────────
+
+function handlePayMinigame(
+  state: GameState,
+  rankings: Array<{ playerId: string; rank: number }>,
+  format: string,
+): GameState {
+  if (state.phase !== 'minigame') return state;
+
+  if (format === 'twoTeam') {
+    for (const { playerId, rank } of rankings) {
+      const payout = rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser;
+      state = addCoins(state, playerId, payout);
+    }
+  } else {
+    for (const { playerId, rank } of rankings) {
+      const payout = MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER;
+      state = addCoins(state, playerId, payout);
+    }
+  }
+
+  state = addLog(state, logEntry(null, 'Minigame payouts applied'));
+  return state;
+}
+
+// ─── Main reducer ─────────────────────────────────────────────────────────────
+
+function applyAction(state: GameState, action: Action, rng: () => number): GameState {
+  switch (action.type) {
+    case 'join': {
+      if (state.phase !== 'lobby') return state;
+      if (state.players[action.playerId]) return state; // already joined
+      const player: Player = {
+        id: action.playerId,
+        character: action.character,
+        realName: action.realName,
+        color: action.color,
+        stars: 0,
+        coins: CONFIG.startCoins,
+        space: null,
+        items: [],
+      };
+      state = { ...state, players: { ...state.players, [action.playerId]: player } };
+      state = addLog(state, logEntry(action.playerId, `${action.character} (${action.realName}) joined`));
+      return state;
+    }
+
+    case 'startGame': {
+      if (state.phase !== 'lobby') return state;
+      return { ...state, phase: 'playing', turnOrder: action.turnOrder, turnIndex: 0 };
+    }
+
+    case 'enterSpace':
+      return handleEnterSpace(state, action.playerId, action.spaceId, rng);
+
+    case 'answerPending':
+      return handleAnswerPending(state, action.playerId, action.answer as { type: string; [k: string]: unknown }, rng);
+
+    case 'useItem':
+      return handleUseItem(state, action.playerId, action.itemId, action.targetId, rng);
+
+    case 'hostAdjust': {
+      const p = state.players[action.playerId];
+      if (!p) return state;
+      let updated = { ...p };
+      if (action.coinDelta !== undefined) updated = { ...updated, coins: clampCoins(p.coins + action.coinDelta) };
+      if (action.starDelta !== undefined) updated = { ...updated, stars: Math.max(0, p.stars + action.starDelta) };
+      state = setPlayer(state, updated);
+      state = addLog(state, logEntry(action.playerId, `Host adjusted: ${action.coinDelta ?? 0} coins, ${action.starDelta ?? 0} stars`, action.coinDelta, action.starDelta));
+      return state;
+    }
+
+    case 'moveStar':
+      return { ...state, starSpot: action.newSpot };
+
+    case 'payMinigame':
+      return handlePayMinigame(state, action.rankings, action.format);
+
+    case 'nextRound': {
+      if (state.phase !== 'minigame') return state;
+      const nextRound = state.round + 1;
+      if (nextRound > CONFIG.rounds) {
+        return { ...state, phase: 'finished' };
+      }
+      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0 };
+    }
+
+    case 'skipTurn': {
+      if (state.phase !== 'playing') return state;
+      if (state.pendingQueue.length > 0) return state;
+      state = addLog(state, logEntry(currentPlayerId(state), 'Turn skipped'));
+      return advanceTurn(state);
+    }
+
+    case 'undo':
+      return state; // handled at store level
+
+    default: {
+      const _: never = action;
+      return state;
+    }
+  }
+}
+
+// ─── Public dispatch ──────────────────────────────────────────────────────────
+
+/**
+ * The only public entry point. Handles idempotency and undo history.
+ * rng defaults to Math.random; pass a seeded function in tests.
+ */
+export function dispatch(store: GameStore, action: Action, rng = Math.random): GameStore {
+  // Undo does not need idempotency — each undo ID is a unique action
+  if (action.type === 'undo') {
+    if (store.history.length === 0) return store;
+    return {
+      current: store.history[0],
+      history: store.history.slice(1),
+    };
+  }
+
+  // Idempotency: ignore already-processed actions
+  if (store.current.processedActionIds.includes(action.id)) {
+    return store;
+  }
+
+  const newState = applyAction(store.current, action, rng);
+
+  // Record the action ID in the new state
+  const stateWithId: GameState = {
+    ...newState,
+    processedActionIds: [...newState.processedActionIds, action.id],
+  };
+
+  return {
+    current: stateWithId,
+    history: [store.current, ...store.history].slice(0, CONFIG.undoLimit),
+  };
+}

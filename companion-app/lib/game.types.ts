@@ -1,0 +1,94 @@
+export type ItemId =
+  | 'mushroom'
+  | 'superShield'
+  | 'goldenMushroom'
+  | 'shell'
+  | 'customDice'
+  | 'warpCard'
+  | 'booBell';
+
+export type SpaceType =
+  | 'coins'
+  | 'loseCoins'
+  | 'event'
+  | 'lucky'
+  | 'gift'
+  | 'vs'
+  | 'shop'
+  | 'bowser';
+
+export interface Player {
+  id: string;
+  character: string;
+  realName: string;
+  color: string;
+  stars: number;
+  coins: number;
+  space: number | null;
+  items: ItemId[];
+}
+
+// Steps that pause the reducer and wait for player/host input.
+// applySpace is the deferred landing-space effect; it is automatic but
+// must come after star and shop offers are resolved.
+export type PendingStep =
+  | { type: 'starOffer'; starSpot: 1 | 2 | 3 | 4 }
+  | { type: 'shop'; shopId: 1 | 2 | 3 }
+  | { type: 'applySpace'; spaceId: number }
+  | { type: 'chooseVsOpponent' }
+  | { type: 'deathroll'; attackerId: string; defenderId: string; stake: number; currentRollerId: string; currentMax: number }
+  | { type: 'giftSwap'; newItem: ItemId }
+  | { type: 'booBargain' }
+  | { type: 'bowserChallenge' };
+
+export type PendingAnswer =
+  | { type: 'starOffer'; buy: boolean }
+  | { type: 'shop'; itemId: ItemId | null }
+  | { type: 'chooseVsOpponent'; opponentId: string }
+  | { type: 'deathroll'; roll: number }
+  | { type: 'giftSwap'; swapOut: ItemId | null }
+  | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
+  | { type: 'bowserChallenge'; won: boolean };
+
+export type MinigameFormat = 'solo' | 'pairs' | 'trios' | 'twoTeam';
+
+export interface LogEntry {
+  id: string;
+  timestamp: number;
+  playerId: string | null;
+  description: string;
+  coinDelta?: number;
+  starDelta?: number;
+}
+
+export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
+
+export interface GameState {
+  phase: GamePhase;
+  round: number;
+  turnOrder: string[];
+  turnIndex: number;
+  starSpot: 1 | 2 | 3 | 4;
+  players: Record<string, Player>;
+  pendingQueue: PendingStep[];
+  log: LogEntry[];
+  processedActionIds: string[];
+}
+
+export interface GameStore {
+  current: GameState;
+  history: GameState[];
+}
+
+export type Action =
+  | { type: 'join'; id: string; playerId: string; character: string; realName: string; color: string }
+  | { type: 'startGame'; id: string; turnOrder: string[] }
+  | { type: 'enterSpace'; id: string; playerId: string; spaceId: number }
+  | { type: 'answerPending'; id: string; playerId: string; answer: PendingAnswer }
+  | { type: 'useItem'; id: string; playerId: string; itemId: ItemId; targetId?: string }
+  | { type: 'hostAdjust'; id: string; playerId: string; coinDelta?: number; starDelta?: number }
+  | { type: 'moveStar'; id: string; newSpot: 1 | 2 | 3 | 4 }
+  | { type: 'payMinigame'; id: string; rankings: Array<{ playerId: string; rank: number }>; format: MinigameFormat }
+  | { type: 'nextRound'; id: string }
+  | { type: 'skipTurn'; id: string }
+  | { type: 'undo'; id: string };

@@ -1,0 +1,725 @@
+import { describe, it, expect } from 'vitest';
+import { dispatch, initialStore } from '../reducer';
+import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
+import type { GameStore, Player } from '../game.types';
+import { CONFIG } from '../game.config';
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Deterministic rng that cycles through the given values. */
+function seq(...vals: number[]): () => number {
+  let i = 0;
+  return () => vals[i++ % vals.length];
+}
+
+/** Directly patches a player's state (bypasses the reducer — test only). */
+function patch(store: GameStore, playerId: string, partial: Partial<Player>): GameStore {
+  const player = { ...store.current.players[playerId], ...partial };
+  return {
+    ...store,
+    current: { ...store.current, players: { ...store.current.players, [playerId]: player } },
+  };
+}
+
+/** Directly sets state.round (bypasses the reducer — test only). */
+function withRound(store: GameStore, round: number): GameStore {
+  return { ...store, current: { ...store.current, round } };
+}
+
+/** Directly sets state.starSpot (bypasses the reducer — test only). */
+function withStarSpot(store: GameStore, spot: 1 | 2 | 3 | 4): GameStore {
+  return { ...store, current: { ...store.current, starSpot: spot } };
+}
+
+/** Directly sets state.phase (bypasses the reducer — test only). */
+function withPhase(store: GameStore, phase: 'lobby' | 'playing' | 'minigame' | 'finished'): GameStore {
+  return { ...store, current: { ...store.current, phase } };
+}
+
+/** 2-player store in the playing phase. P1 goes first. */
+function mk2(): GameStore {
+  let s = initialStore();
+  s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
+  s = dispatch(s, { type: 'join', id: 'j2', playerId: 'p2', character: 'Luigi', realName: 'Bob', color: '#2E9E4F' });
+  s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2'] });
+  return s;
+}
+
+// ─── Board routing ────────────────────────────────────────────────────────────
+
+describe('findPaths', () => {
+  it('finds a simple linear path', () => {
+    const paths = findPaths(1, 4, 10);
+    expect(paths).toContainEqual([1, 2, 3, 4]);
+  });
+
+  it('finds both fork directions from space 3', () => {
+    const paths = findPaths(3, 4, 10);
+    expect(paths.some(p => JSON.stringify(p) === JSON.stringify([3, 4]))).toBe(true);
+    const paths2 = findPaths(3, 29, 10);
+    expect(paths2.some(p => JSON.stringify(p) === JSON.stringify([3, 29]))).toBe(true);
+  });
+
+  it('finds indirect path through outer loop from fork 3', () => {
+    // 3 → 4 → 5 → 6 → 25 → 26 → 27 → 28 → 29 (8 steps)
+    const paths = findPaths(3, 29, 20);
+    const indirect = [3, 4, 5, 6, 25, 26, 27, 28, 29];
+    expect(paths.some(p => JSON.stringify(p) === JSON.stringify(indirect))).toBe(true);
+  });
+
+  it('finds fork at space 6 (7 or 25)', () => {
+    expect(findPaths(6, 7, 10).some(p => p[0] === 6 && p[1] === 7)).toBe(true);
+    expect(findPaths(6, 25, 10).some(p => p[0] === 6 && p[1] === 25)).toBe(true);
+  });
+
+  it('finds fork at space 8 (9 or 48)', () => {
+    expect(findPaths(8, 9, 10).some(p => p[0] === 8 && p[1] === 9)).toBe(true);
+    expect(findPaths(8, 48, 10).some(p => p[0] === 8 && p[1] === 48)).toBe(true);
+  });
+
+  it('finds fork at space 37 (55 or 38)', () => {
+    expect(findPaths(37, 55, 10).some(p => p[0] === 37 && p[1] === 55)).toBe(true);
+    expect(findPaths(37, 38, 10).some(p => p[0] === 37 && p[1] === 38)).toBe(true);
+  });
+
+  it('handles board loop: space 60 connects to 46', () => {
+    const paths = findPaths(59, 46, 10);
+    expect(paths.some(p => p.includes(60) && p.includes(46))).toBe(true);
+  });
+
+  it('returns empty when destination unreachable within maxSteps', () => {
+    const paths = findPaths(1, 60, 5);
+    expect(paths).toHaveLength(0);
+  });
+});
+
+// ─── Star detection ───────────────────────────────────────────────────────────
+
+describe('checkStarPass', () => {
+  it('returns "all" when only path crosses the star spot', () => {
+    // Star 1: afterSpace=11, beforeSpace=12. Only path from 1 to 12 goes through 11→12.
+    expect(checkStarPass(1, 12, getStarSpot(1), 20)).toBe('all');
+  });
+
+  it('returns "some" when only some paths cross the star spot', () => {
+    // Star 2: afterSpace=26, beforeSpace=27.
+    // From 24 to 29: direct path [24,29] skips star; indirect [24,4,5,6,25,26,27,28,29] crosses it.
+    expect(checkStarPass(24, 29, getStarSpot(2), 20)).toBe('some');
+  });
+
+  it('returns "some" from space 47 to 29 (same fork)', () => {
+    // Space 47 also forks to [4, 29], same "some" situation.
+    expect(checkStarPass(47, 29, getStarSpot(2), 20)).toBe('some');
+  });
+
+  it('returns "none" when no path crosses the star spot', () => {
+    // Path 1→2→3→4→5 never crosses star 1 (between 11 and 12).
+    expect(checkStarPass(1, 5, getStarSpot(1), 20)).toBe('none');
+  });
+
+  it('returns "none" when destination is before the star gap', () => {
+    expect(checkStarPass(1, 10, getStarSpot(1), 20)).toBe('none');
+  });
+});
+
+describe('shopsPassedEnRoute', () => {
+  it('detects shop 1 passed between spaces 48 and 54', () => {
+    // Path: 48→49→50→51(shop 1)→52→53→54
+    const shops = shopsPassedEnRoute(48, 54, 20);
+    expect(shops).toContain(1);
+  });
+
+  it('does not report shop when player lands on it (destination)', () => {
+    // Landing on 51 is a space effect, not a "passed" shop.
+    const shops = shopsPassedEnRoute(50, 51, 20);
+    expect(shops).not.toContain(1);
+  });
+
+  it('detects shop 3 at space 58 when passing through', () => {
+    const shops = shopsPassedEnRoute(57, 59, 20);
+    expect(shops).toContain(3);
+  });
+});
+
+// ─── Join and start ───────────────────────────────────────────────────────────
+
+describe('join and startGame', () => {
+  it('players start with the configured coin amount', () => {
+    const s = mk2();
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+  });
+
+  it('phase transitions to playing after startGame', () => {
+    expect(mk2().current.phase).toBe('playing');
+  });
+
+  it('ignores duplicate join', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'join', id: 'j1-dup', playerId: 'p1', character: 'Peach', realName: 'X', color: '#fff' });
+    expect(s.current.players['p1'].character).toBe('Mario'); // unchanged
+  });
+});
+
+// ─── Space effects ────────────────────────────────────────────────────────────
+
+describe('coins space', () => {
+  it('awards +3 coins', () => {
+    let s = patch(mk2(), 'p1', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain);
+  });
+});
+
+describe('loseCoins space', () => {
+  it('deducts 3 coins', () => {
+    let s = patch(mk2(), 'p1', { space: 13 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 14 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.coinsLoss);
+  });
+
+  it('coins never go below 0', () => {
+    let s = patch(mk2(), 'p1', { space: 13, coins: 1 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 14 });
+    expect(s.current.players['p1'].coins).toBe(0);
+  });
+});
+
+describe('gift space', () => {
+  it('gives a random item (rng=0 → mushroom, highest weight)', () => {
+    let s = patch(mk2(), 'p1', { space: 1 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 2 }, seq(0));
+    expect(s.current.players['p1'].items).toContain('mushroom');
+  });
+
+  it('queues giftSwap when inventory is full', () => {
+    let s = patch(mk2(), 'p1', { space: 1, items: ['shell', 'warpCard', 'booBell'] });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 2 }, seq(0));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'giftSwap', newItem: 'mushroom' });
+  });
+
+  it('swaps an item when answerPending giftSwap is accepted', () => {
+    let s = patch(mk2(), 'p1', { space: 1, items: ['shell', 'warpCard', 'booBell'] });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 2 }, seq(0));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'giftSwap', swapOut: 'shell' } });
+    expect(s.current.players['p1'].items).toContain('mushroom');
+    expect(s.current.players['p1'].items).not.toContain('shell');
+    expect(s.current.pendingQueue).toHaveLength(0);
+  });
+
+  it('declines the swap when swapOut is null', () => {
+    let s = patch(mk2(), 'p1', { space: 1, items: ['shell', 'warpCard', 'booBell'] });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 2 }, seq(0));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'giftSwap', swapOut: null } });
+    expect(s.current.players['p1'].items).not.toContain('mushroom');
+    expect(s.current.players['p1'].items).toHaveLength(3); // unchanged
+  });
+});
+
+describe('lucky space', () => {
+  // LUCKY_OUTCOMES weights: 4, 3, 3 (total 10)
+  it('+5 coins outcome (rng=0 → weight-first pick)', () => {
+    let s = patch(mk2(), 'p1', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0));
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5);
+  });
+
+  it('+10 coins outcome (rng=0.5 → skips weight-4 bucket)', () => {
+    let s = patch(mk2(), 'p1', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10);
+  });
+
+  it('item outcome (rng=0.8) gives a random item', () => {
+    let s = patch(mk2(), 'p1', { space: 4 });
+    // rng=0.8 → item outcome, then rng=0 → mushroom
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.8, 0));
+    expect(s.current.players['p1'].items).toContain('mushroom');
+  });
+});
+
+describe('event space', () => {
+  // Event pick rng values (5 events, each weight 1, total 5):
+  // 0.0 → yoshisEgg, 0.3 → boosBargain, 0.5 → hauntedMirror, 0.7 → starShuffle, 0.9 → shootingStar
+
+  it("yoshisEgg: +5 coins (rng=[0, 0])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    // rng=0 → yoshisEgg; rng=0 → coins outcome (weight 5 first)
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0, 0));
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.yoshiEggCoins);
+  });
+
+  it("yoshisEgg: nothing (rng=[0, 0.9])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    // rng=0 → yoshisEgg; rng=0.9 → nothing (last bucket, weight 2)
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0, 0.9));
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // unchanged
+  });
+
+  it("boosBargain: queues pending step (rng=[0.3])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'booBargain' });
+  });
+
+  it("boosBargain: steal coins subtracts cost and adds stolen amount", () => {
+    let s = patch(mk2(), 'p1', { space: 16 }); // p1=15, p2=15
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'booBargain', choice: 'stealCoins', targetId: 'p2' } });
+    // steal = min(10, 15) = 10; p1 net = -5+10 = +5; p2 net = -10
+    expect(s.current.players['p1'].coins).toBe(20);
+    expect(s.current.players['p2'].coins).toBe(5);
+  });
+
+  it("boosBargain: skip leaves coins unchanged", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'booBargain', choice: 'skip' } });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.pendingQueue).toHaveLength(0);
+  });
+
+  it("hauntedMirror: swaps board positions (rng=[0.5, 0])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = patch(s, 'p2', { space: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.5, 0));
+    // After landing, p1.space is updated to 17, then swapped with p2.space=30
+    expect(s.current.players['p1'].space).toBe(30);
+    expect(s.current.players['p2'].space).toBe(17);
+  });
+
+  it("starShuffle: moves star to a different spot (rng=[0.7, 0])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    // rng=0.7 → starShuffle; rng=0 → picks others[0] = spot 2 (current=1)
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.7, 0));
+    expect(s.current.starSpot).toBe(2);
+  });
+
+  it("shootingStar: each other player gives 1 coin (rng=[0.9])", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
+    expect(s.current.players['p1'].coins).toBe(16); // +1 from p2
+    expect(s.current.players['p2'].coins).toBe(14); // gave 1
+  });
+
+  it("shootingStar: a broke player gives 0 (clamped)", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = patch(s, 'p2', { coins: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
+    expect(s.current.players['p1'].coins).toBe(15); // gained nothing
+    expect(s.current.players['p2'].coins).toBe(0);
+  });
+});
+
+describe('vs space and deathroll', () => {
+  it('landing on VS queues chooseVsOpponent', () => {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
+  });
+
+  it('choosing opponent transitions to deathroll with computed stake', () => {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    // rng=0 → stakeRoll=1 → stake = min(1*2, min(15,15)) = 2
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', stake: 2, currentRollerId: 'p1', currentMax: CONFIG.deathrollStart });
+  });
+
+  it('a non-1 roll updates currentMax and swaps roller', () => {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 50 } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', currentMax: 50, currentRollerId: 'p2' });
+  });
+
+  it('rolling 1 ends deathroll: roller loses the stake', () => {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 50 } });
+    // Now p2's turn to roll, p2 rolls 1 → p2 loses stake=2
+    s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p2', answer: { type: 'deathroll', roll: 1 } });
+    expect(s.current.players['p1'].coins).toBe(17); // 15+2
+    expect(s.current.players['p2'].coins).toBe(13); // 15-2
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1); // turn advanced
+  });
+
+  it('stake is capped at poorer player coins', () => {
+    let s = patch(mk2(), 'p1', { space: 9, coins: 3 });
+    s = patch(s, 'p2', { coins: 1 }); // poorer player has 1 coin
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    // rng=0.9 → stakeRoll = Math.floor(0.9*10)+1 = 9+1=10 → raw stake=20, capped at min(3,1)=1
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0.9));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', stake: 1 });
+  });
+
+  it('ignores a roll outside the valid range', () => {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+    const drBefore = s.current.pendingQueue[0];
+    // roll=101 is outside currentMax=100 → deathroll state should be unchanged
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 101 } });
+    expect(s.current.pendingQueue[0]).toEqual(drBefore);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+  });
+});
+
+describe('shop space', () => {
+  it('landing on shop queues a shop pending step', () => {
+    let s = patch(mk2(), 'p1', { space: 50 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'shop', shopId: 1 });
+  });
+
+  it('buying an item deducts its price and adds it to inventory', () => {
+    let s = patch(mk2(), 'p1', { space: 50 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } });
+    expect(s.current.players['p1'].items).toContain('mushroom');
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - 3); // mushroom costs 3
+  });
+
+  it('cannot buy when player cannot afford the item', () => {
+    let s = patch(mk2(), 'p1', { space: 50, coins: 2 }); // below mushroom price of 3
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } });
+    expect(s.current.players['p1'].items).not.toContain('mushroom');
+    expect(s.current.players['p1'].coins).toBe(2);
+  });
+
+  it('passing a shop en route queues a shop visit before the space effect', () => {
+    // 48 → 49 → 50 → 51(shop 1) → 52 → 53 → 54(event)
+    let s = patch(mk2(), 'p1', { space: 48 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 54 });
+    // Queue should start with shop(1), then applySpace(54)
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'shop', shopId: 1 });
+    expect(s.current.pendingQueue[1]).toMatchObject({ type: 'applySpace', spaceId: 54 });
+  });
+});
+
+describe('bowser space', () => {
+  it('rounds 1-4: costs 5 coins (asleep)', () => {
+    let s = patch(mk2(), 'p1', { space: 14 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });
+    expect(s.current.round).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.bowserSleepCost);
+  });
+
+  // Bowser wheel weights: bowsersToll=2, starGrab=1, bowserTax=2, bowserRevolution=1, bowsersChallenge=2, fakeGift=2 (total=10)
+  it('round 5+: bowsersToll (rng=0) loses half coins', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0));
+    expect(s.current.players['p1'].coins).toBe(8); // 15 - floor(15/2)=7 = 8
+  });
+
+  it('round 5+: starGrab (rng=0.25) loses 20 coins if no star', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.25));
+    expect(s.current.players['p1'].coins).toBe(0); // 15-20 clamped to 0
+  });
+
+  it('round 5+: starGrab loses 1 star when player has one', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14, stars: 2 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.25));
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // coins unchanged
+  });
+
+  it('round 5+: bowserTax (rng=0.35) hits every player', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.35));
+    expect(s.current.players['p1'].coins).toBe(10);
+    expect(s.current.players['p2'].coins).toBe(10);
+  });
+
+  it('round 5+: bowserRevolution (rng=0.5) redistributes coins equally', () => {
+    let s = withRound(mk2(), 5);
+    s = patch(s, 'p1', { space: 14, coins: 10 });
+    s = patch(s, 'p2', { coins: 20 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.5));
+    expect(s.current.players['p1'].coins).toBe(15); // (10+20)/2 = 15
+    expect(s.current.players['p2'].coins).toBe(15);
+  });
+
+  it('round 5+: bowsersChallenge (rng=0.65) queues pending step', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'bowserChallenge' });
+  });
+
+  it('bowsersChallenge: winning awards coins', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'bowserChallenge', won: true } });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.bowserChallengePayout);
+  });
+
+  it('bowsersChallenge: losing deducts coins', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'bowserChallenge', won: false } });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.bowserChallengePayout);
+  });
+
+  it('round 5+: fakeGift (rng=0.85) gives 1 coin', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.85));
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 1);
+  });
+});
+
+// ─── Star offer ───────────────────────────────────────────────────────────────
+
+describe('star offer', () => {
+  it('shows star offer when guaranteed route crosses the star (all)', () => {
+    // Star 1 (between 11→12). From 1 to 12, only path crosses star 1.
+    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer', starSpot: 1 });
+  });
+
+  it('shows star offer when some routes cross the star (some)', () => {
+    // Star 2 (between 26→27). From 24 to 29: direct path skips star, indirect crosses.
+    let s = withStarSpot(patch(mk2(), 'p1', { space: 24, coins: 25 }), 2);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 29 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer', starSpot: 2 });
+  });
+
+  it('no star offer when route does not cross the star', () => {
+    // Path 1→5 does not pass 11→12.
+    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0));
+    expect(s.current.pendingQueue.some(p => p.type === 'starOffer')).toBe(false);
+  });
+
+  it('no star offer when player cannot afford it', () => {
+    // Player has 15 coins, starPrice is 20 → no offer shown
+    let s = patch(mk2(), 'p1', { space: 1 }); // 15 coins < 20
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 }, seq(0));
+    expect(s.current.pendingQueue.some(p => p.type === 'starOffer')).toBe(false);
+  });
+
+  it('buying the star deducts price, increments stars, moves star', () => {
+    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
+    // rng=0 for pickOtherStarSpot: others=[2,3,4] → index 0 → spot 2
+    // Then space 12 is 'lucky', rng=0 again → coins +5
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } }, seq(0));
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(10); // 25-20+5 (lucky)
+    expect(s.current.starSpot).toBe(2); // moved from 1 to 2
+  });
+
+  it('skipping the star does not deduct coins', () => {
+    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: false } }, seq(0));
+    expect(s.current.players['p1'].stars).toBe(0);
+    expect(s.current.starSpot).toBe(1); // unchanged
+  });
+});
+
+// ─── Turn management ──────────────────────────────────────────────────────────
+
+describe('turn management', () => {
+  it('advances to next player after a completed turn', () => {
+    let s = patch(mk2(), 'p1', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('wrong player cannot enter a space on another player\'s turn', () => {
+    let s = patch(mk2(), 'p2', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p2', spaceId: 1 });
+    // p2's space and coins should be unchanged; it's p1's turn
+    expect(s.current.turnIndex).toBe(0);
+    expect(s.current.players['p2'].space).toBe(0);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+  });
+
+  it('after the last player phase becomes minigame', () => {
+    let s = mk2();
+    s = patch(s, 'p1', { space: 0 });
+    s = patch(s, 'p2', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e2', playerId: 'p2', spaceId: 1 });
+    expect(s.current.phase).toBe('minigame');
+  });
+
+  it('nextRound increments round and returns to playing', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, { type: 'nextRound', id: 'nr1' });
+    expect(s.current.phase).toBe('playing');
+    expect(s.current.round).toBe(2);
+    expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('nextRound after final round transitions to finished', () => {
+    let s = withPhase(withRound(mk2(), CONFIG.rounds), 'minigame');
+    s = dispatch(s, { type: 'nextRound', id: 'nr8' });
+    expect(s.current.phase).toBe('finished');
+  });
+
+  it('skipTurn advances without space effects', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'skipTurn', id: 'st1' });
+    expect(s.current.turnIndex).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // unchanged
+  });
+});
+
+// ─── Minigame payout ──────────────────────────────────────────────────────────
+
+describe('payMinigame', () => {
+  it('solo: pays 1st/2nd/3rd/other correctly', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, {
+      type: 'payMinigame', id: 'mg1',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
+      format: 'solo',
+    });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + 7);
+  });
+
+  it('twoTeam: winner gets 7, loser gets 3', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, {
+      type: 'payMinigame', id: 'mg1',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
+      format: 'twoTeam',
+    });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 7);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + 3);
+  });
+
+  it('ignores payMinigame outside minigame phase', () => {
+    let s = mk2();
+    const coinsBefore = s.current.players['p1'].coins;
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', rankings: [], format: 'solo' });
+    // Phase is 'playing', not 'minigame' — coins should be unchanged
+    expect(s.current.phase).toBe('playing');
+    expect(s.current.players['p1'].coins).toBe(coinsBefore);
+  });
+});
+
+// ─── Host actions ─────────────────────────────────────────────────────────────
+
+describe('hostAdjust', () => {
+  it('adjusts coins and stars directly', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'hostAdjust', id: 'ha1', playerId: 'p1', coinDelta: 5, starDelta: 2 });
+    expect(s.current.players['p1'].coins).toBe(20);
+    expect(s.current.players['p1'].stars).toBe(2);
+  });
+
+  it('coins cannot go below 0 via hostAdjust', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'hostAdjust', id: 'ha1', playerId: 'p1', coinDelta: -100 });
+    expect(s.current.players['p1'].coins).toBe(0);
+  });
+
+  it('moveStar changes the active star spot', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'moveStar', id: 'ms1', newSpot: 3 });
+    expect(s.current.starSpot).toBe(3);
+  });
+});
+
+// ─── Use item ─────────────────────────────────────────────────────────────────
+
+describe('useItem', () => {
+  it('shell: target loses 5 coins, item is consumed', () => {
+    let s = patch(mk2(), 'p1', { items: ['shell'] });
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins - CONFIG.shellCost);
+    expect(s.current.players['p1'].items).not.toContain('shell');
+  });
+
+  it('warpCard: swaps positions', () => {
+    let s = patch(mk2(), 'p1', { space: 10, items: ['warpCard'] });
+    s = patch(s, 'p2', { space: 30 });
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'warpCard', targetId: 'p2' });
+    expect(s.current.players['p1'].space).toBe(30);
+    expect(s.current.players['p2'].space).toBe(10);
+  });
+
+  it('booBell: steals up to 8 coins', () => {
+    let s = patch(mk2(), 'p1', { items: ['booBell'] });
+    s = patch(s, 'p2', { coins: 5 }); // has less than 8 coins
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'booBell', targetId: 'p2' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5); // stole all 5
+    expect(s.current.players['p2'].coins).toBe(0);
+  });
+
+  it('booBell: capped at 8 when target has more', () => {
+    let s = patch(mk2(), 'p1', { items: ['booBell'] }); // p2 has 15
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'booBell', targetId: 'p2' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.booBellMax); // 15+8=23
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins - CONFIG.booBellMax); // 15-8=7
+  });
+
+  it('cannot use an item you do not have', () => {
+    let s = mk2();
+    const coinsBefore = s.current.players['p1'].coins;
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'shell' });
+    // Item not in inventory — no effect
+    expect(s.current.players['p1'].items).toHaveLength(0);
+    expect(s.current.players['p1'].coins).toBe(coinsBefore);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+  });
+});
+
+// ─── Idempotency ──────────────────────────────────────────────────────────────
+
+describe('idempotency', () => {
+  it('the same action ID is processed only once', () => {
+    let s = patch(mk2(), 'p1', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'dup', playerId: 'p1', spaceId: 1 });
+    const after = s;
+    s = dispatch(s, { type: 'enterSpace', id: 'dup', playerId: 'p1', spaceId: 1 });
+    expect(s).toBe(after); // exact same reference → no change
+  });
+});
+
+// ─── Undo ─────────────────────────────────────────────────────────────────────
+
+describe('undo', () => {
+  it('restores state before the last action', () => {
+    let s = patch(mk2(), 'p1', { space: 0 });
+    const before = s.current;
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current).toEqual(before);
+  });
+
+  it('a re-dispatched action after undo is processed normally', () => {
+    let s = patch(mk2(), 'p1', { space: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    // e1 is no longer in processedActionIds → should be accepted again
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 1 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain);
+  });
+
+  it('no-op when nothing to undo', () => {
+    // initialStore() has no history (no actions dispatched yet)
+    const s = initialStore();
+    const after = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(after).toBe(s);
+  });
+
+  it('history is capped at undoLimit', () => {
+    let s = mk2();
+    for (let i = 0; i < CONFIG.undoLimit + 5; i++) {
+      s = dispatch(s, { type: 'hostAdjust', id: `ha${i}`, playerId: 'p1', coinDelta: 1 });
+    }
+    expect(s.history.length).toBe(CONFIG.undoLimit);
+  });
+});
