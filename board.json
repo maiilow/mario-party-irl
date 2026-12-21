@@ -66,6 +66,6 @@
     {"id": 57, "type": "gift",      "next": [58]},
     {"id": 58, "type": "shop",      "next": [59], "shop": 3},
     {"id": 59, "type": "lucky",     "next": [60]},
-    {"id": 60, "type": "coins",     "next": [1]}
+    {"id": 60, "type": "coins",     "next": [46]}
   ]
 }
