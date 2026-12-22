@@ -8,6 +8,24 @@ The player with the most Stars wins. Coins break ties.
 
 ---
 
+## 0. Picking up on a new device
+
+1. `git clone git@github.com:maiilow/mario-party-irl.git && cd mario-party-irl/companion-app`
+2. `npm install`
+3. Copy `.env.local.example` → `.env.local` and fill in the four values (see below). The Supabase database is already set up — **do not run the migration script again**.
+4. `npm run dev` → open `http://localhost:3000`
+
+**`.env.local` values** (all from Supabase → Project Settings → API):
+
+| Variable | Where to find it |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | "Publishable key" (the anon/public key) |
+| `SUPABASE_SERVICE_KEY` | "Secret key" — server only, never commit |
+| `HOST_PIN` | Anything short and phone-typeable, e.g. `mario2026` |
+
+---
+
 ## 1. Settings and roster
 
 **Confirmed**
@@ -21,14 +39,14 @@ The player with the most Stars wins. Coins break ties.
 | Spaces | 60, numbered on the board. Players type the number they landed on. No QR codes on spaces |
 | Coins space / Lose coins space | +3 / −3 |
 | Star price | 20 coins |
-| Minigame payouts | 1st +10 / 2nd +7 / 3rd +5 / others +3 (all formats; see §9) |
+| Minigame payouts | 1st +10 / 2nd +7 / 3rd +5 / others +3 (all formats; see §10) |
 | Item limit | 3 per player |
 | Lucky space | One random bonus: +5 coins (4 in 10), +10 coins (3 in 10) or a random item (3 in 10) |
-| VS space | Deathroll mechanic (see §7) |
-| Event space | 5 specific named events drawn at random (see §6) |
-| Bowser space | Asleep rounds 1–4 (−5 coins); Bowser wheel from round 5 (see §8) |
+| VS space | Deathroll mechanic (see §8) |
+| Event space | 5 specific named events drawn at random (see §7) |
+| Bowser space | Asleep rounds 1–4 (−5 coins); Bowser wheel from round 5 (see §9) |
 | Star after purchase | Moves to a random different spot |
-| Who can correct values | Only the host |
+| Who can correct values | Only the host, via `/host` |
 
 **Character roster**
 
@@ -46,7 +64,7 @@ The player with the most Stars wins. Coins break ties.
 | Donkey Kong | — | Brown `#8B6914` |
 | Boo | — | Ghost white `#E8E8E8` |
 
-Costume idea: one accessory in the character's colour is enough. Players pick characters at `/` on the night; the host assigns in `game.config.ts` beforehand if costumes are planned.
+Costume idea: one accessory in the character's colour is enough. Players pick characters on the night; the host assigns in `game.config.ts` beforehand if costumes are planned.
 
 ---
 
@@ -71,75 +89,68 @@ Costume idea: one accessory in the character's colour is enough. Players pick ch
 
 ---
 
-## 3. Views
+## 3. Screens and routes
 
-| Route | Device | Access |
-|---|---|---|
-| `/` | Phone | Pick a character to join. Already-claimed characters are greyed out |
-| `/play/[token]` | Phone | The player who joined as that character |
-| `/overview` | TV or projector, 16:9 | Read-only |
-| `/host` | Laptop or tablet | Host PIN set in an environment variable |
+| Route | Device | Access | Status |
+|---|---|---|---|
+| `/` | TV / projector, 16:9 | Public | ✅ Built |
+| `/play/[token]` | Player's phone | Anyone with the token | ✅ Built |
+| `/play/[token]/enter` | Player's phone | Anyone with the token | ✅ Built |
+| `/host` | Laptop / tablet | Host PIN | ✅ Built |
 
-### Player: home (`design/player-home.png`)
-- Character name and real name, rank and round
-- Stars and coins, very large
-- A strip of the path: the current space and the next five stops, including the Star if it is close. At a fork, show both choices instead of guessing
-- Three item slots. Tapping an item explains it and offers "Use"
-- The last two results
-- Main button: "Enter my new space". Disabled with a short reason when it is not this player's turn
+Players are registered via `POST /api/join` (host runs this once per player before the game). There is no self-serve join screen yet — that is planned for Phase 3.
 
-### Player: enter a space (`design/player-enter-space.png`)
-- A number keypad with large keys. The preview updates while typing: colour, space type and what will happen
-- Numbers outside 1–60 cannot be confirmed
-- If the space cannot be reached with the die, warn the player but let them continue (tokens get moved by mistake)
-- "Confirm" applies the result exactly once, even after a double tap or a reconnect
+### `/` — Overview (TV screen)
+- Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
+- Top 3 get larger featured cards; ranks 4–11 in a compact two-column grid
+- Right sidebar: active Star spot and price, whose turn it is and the next two players, latest 5 log entries
+- Readable from ~4 m; designed for 1920 × 1080. Updates live via Supabase Realtime.
 
-### Player: follow-up steps (use the same style as enter-a-space)
-- **Star:** "You passed the Star. Buy it for 20 coins?" Shown before the space result, only if the player can afford it
-- **Shop:** the item list with prices. Items the player cannot afford are visible but disabled
-- **VS:** Deathroll flow (see §7)
-- **Event:** show the event name and outcome; if Boo's Bargain, offer the choice
-- **Bowser:** in rounds 1–4 show the deduction; in round 5+ spin the wheel and show the outcome
-- **Gift:** show the item received; if slots are full, offer a swap or decline
-- **Result:** what changed and the new totals
+### `/play/[token]` — Player home
+- Header: avatar, real name, rank ("3rd of 11"), round pill
+- Stats card: Stars and coins (coins animate up/down)
+- Path strip: current space circle + next 5 spaces with type colours + Star marker if on the route
+- Three item slots (name, effect, icon); empty slots shown as dashed outlines
+- Recent personal log entries with coin deltas
+- "Enter my new space" CTA — only shown when it is this player's turn and no pending step is waiting
 
-### Overview (`design/overview.png`)
-- Ranking of all 11 players with Stars, coins and items. Top three get larger cards
-- Round, active Star spot and price, whose turn it is and the next two players, and the latest five events
-- Readable from about 4 metres. No scrolling at 1920 × 1080
-- After the last round, show a final ranking
+### `/play/[token]/enter` — Enter space
+- Split layout: cream top (space preview) / dark navy bottom (numpad)
+- As the player types, the top section live-previews the space colour, type name and description
+- Numbers outside 1–60 cannot be confirmed; "Confirm" dispatches `enterSpace`
 
-### Host (`design/host.png`)
-- A table of all players with − and + for Stars and coins, an item editor and the current space
-- Move the Star, pay the minigame winner(s), start the next round, skip a player and undo
-- Pause the game, reset the game (asks for confirmation) and act for a player whose phone is dead
-- A log of the latest changes
+### `/host` — Host dashboard
+- PIN gate on first load (PIN stored in component state for the session)
+- Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
+- Star location selector (buttons 1–4; dispatches `moveStar`)
+- Minigame winner payout — tap a player chip to pay them 1st-place coins, everyone else gets +3 (dispatches `payMinigame`)
+- Undo and "Start next round" buttons
 
 ---
 
 ## 4. Turn flow
 
 1. The overview and the player's phone show whose turn it is.
-2. The player may use one item, then rolls the die and moves the token on the board.
-3. The player enters the space number and confirms.
-4. If the active Star lies on the route, the app offers it first.
-5. If a Shop lies on the route and the player passes it, the app offers a shop visit.
-6. The app applies the space, shows the result and moves to the next player.
-7. After the last player in a round, the host runs the minigame, pays the winner(s) and starts the next round.
+2. The player may use one item, then rolls the physical die and moves their token on the board.
+3. The player taps "Enter my new space" and types the space number on the numpad.
+4. If the active Star lies on the route, the app offers it first (pending step: `starOffer`).
+5. If a Shop lies on the route, the app offers a shop visit (pending step: `shop`).
+6. The app applies the space effect (pending step: `applySpace`), shows the result and moves to the next player.
+7. After the last player in a round, the host runs the minigame, taps the winner and taps "Start next round".
 
-Coins never go below 0. Turn order stays the same all game; the host can change it.
+Coins never go below 0. Turn order stays the same all game; the host can change it via `hostAdjust`.
 
 ---
 
 ## 5. Board data
 
-`board.json` is the only source for spaces, routes, shops and Star spots. Never retype or edit it by hand.
+`board.json` is the only source for spaces, routes, shops and Star spots. Never retype or edit it by hand. There is a copy at `companion-app/lib/board.json` (used by the app) and at the repo root.
 
-- `spaces[]`: `id`, `type`, `next` (one or two ids) and, for shops, `shop`
+- `spaces[]`: `id`, `type`, `next` (one or two ids)
 - `type`: `coins`, `loseCoins`, `event`, `lucky`, `gift`, `vs`, `shop`, `bowser`
-- `starSpots[]`: each spot lies between `afterSpace` and `beforeSpace`. It is **not** a step on the path
+- `starSpots[]`: each spot lies **between** `afterSpace` and `beforeSpace` — it is not a step on the path
 
-**60-space board, space types (from `board.json`)**
+**60-space board, special space types**
 
 | Type | Spaces |
 |---|---|
@@ -149,7 +160,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | VS | 10, 36 |
 | Shop | 35 (Shop 2), 51 (Shop 1), 58 (Shop 3) |
 | Bowser | 15 |
-| All others | coins or loseCoins |
+| All others | `coins` or `loseCoins` |
 
 **Star spots** (between spaces, not on a space)
 
@@ -160,28 +171,29 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | 3 | 35 | 36 |
 | 4 | 40 | 41 |
 
-**Forks**
+**Forks** (spaces with two `next` entries)
 
-| Fork | After space | Choices |
+| After space | Choices |
+|---|---|
+| 3, 24, 47 | Space 4 or space 29 |
+| 6 | Space 7 or space 25 |
+| 8 | Space 9 or space 48 |
+| 37 | Space 55 or space 38 |
+| 60 | Loops back to space 46 |
+
+**Shop assignments**
+
+| Shop | Space | Items sold |
 |---|---|---|
-| Left inner loop re-entry | 3, 24 and 47 | Space 4 or space 29 |
-| Left outer vs. shortcut right | 6 | Space 7 or space 25 |
-| Left inner vs. inner right | 8 | Space 9 or space 48 |
-| Outer right vs. shortcut deep | 37 | Space 55 or space 38 |
-| Board loop | 60 | Loops back to space 46 |
+| Shop 1 | 51 | Mushroom, Super Shield, Custom Dice |
+| Shop 2 | 35 | Shell, Boo Bell, Warp Card |
+| Shop 3 | 58 | All items |
 
-**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one, or up to 20 with Golden Mushroom or Custom Dice. If all routes cross the active Star, offer it. If only some do, ask "Did you pass the Star?". If none do, skip it. This runs in the reducer on the server.
-
-**Shop assignments:**
-- Shop 1 (space 51): Mushroom, Super Shield, Custom Dice
-- Shop 2 (space 35): Shell, Boo Bell, Warp Card
-- Shop 3 (space 58): all items
+**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one (up to 20 with Golden Mushroom or Custom Dice). If all routes cross the active Star, offer it automatically. If only some do, ask "Did you pass the Star?". If none do, skip. This runs in the reducer on the server.
 
 ---
 
 ## 6. Items
-
-**Items (7)**
 
 | Item | Price | Effect | Sold at | Gift weight |
 |---|---|---|---|---|
@@ -193,13 +205,13 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Warp Card | 6 | Swap board positions with a player of your choice | Shops 2 and 3 | 3 |
 | Boo Bell | 8 | Steal up to 8 coins from a player of your choice | Shops 2 and 3 | 2 |
 
-Shop 1 sells movement and defence. Shop 2 sells attacks. Shop 3 (deep on the board) carries both. Gift spaces give a random item, weighted by the gift weight column; weights are relative odds, not percentages.
+Shop 1 sells movement and defence. Shop 2 sells attacks. Shop 3 (deep on the board) carries both. Gift spaces give a random item, weighted by the gift weight column.
 
 ---
 
 ## 7. Events
 
-Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event from the pool. The pool is defined in `game.config.ts` and ships with the 5 named events below.
+Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event. The pool is in `game.config.ts`.
 
 | Event | What happens |
 |---|---|
@@ -207,13 +219,7 @@ Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event from th
 | Boo's Bargain | Optional: pay 5 coins to steal up to 10 coins from a player you pick |
 | Haunted Mirror | Swap board positions with a randomly chosen player |
 | Star Shuffle | The active Star moves to a random other spot |
-| Shooting Star | Every other player gives you 1 coin (up to 10 coins from 10 other players) |
-
-Host-editable extras (can be added in `game.config.ts` before the game):
-- Everyone gives their left-hand neighbour 2 coins
-- The player with the fewest Stars gains 5 coins
-- The player in last place may move forward up to 3 spaces
-- Everyone swaps coins with the player directly ahead of them in the ranking
+| Shooting Star | Every other player gives you 1 coin |
 
 ---
 
@@ -257,8 +263,6 @@ From round 5, every landing spins the Bowser wheel:
 | Pairs / trios (team rank) | +10 per member | +7 per member | +5 per member | +3 per member |
 | Two teams | +7 per winner | — | — | +3 per loser |
 
-Uneven splits: pair games use 4 pairs and 1 team of 3. Puzzle relay: each team gets its own copy. Bottle reach: 3 teams of 3 and 1 pair (pair plays with one holder).
-
 ### Game list
 
 | Game | Format | Equipment |
@@ -293,83 +297,140 @@ After round 8:
 
 ## 12. Visual design
 
-Font: **Poppins** (500, 600, 700, 800), stored in the project so it works offline. Use flat colours without gradients. Use navy surfaces, champagne cards and gold for the main action.
+Designs are in `design/`: `overview.png`, `player-home.png`, `player-enter-space.png`, `host.png`, `board.png`. Always look at these before building a screen.
 
-| Token | Colour | Use |
+Font: **Nunito** (600, 700, 800, 900), loaded from Google Fonts via `next/font`.
+
+| CSS variable / class | Value | Use |
 |---|---|---|
-| `bg` | `#14305C` | Player and overview background |
-| `bg-host` | `#0D2244` | Host background |
-| `ink` | `#0A1A36` | Dark panels, text on light or gold |
-| `surface` | `#24487F` | Rows, keys, secondary buttons |
-| `surface-2` | `#1D4075` | Event feed |
-| `gold` | `#E6C675` | Main buttons, Stars, coins, shop |
-| `gold-deep` | `#A67C1E` | Stars on champagne |
-| `gold-line` | `#C09A45` | Borders of path and cards |
-| `coin-rim` | `#9A7220` | Outer ring of the coin icon |
-| `champagne` | `#FAF1DC` | Path strip, highlighted cards |
-| `text-soft` | `#D5E2F5` | Secondary text on navy |
-| `space-blue` | `#2B6BE4` | Coins, Lucky, VS |
-| `space-red` | `#E23B45` | Lose coins |
-| `space-green` | `#2E9E4F` | Event, Gift |
+| `--color-bg` | `#1b2745` | Page background |
+| `--color-surface` | `#223060` | Cards, rows, numpad keys |
+| `--color-surface-hi` | `#2d3f7a` | Featured cards, active/elevated elements |
+| `--color-gold` | `#d4a93e` | CTA buttons, stars, coins |
+| `--color-gold-dark` | `#b8912a` | Pressed gold state |
+| Space: coins | `#4a7fd4` | Blue spaces |
+| Space: loseCoins | `#e05252` | Red spaces |
+| Space: event / gift | `#4ca85c` | Green spaces |
+| Space: lucky | `#d4a93e` | Amber spaces |
+| Space: vs | `#c94dab` | Magenta spaces |
+| Space: shop | `#c47b3a` | Brown spaces |
+| Space: bowser | `#9b4de0` | Purple spaces |
 
-- Card radius 20–28 px, button radius 18–20 px, touch targets at least 44 px
-- Where white text sits on red or green, use `#C92F3A` and `#1F7F3D` for readability
-- Space icons: none for Coins and Lose coins, "!" for Event, clover for Lucky, mushroom for Gift, "VS" for VS, bag for Shop, Bowser icon for Bowser
-- Use tabular numbers for scores, and respect the reduced-motion setting
+Utility classes: `.cc-card` (surface card), `.cc-btn` (gold pill), `.cc-btn-outline` (ghost pill), `.cc-avatar`, `.cc-key` (numpad key), `.cc-pop` (spring animation), `.cc-pulse` (glow pulse for "your turn").
 
 ---
 
 ## 13. Technical reference
 
+**Repository layout**
+
+```
+mario-party-irl/
+  board.json               ← authoritative board data (never edit by hand)
+  CONCEPT.md               ← this file
+  design/                  ← mockup PNGs — look before building a screen
+  companion-app/
+    app/
+      page.tsx             ← overview screen (TV)
+      host/page.tsx        ← host dashboard
+      play/[token]/
+        page.tsx           ← server wrapper (resolves session)
+        PlayerView.tsx     ← player home (client)
+        enter/
+          page.tsx         ← server wrapper
+          EnterSpaceView.tsx ← enter-space numpad (client)
+    lib/
+      board.json           ← copy of root board.json (imported by app)
+      board-utils.ts       ← path strip helpers, space colours/labels
+      game.config.ts       ← ALL amounts, items, events, characters
+      game.types.ts        ← TypeScript types
+      reducer.ts           ← pure game logic (server-side)
+      db.ts                ← Supabase server client (service key)
+      supabase.ts          ← Supabase browser client (anon key)
+      useGameState.ts      ← React hooks: useGameState, usePlayer
+    app/api/
+      action/route.ts      ← POST: dispatch any action
+      state/route.ts       ← GET: return current state
+      join/route.ts        ← POST: register a player
+    scripts/
+      migrate.cjs          ← run once to set up DB (already done)
+```
+
 **Stack**
 
-- Next.js (App Router), TypeScript
-- Supabase (Postgres) for state; Supabase Realtime for live updates across devices
-- Deployed on Vercel; players and host access over the internet (no local Wi-Fi requirement)
-- Players join by picking a character at `/`; the app issues a session token and redirects to `/play/[token]`
-- Host PIN set in `NEXT_PUBLIC_HOST_PIN` environment variable
+- Next.js 16 (App Router), TypeScript strict mode
+- Supabase Postgres for state; Supabase Realtime for live sync across devices
+- Tailwind CSS v4 (utility classes + `@theme` custom tokens)
+- Vitest for the reducer test suite (`npm test`)
+- Deployment: Vercel
 
-**Game state shape** (as implemented in `lib/game.types.ts`)
+**Game state shape** (`lib/game.types.ts`)
 
 ```ts
 type Player = {
-  id: string;
-  character: string;        // "Mario"
-  realName: string;         // "Mia"
+  id: string;        // character id, lowercase — "mario"
+  character: string; // "Mario"
+  realName: string;  // "Mia"
   color: string;
   stars: number;
   coins: number;
   items: ItemId[];
-  space: number | null;     // null = not yet placed
+  space: number | null;
 };
 
 type GameState = {
   phase: 'lobby' | 'playing' | 'minigame' | 'finished';
-  round: number;            // 1–8
-  turnOrder: string[];      // player ids
+  round: number;           // 1–8
+  turnOrder: string[];     // player ids
   turnIndex: number;
   starSpot: 1 | 2 | 3 | 4;
   players: Record<string, Player>;
-  pendingQueue: PendingStep[];  // FIFO: star offer, shop(s), space effect, deathroll, etc.
-  processedActionIds: string[]; // idempotency guard
+  pendingQueue: PendingStep[];  // FIFO — starOffer, shop, applySpace, deathroll, etc.
+  processedActionIds: string[]; // idempotency guard (replay-safe)
   log: LogEntry[];
 };
 
 type GameStore = {
   current: GameState;
-  history: GameState[];     // undo stack, max undoLimit entries
+  history: GameState[]; // undo stack, max 30 entries
 };
 ```
 
-**Actions**
+**Actions** (sent to `POST /api/action`)
 
-`join`, `startGame`, `enterSpace`, `answerPending`, `useItem`, `hostAdjust`, `moveStar`, `payMinigame`, `nextRound`, `skipTurn`, `undo`
+| Action | Auth | Description |
+|---|---|---|
+| `join` | None | Register a player (before game starts) |
+| `startGame` | Host PIN | Set turn order, move to `playing` |
+| `enterSpace` | Session token | Player lands on a space |
+| `answerPending` | Session token | Respond to a pending step (star, shop, deathroll…) |
+| `useItem` | Session token | Use an item from inventory |
+| `hostAdjust` | Host PIN | Correct a player's coins or stars |
+| `moveStar` | Host PIN | Move the Star to a different spot |
+| `payMinigame` | Host PIN | Pay out minigame rankings |
+| `nextRound` | Host PIN | Advance to the next round |
+| `skipTurn` | Host PIN | Skip the current player |
+| `undo` | Host PIN | Restore the previous state |
 
-Every action carries a unique `id`; the server ignores repeats. Undo restores the state before the last action, for up to 30 steps.
+Every action carries a unique `id`; the server ignores duplicates.
 
-**Config file** (`companion-app/lib/game.config.ts`)
+**Request format** for `POST /api/action`:
+```json
+{
+  "action": { "type": "hostAdjust", "id": "<uuid>", "playerId": "mario", "coinDelta": 3 },
+  "pin": "mario2026"
+}
+```
+Player actions use `"token"` instead of `"pin"`.
 
-All amounts, item data, event lists, character names, and game settings live here. Never hardcode them in components.
+**Database** (Supabase, already set up — no migration needed on a new device)
+
+| Table | Contents |
+|---|---|
+| `game_state` | Single row (id=1): full `GameStore` as JSONB |
+| `player_sessions` | token → playerId mapping for reconnects |
+
+Realtime is enabled on `game_state`; the browser client subscribes to changes automatically via `useGameState`.
 
 ---
 
@@ -377,15 +438,15 @@ All amounts, item data, event lists, character names, and game settings live her
 
 | Phase | Done when | Status |
 |---|---|---|
-| 1. Game logic | Tests cover every space type, all forks, passing each Star spot, coins never below 0, Deathroll state machine, Bowser wheel, repeated actions and undo | ✅ Done — 86/86 tests passing |
-| 2. Database and API | Two browsers stay in sync and a server restart keeps the game state | — |
-| 3. Player screens | A full turn works on a 390 × 844 phone for every space type | — |
-| 4. Host dashboard | The host can correct any mistake without touching the code | — |
-| 5. Overview | Matches `design/overview.png` and fits 1920 × 1080 without scrolling | — |
-| 6. Party test | A full game finishes without a wrong total | — |
+| 1. Game logic | 86 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
+| 2. Database and API | Two browsers stay in sync; a server restart keeps the game state | ✅ Done |
+| 3. Screens | Overview, player home, enter-space numpad and host dashboard built to match designs | ✅ Done |
+| 4. Pending step flows | Star offer, shop, VS deathroll, event, Bowser, gift/swap flows work end-to-end on a phone | — |
+| 5. Join screen | Players can join from `/` without a curl command | — |
+| 6. Party test | A full 8-round game completes without a wrong total | — |
 
 ---
 
 ## 15. Not included
 
-User accounts, an on-screen board or die, digital minigames, sound, more than one game at a time, QR codes on board spaces.
+User accounts, an on-screen board or die, digital minigames (except Krillion), sound, more than one game at a time, QR codes on board spaces.
