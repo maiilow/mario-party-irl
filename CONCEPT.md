@@ -1,6 +1,6 @@
-# Countdown Cove — concept and build reference
+# Race to Midnight — concept and build reference
 
-Countdown Cove is the companion app for a real-life party board game on **New Year's Eve 31 Dec 2026**. 11 players move tokens on a printed A1 board. The app replaces paper scorekeeping: it tracks each player's **coins, items and Stars**, and applies the result of every space.
+Race to Midnight is the companion app for a real-life party board game on **New Year's Eve 31 Dec 2026**. 11 players move tokens on a printed A1 board. The app replaces paper scorekeeping: it tracks each player's **coins, items and Stars**, and applies the result of every space.
 
 The player with the most Stars wins. Coins break ties.
 

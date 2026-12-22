@@ -9,7 +9,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: 'Countdown Cove',
+  title: 'Race to Midnight',
   description: 'NYE party board game companion',
 };
 

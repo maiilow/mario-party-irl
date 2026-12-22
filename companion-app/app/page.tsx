@@ -81,7 +81,7 @@ function Overview({ state }: { state: GameState }) {
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>Countdown Cove</h1>
+        <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
         <div className="flex items-center gap-3">
           <div className="flex gap-1">
             {Array.from({ length: CONFIG.rounds }).map((_, i) => (
@@ -182,7 +182,7 @@ export default function OverviewPage() {
   if (state.phase === 'lobby') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#1b2745' }}>
-        <h1 className="text-4xl font-black" style={{ color: '#d4a93e' }}>Countdown Cove</h1>
+        <h1 className="text-4xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
         <p className="text-white/50 font-bold">Waiting for players to join…</p>
       </div>
     );

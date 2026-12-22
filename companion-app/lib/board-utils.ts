@@ -51,7 +51,7 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
   gift:      'Gift',
   vs:        'VS Battle',
   shop:      'Shop',
-  bowser:    'Bowser',
+  bowser:    'Count Down',
 };
 
 export const SPACE_DESC: Record<SpaceType, string> = {
@@ -62,5 +62,5 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   gift:      'Receive a random item.',
   vs:        'Challenge another player in a 1v1.',
   shop:      'Spend coins on items.',
-  bowser:    'Spin the Bowser wheel.',
+  bowser:    'Trigger the Count Down wheel.',
 };
