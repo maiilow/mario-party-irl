@@ -1,26 +1,35 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { ITEMS } from '@/lib/game.config';
-import type { ItemId } from '@/lib/game.types';
+import { ITEMS, CONFIG } from '@/lib/game.config';
+import { getPath, starBetween, SPACE_COLOR, STAR_SPOTS } from '@/lib/board-utils';
+import type { ItemId, GameState, Player } from '@/lib/game.types';
 
-type Tab = 'home' | 'items' | 'leaderboard';
+const ITEM_ICON: Record<ItemId, string> = {
+  mushroom:       '🍄',
+  superShield:    '🛡️',
+  goldenMushroom: '✨',
+  shell:          '🐚',
+  customDice:     '🎲',
+  warpCard:       '🃏',
+  booBell:        '👻',
+};
 
-function useCountUp(value: number, duration = 500) {
+function useCountUp(value: number, duration = 400) {
   const [display, setDisplay] = useState(value);
   const prev = useRef(value);
   useEffect(() => {
     const from = prev.current;
-    const to = value;
     prev.current = value;
-    if (from === to) return;
+    if (from === value) return;
     const start = performance.now();
     let frame: number;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(from + (to - from) * eased));
+      setDisplay(Math.round(from + (value - from) * eased));
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -29,146 +38,232 @@ function useCountUp(value: number, duration = 500) {
   return display;
 }
 
+function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
+  const currentId = player.space;
+  if (currentId === null) return null;
+
+  const nextSpaces = getPath(currentId, 5);
+  const activeStarSpotDef = STAR_SPOTS.find(s => s.spot === starSpot);
+
+  // Build path segments: check if the star falls between consecutive spaces
+  const segments: Array<{ type: 'space'; id: number; color: string } | { type: 'star' }> = [];
+  const chain = [currentId, ...nextSpaces.map(s => s.id)];
+
+  for (let i = 0; i < chain.length; i++) {
+    const id = chain[i];
+    const space = nextSpaces.find(s => s.id === id) ?? { id, type: 'coins' as const, next: [] };
+    const color = id === currentId ? '#4a7fd4' : SPACE_COLOR[space.type as keyof typeof SPACE_COLOR] ?? '#4a7fd4';
+    segments.push({ type: 'space', id, color });
+
+    if (i < chain.length - 1 && activeStarSpotDef) {
+      const between = starBetween(id, chain[i + 1]);
+      if (between === starSpot) {
+        segments.push({ type: 'star' });
+      }
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+      {segments.map((seg, i) => {
+        if (seg.type === 'star') {
+          return (
+            <div key={`star-${i}`} className="flex flex-col items-center gap-1 shrink-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center text-xl"
+                style={{ background: '#d4a93e' }}>
+                ⭐
+              </div>
+              <span className="text-xs font-bold" style={{ color: '#d4a93e' }}>Star</span>
+            </div>
+          );
+        }
+        const isYou = seg.id === currentId;
+        return (
+          <div key={`sp-${seg.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
+            <div
+              className={`flex items-center justify-center rounded-full font-bold text-white text-sm ${isYou ? 'ring-2 ring-white' : ''}`}
+              style={{ width: isYou ? 44 : 36, height: isYou ? 44 : 36, background: seg.color }}
+            >
+              {isYou ? '•' : seg.id}
+            </div>
+            <span className="text-xs font-bold" style={{ color: isYou ? '#ffffff' : 'rgba(255,255,255,0.4)' }}>
+              {isYou ? 'You' : ''}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ItemCard({ itemId }: { itemId: ItemId }) {
+  const def = ITEMS[itemId];
+  return (
+    <div className="cc-card flex flex-col items-center gap-2 p-4 flex-1">
+      <div className="text-3xl">{ITEM_ICON[itemId]}</div>
+      <div className="font-black text-sm text-center leading-tight">{def.name}</div>
+      <div className="text-xs text-center font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>{def.effect}</div>
+    </div>
+  );
+}
+
+function EmptyItemSlot() {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 p-4 flex-1 rounded-2xl"
+      style={{ border: '2px dashed rgba(255,255,255,0.15)' }}>
+      <div className="text-3xl opacity-20">🎒</div>
+      <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.3)' }}>Empty</div>
+    </div>
+  );
+}
+
+function rankOf(state: GameState, playerId: string): number {
+  return Object.values(state.players)
+    .sort((a, b) => b.stars - a.stars || b.coins - a.coins)
+    .findIndex(p => p.id === playerId) + 1;
+}
+
 export default function PlayerView({ token, playerId }: { token: string; playerId: string }) {
   const { state, player, isMyTurn, loading, error } = usePlayer(token, playerId);
-  const [tab, setTab] = useState<Tab>('home');
   const coins = useCountUp(player?.coins ?? 0);
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-ink/50 font-medium">Loading…</p>
+        <p className="font-bold" style={{ color: 'rgba(255,255,255,0.4)' }}>Loading…</p>
       </div>
     );
   }
 
   if (error || !state || !player) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <p className="text-sauce font-bold text-center">{error ?? 'Player not found'}</p>
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <p className="font-black text-center" style={{ color: '#e05252' }}>{error ?? 'Player not found'}</p>
       </div>
     );
   }
 
-  const allPlayers = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  const rank = rankOf(state, playerId);
+  const totalPlayers = Object.keys(state.players).length;
+  const recentLog = [...state.log]
+    .filter(e => e.playerId === playerId)
+    .reverse()
+    .slice(0, 4);
+
+  const itemSlots = Array.from({ length: CONFIG.itemLimit }, (_, i) => player.items[i] ?? null);
 
   return (
-    <div className="min-h-screen pb-24 text-ink">
-      <header className="bg-tan px-4 pt-5 pb-5 rounded-b-3xl shadow-lg">
-        <div className="mp-card bg-cream max-w-md mx-auto flex items-center justify-center gap-2 py-3 rounded-full">
-          <span className="w-2.5 h-2.5 rounded-full bg-forest" />
-          <span className="text-xl font-bold text-ink tracking-tight">Countdown Cove</span>
-          <span className="w-2.5 h-2.5 rounded-full bg-sauce" />
+    <div className="min-h-screen pb-8" style={{ background: '#1b2745' }}>
+      {/* Header */}
+      <div className="px-5 pt-5 pb-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div
+            className="cc-avatar font-black text-white"
+            style={{ width: 48, height: 48, fontSize: 20, background: player.color }}
+          >
+            {player.character[0].toUpperCase()}
+          </div>
+          <div>
+            <div className="font-black text-xl leading-tight">{player.realName}</div>
+            <div className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
+              {rank > 0 ? `${rank}${['st','nd','rd'][rank-1] ?? 'th'} of ${totalPlayers}` : player.character}
+            </div>
+          </div>
         </div>
-      </header>
-
-      <div className="p-4 max-w-md mx-auto">
-        {tab === 'home' && (
-          <div className="space-y-4">
-            {isMyTurn && (
-              <div className="mp-card bg-sauce text-ink text-center py-3 font-bold text-lg animate-pulse">
-                Your turn!
-              </div>
-            )}
-            <div className="flex flex-col items-center pt-4 pb-2">
-              <div
-                className="w-28 h-28 rounded-full flex items-center justify-center text-6xl font-bold mb-3 text-white ring-4 ring-cream shadow-lg"
-                style={{ backgroundColor: player.color }}
-              >
-                {player.character[0]}
-              </div>
-              <div className="text-3xl font-bold">{player.realName}</div>
-              <div className="text-sm text-ink/60 mt-1 font-medium">{player.character}</div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="mp-card bg-cream p-5 text-center text-ink">
-                <div className="text-5xl font-bold tabular-nums">{coins}</div>
-                <div className="text-sm mt-1 font-bold text-tan">🪙 Coins</div>
-              </div>
-              <div className="mp-card bg-cream p-5 text-center text-ink">
-                <div className="text-5xl font-bold tabular-nums">{player.stars}</div>
-                <div className="text-sm mt-1 font-bold text-ink">⭐ Stars</div>
-              </div>
-            </div>
-            <div className="mp-card bg-cream p-4 text-sm text-ink/60 text-center font-medium">
-              Round {state.round} · Space {player.space ?? '—'}
-            </div>
-          </div>
-        )}
-
-        {tab === 'items' && (
-          <div className="pt-2">
-            <h2 className="text-2xl font-bold mb-4">Items ({player.items.length}/3)</h2>
-            {player.items.length === 0 ? (
-              <div className="text-center pt-16 text-ink/50">
-                <div className="text-6xl mb-3">🎒</div>
-                <p className="font-medium">No items yet</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {player.items.map((itemId: ItemId, i: number) => {
-                  const def = ITEMS[itemId];
-                  return (
-                    <div key={i} className="mp-card bg-cream p-4 flex items-center gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-bold text-lg">{def.name}</div>
-                        <div className="text-sm text-ink/60 mt-0.5 font-medium">{def.effect}</div>
-                      </div>
-                      {itemId === 'superShield' && (
-                        <span className="text-xs text-ink shrink-0 bg-sauce rounded-full px-3 py-2 font-bold">AUTO 🛡️</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'leaderboard' && (
-          <div className="pt-2">
-            <h2 className="text-2xl font-bold mb-4">Leaderboard</h2>
-            <div className="space-y-2">
-              {allPlayers.map((p, i) => (
-                <div key={p.id}
-                  className={`mp-card flex items-center gap-3 p-3 ${p.id === playerId ? 'bg-sauce text-ink' : 'bg-cream text-ink'}`}>
-                  <div className="w-8 text-center font-bold text-lg">
-                    {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}
-                  </div>
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold shrink-0 text-white ring-2 ring-white"
-                    style={{ backgroundColor: p.color }}>
-                    {p.character[0]}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold truncate">{p.realName}</div>
-                    <div className="text-xs opacity-60 font-medium">{p.character}</div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-bold">{p.stars}⭐</div>
-                    <div className="text-xs opacity-60">{p.coins}🪙</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <div className="cc-card px-3 py-1.5">
+          <span className="text-sm font-black">Round {state.round} of {CONFIG.rounds}</span>
+        </div>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto px-3 pb-3">
-        <div className="mp-card bg-cream flex rounded-full p-1.5">
-          {([
-            { id: 'home' as Tab, label: 'Home', icon: '🏠' },
-            { id: 'items' as Tab, label: 'Items', icon: '🎒' },
-            { id: 'leaderboard' as Tab, label: 'Board', icon: '🏆' },
-          ]).map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex-1 flex flex-col items-center py-2 gap-0.5 text-xs font-bold rounded-full transition-all ${tab === t.id ? 'bg-sauce text-ink' : 'text-ink/45'}`}>
-              <span className="text-xl">{t.icon}</span>
-              {t.label}
-            </button>
-          ))}
+      {/* Your turn banner */}
+      {isMyTurn && state.phase === 'playing' && (
+        <div className="mx-5 mb-4 cc-pop">
+          <div className="cc-btn cc-pulse text-center py-2.5 text-base font-black">
+            🎲 It&apos;s your turn!
+          </div>
         </div>
-      </nav>
+      )}
+
+      {/* Stats */}
+      <div className="mx-5 mb-4">
+        <div className="cc-card p-5" style={{ background: '#223060' }}>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">⭐</span>
+              <div>
+                <div className="text-4xl font-black tabular-nums">{player.stars}</div>
+                <div className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>Stars</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">🪙</span>
+              <div>
+                <div className="text-4xl font-black tabular-nums">{coins}</div>
+                <div className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>Coins</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Space + path strip */}
+      {player.space !== null && (
+        <div className="mx-5 mb-4">
+          <div className="font-black mb-3">You are on space {player.space}</div>
+          <PathStrip player={player} starSpot={state.starSpot} />
+          {(() => {
+            const activeStarSpot = STAR_SPOTS.find(s => s.spot === state.starSpot);
+            if (!activeStarSpot) return null;
+            return (
+              <p className="text-sm mt-2 font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                The Star is at spot {state.starSpot}, right after space {activeStarSpot.afterSpace}.
+              </p>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* Items */}
+      <div className="mx-5 mb-4">
+        <div className="font-black mb-3">Your items</div>
+        <div className="flex gap-3">
+          {itemSlots.map((itemId, i) =>
+            itemId ? <ItemCard key={i} itemId={itemId as ItemId} /> : <EmptyItemSlot key={i} />
+          )}
+        </div>
+      </div>
+
+      {/* Recent turns */}
+      {recentLog.length > 0 && (
+        <div className="mx-5 mb-6">
+          <div className="font-black mb-3">Your last turns</div>
+          <div className="cc-card divide-y" style={{ '--tw-divide-color': 'rgba(255,255,255,0.06)' } as React.CSSProperties}>
+            {recentLog.map(entry => (
+              <div key={entry.id} className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                  {entry.description}
+                </span>
+                {entry.coinDelta !== undefined && entry.coinDelta !== 0 && (
+                  <span className="text-sm font-black" style={{ color: entry.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>
+                    {entry.coinDelta > 0 ? '+' : ''}{entry.coinDelta} coins
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Enter space CTA */}
+      {isMyTurn && state.phase === 'playing' && state.pendingQueue.length === 0 && (
+        <div className="mx-5">
+          <Link href={`/play/${token}/enter`}>
+            <div className="cc-btn text-center py-4 text-lg font-black">
+              Enter my new space
+            </div>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,70 +1,107 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-fredoka);
+  --font-sans: var(--font-nunito);
 
-  /* Fitness-app inspired palette */
-  --color-sand: #b6b1c0;   /* Dreamland — subtle insets */
-  --color-cream: #e0dbf3;  /* Chinese Silver — card surface */
-  --color-ink: #202022;    /* Lead — text */
-  --color-tan: #736a6a;    /* Warm Haze — header */
-  --color-forest: #b6b1c0; /* Dreamland — primary buttons */
-  --color-dream: #f3ba60;  /* Crunch — secondary buttons */
-  --color-sauce: #f3ba60;  /* Crunch — highlights / accent */
-  --color-space: #736a6a;  /* alias */
+  /* Countdown Cove dark navy palette */
+  --color-bg:         #1b2745;
+  --color-surface:    #223060;
+  --color-surface-hi: #2d3f7a;
+  --color-gold:       #d4a93e;
+  --color-gold-dark:  #b8912a;
+  --color-text:       #ffffff;
+  --color-muted:      rgba(255,255,255,0.5);
+  --color-border:     rgba(255,255,255,0.08);
 
-  --color-coin: #f3ba60;
-  --color-star: #736a6a;
+  /* Space type colors */
+  --color-space-coins:     #4a7fd4;
+  --color-space-loseCoins: #e05252;
+  --color-space-event:     #4ca85c;
+  --color-space-lucky:     #d4a93e;
+  --color-space-gift:      #4ca85c;
+  --color-space-vs:        #c94dab;
+  --color-space-shop:      #c47b3a;
+  --color-space-bowser:    #9b4de0;
 }
 
 body {
-  font-family: var(--font-fredoka), system-ui, sans-serif;
-  background: #f6f6f6;
-  color: #202022;
+  font-family: var(--font-nunito), system-ui, sans-serif;
+  background: #1b2745;
+  color: #ffffff;
 }
 
-/* Soft card */
-.mp-card {
-  background: #e0dbf3;
-  border-radius: 1.5rem;
-  box-shadow: 0 4px 14px rgba(32, 32, 34, 0.12);
+/* Card panel */
+.cc-card {
+  background: #223060;
+  border-radius: 1rem;
 }
 
-/* Pill button */
-.mp-pill {
+/* Gold pill button */
+.cc-btn {
+  background: #d4a93e;
+  color: #1b2745;
+  font-weight: 800;
   border-radius: 9999px;
+  transition: filter 0.1s ease, transform 0.08s ease;
+}
+.cc-btn:active {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+}
+.cc-btn:disabled {
+  filter: saturate(0.3) brightness(0.7);
+  pointer-events: none;
+}
+
+/* Outlined button */
+.cc-btn-outline {
+  background: transparent;
+  color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(32, 32, 34, 0.16);
-  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+  border-radius: 9999px;
+  border: 2px solid rgba(255,255,255,0.3);
+  transition: background 0.1s ease;
 }
-.mp-pill:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 4px rgba(32, 32, 34, 0.2);
-}
-.mp-pill:disabled {
-  box-shadow: none;
-  filter: saturate(0.3);
-  opacity: 0.6;
+.cc-btn-outline:hover {
+  background: rgba(255,255,255,0.08);
 }
 
-/* Star gentle pulse */
-@keyframes star-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.15); filter: drop-shadow(0 0 6px rgba(243, 186, 96, 0.9)); }
+/* Avatar circle */
+.cc-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: #ffffff;
+  border-radius: 9999px;
+  flex-shrink: 0;
 }
-.mp-star { display: inline-block; animation: star-pulse 2.2s ease-in-out infinite; }
 
-/* Popup spring-in */
+/* Numpad key */
+.cc-key {
+  background: #223060;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.75rem;
+  transition: background 0.08s ease, transform 0.08s ease;
+  user-select: none;
+}
+.cc-key:active {
+  background: #2d3f7a;
+  transform: scale(0.95);
+}
+
+/* Spring pop-in */
 @keyframes pop-in {
-  0% { transform: scale(0.85); opacity: 0; }
-  70% { transform: scale(1.03); }
-  100% { transform: scale(1); opacity: 1; }
+  0%   { transform: scale(0.9); opacity: 0; }
+  65%  { transform: scale(1.03); }
+  100% { transform: scale(1);   opacity: 1; }
 }
-.mp-pop { animation: pop-in 0.26s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cc-pop { animation: pop-in 0.22s cubic-bezier(0.34,1.56,0.64,1); }
 
-/* Coin spin */
-@keyframes coin-spin {
-  0% { transform: rotateY(0deg); }
-  100% { transform: rotateY(360deg); }
+/* Pulse for "your turn" */
+@keyframes turn-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(212,169,62,0); }
+  50%     { box-shadow: 0 0 0 8px rgba(212,169,62,0.3); }
 }
-.mp-coin { display: inline-block; animation: coin-spin 3s linear infinite; }
+.cc-pulse { animation: turn-pulse 1.8s ease-in-out infinite; }

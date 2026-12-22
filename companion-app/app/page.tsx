@@ -1,69 +1,192 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useGameState } from '@/lib/useGameState';
+import { CONFIG } from '@/lib/game.config';
+import type { GameState, Player } from '@/lib/game.types';
+
+function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div
+      className="cc-avatar font-black text-white shrink-0"
+      style={{ width: size, height: size, fontSize: size * 0.4, background: player.color }}
+    >
+      {player.character[0].toUpperCase()}
     </div>
   );
+}
+
+function StatBadge({ icon, value }: { icon: string; value: number }) {
+  return (
+    <span className="flex items-center gap-1 text-sm font-bold">
+      <span>{icon}</span>
+      <span>{value}</span>
+    </span>
+  );
+}
+
+function PlayerRow({ player, rank }: { player: Player; rank: number }) {
+  return (
+    <div className="cc-card flex items-center gap-3 px-4 py-3">
+      <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
+      <Avatar player={player} size={36} />
+      <span className="flex-1 font-bold truncate">{player.realName}</span>
+      <div className="flex gap-3 text-sm font-bold text-white/80">
+        <StatBadge icon="⭐" value={player.stars} />
+        <StatBadge icon="🪙" value={player.coins} />
+        <StatBadge icon="🎒" value={player.items.length} />
+      </div>
+    </div>
+  );
+}
+
+function FeaturedCard({ player, rank }: { player: Player; rank: number }) {
+  return (
+    <div className="cc-card flex flex-col items-center gap-3 p-5 relative" style={{ background: '#2d3f7a' }}>
+      <span className="absolute top-3 right-4 font-black text-3xl text-white/20">{rank}</span>
+      <Avatar player={player} size={56} />
+      <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
+      <div className="text-xs text-white/50 font-bold">{player.character}</div>
+      <div className="flex gap-4 mt-1">
+        <StatBadge icon="⭐" value={player.stars} />
+        <StatBadge icon="🪙" value={player.coins} />
+        <StatBadge icon="🎒" value={player.items.length} />
+      </div>
+    </div>
+  );
+}
+
+function Dot({ active }: { active: boolean }) {
+  return (
+    <span
+      className="inline-block rounded-full"
+      style={{ width: 10, height: 10, background: active ? '#d4a93e' : 'rgba(255,255,255,0.2)' }}
+    />
+  );
+}
+
+function Overview({ state }: { state: GameState }) {
+  const ranked = Object.values(state.players).sort(
+    (a, b) => b.stars - a.stars || b.coins - a.coins,
+  );
+  const top3 = ranked.slice(0, 3);
+  const rest = ranked.slice(3);
+
+  const currentPlayerId = state.turnOrder[state.turnIndex];
+  const currentPlayer = currentPlayerId ? state.players[currentPlayerId] : null;
+  const nextIds = [1, 2].map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
+
+  const recentLog = [...state.log].reverse().slice(0, 5);
+
+  return (
+    <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>Countdown Cove</h1>
+        <div className="flex items-center gap-3">
+          <div className="flex gap-1">
+            {Array.from({ length: CONFIG.rounds }).map((_, i) => (
+              <Dot key={i} active={i < state.round} />
+            ))}
+          </div>
+          <span className="font-bold text-white/70">Round {state.round} of {CONFIG.rounds}</span>
+        </div>
+      </div>
+
+      <div className="flex gap-6">
+        {/* Main board */}
+        <div className="flex-1 min-w-0">
+          {/* Top 3 */}
+          {top3.length > 0 && (
+            <div className="grid grid-cols-3 gap-4 mb-4">
+              {top3.map((p, i) => (
+                <FeaturedCard key={p.id} player={p} rank={i + 1} />
+              ))}
+            </div>
+          )}
+          {/* Rest */}
+          <div className="grid grid-cols-2 gap-2">
+            {rest.map((p, i) => (
+              <PlayerRow key={p.id} player={p} rank={i + 4} />
+            ))}
+          </div>
+        </div>
+
+        {/* Right sidebar */}
+        <div className="w-64 shrink-0 flex flex-col gap-4">
+          {/* Star */}
+          <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">⭐</span>
+              <div>
+                <div className="font-black text-lg leading-tight">Star at spot {state.starSpot}</div>
+                <div className="text-sm font-bold" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Whose turn */}
+          {currentPlayer && (
+            <div className="cc-card p-4">
+              <div className="flex items-center gap-3">
+                <Avatar player={currentPlayer} size={40} />
+                <div>
+                  <div className="font-black">{currentPlayer.realName} is rolling</div>
+                  {nextIds.length > 0 && (
+                    <div className="text-xs text-white/50 font-bold mt-0.5">
+                      Then {nextIds.map(id => state.players[id]?.realName).filter(Boolean).join(' and ')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Log */}
+          {recentLog.length > 0 && (
+            <div className="cc-card p-4">
+              <div className="font-black text-sm mb-3 text-white/60 uppercase tracking-wide">Just happened</div>
+              <div className="space-y-2">
+                {recentLog.map(entry => {
+                  const p = entry.playerId ? state.players[entry.playerId] : null;
+                  return (
+                    <div key={entry.id} className="flex items-start gap-2">
+                      {p ? (
+                        <Avatar player={p} size={20} />
+                      ) : (
+                        <span className="w-5 h-5 rounded-full bg-white/10 shrink-0" />
+                      )}
+                      <span className="text-xs font-semibold text-white/80 leading-snug">{entry.description}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function OverviewPage() {
+  const { state, loading } = useGameState();
+
+  if (loading || !state) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#1b2745' }}>
+        <div className="text-white/40 font-bold text-xl">Loading…</div>
+      </div>
+    );
+  }
+
+  if (state.phase === 'lobby') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#1b2745' }}>
+        <h1 className="text-4xl font-black" style={{ color: '#d4a93e' }}>Countdown Cove</h1>
+        <p className="text-white/50 font-bold">Waiting for players to join…</p>
+      </div>
+    );
+  }
+
+  return <Overview state={state} />;
 }

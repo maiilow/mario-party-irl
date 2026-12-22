@@ -1,22 +1,24 @@
-import type { Metadata } from "next";
-import { Fredoka } from "next/font/google";
-import "./globals.css";
+import type { Metadata } from 'next';
+import { Nunito } from 'next/font/google';
+import './globals.css';
 
-const fredoka = Fredoka({
-  variable: "--font-fredoka",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const nunito = Nunito({
+  variable: '--font-nunito',
+  subsets: ['latin'],
+  weight: ['400', '600', '700', '800', '900'],
 });
 
 export const metadata: Metadata = {
-  title: "Mario Party NYE",
-  description: "Companion app for the New Year's Eve party",
+  title: 'Countdown Cove',
+  description: 'NYE party board game companion',
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+type LayoutProps<T extends string> = { children: React.ReactNode; params?: Promise<Record<T, string>> };
+
+export default function RootLayout({ children }: LayoutProps<string>) {
   return (
-    <html lang="en" className={`${fredoka.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${nunito.variable} h-full`}>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }
