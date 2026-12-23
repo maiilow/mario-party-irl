@@ -6,6 +6,7 @@ import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG } from '@/lib/game.config';
 import { getPath, starBetween, SPACE_COLOR, STAR_SPOTS } from '@/lib/board-utils';
 import type { ItemId, GameState, Player } from '@/lib/game.types';
+import PendingPanel from './PendingPanel';
 
 const ITEM_ICON: Record<ItemId, string> = {
   mushroom:       '🍄',
@@ -183,6 +184,9 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           </div>
         </div>
       )}
+
+      {/* Choices waiting on this phone (Star, shop, VS, gift, events, Bowser) */}
+      <PendingPanel state={state} playerId={playerId} token={token} />
 
       {/* Stats */}
       <div className="mx-5 mb-4">

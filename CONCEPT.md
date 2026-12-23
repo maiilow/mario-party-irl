@@ -459,10 +459,10 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 
 | Phase | Done when | Status |
 |---|---|---|
-| 1. Game logic | 86 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
+| 1. Game logic | 100 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
 | 2. Database and API | Two browsers stay in sync; a server restart keeps the game state | ✅ Done |
 | 3. Screens | Overview, player home, enter-space numpad and host dashboard built to match designs | ✅ Done |
-| 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | — |
+| 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | ✅ Built (checked through the API; phone check pending) |
 | 5. Join screen | Players can join from `/` without a curl command | — |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
 
