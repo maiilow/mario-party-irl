@@ -185,6 +185,20 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         </div>
       )}
 
+      {/* Between rounds: minigame time */}
+      {state.phase === 'minigame' && (
+        <div className="mx-5 mb-4 cc-pop">
+          <div className="cc-card p-4 text-center" style={{ outline: '2px solid #d4a93e' }}>
+            <div className="font-black text-lg">🎉 Round {state.round} is over: minigame time!</div>
+            <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              {state.turnOrder[0] === playerId
+                ? 'You go first when the host starts the next round.'
+                : `${state.players[state.turnOrder[0]]?.realName ?? 'The first player'} goes first when the host starts the next round.`}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Choices waiting on this phone (Star, shop, VS, gift, events, Bowser) */}
       <PendingPanel state={state} playerId={playerId} token={token} />
 

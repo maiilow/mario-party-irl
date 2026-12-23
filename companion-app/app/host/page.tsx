@@ -282,6 +282,12 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           </div>
         </div>
 
+        {state.phase === 'minigame' && (
+          <div className="cc-card p-4 mb-4 font-bold" style={{ outline: '2px solid #d4a93e' }}>
+            🎉 Round {state.round} is over. Run the minigame, pay it out on the right, then tap “Start next round”.
+          </div>
+        )}
+
         {/* Table header */}
         <div className="grid gap-2">
           <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] text-xs font-black px-4 py-1"
