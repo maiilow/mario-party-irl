@@ -124,6 +124,49 @@ export const BOWSER_WHEEL = [
 
 export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
 
+// ─── Minigames (§10) ─────────────────────────────────────────────────────────
+
+// Ranked: places 1–3 get these amounts, everyone else gets MINIGAME_PAYOUT_OTHER.
+// In team games every member of a team gets the team's payout.
 export const MINIGAME_PAYOUTS: Record<number, number> = { 1: 10, 2: 7, 3: 5 };
 export const MINIGAME_PAYOUT_OTHER = 3;
-export const TWO_TEAM_PAYOUTS = { winner: 7, loser: 3 } as const;
+export const TWO_TEAM_PAYOUTS = { winner: 10, loser: 3 } as const;
+export const WINNER_ONLY_PAYOUT = 15;
+export const CATCHER_PAYOUTS = {
+  catcherBase: 5,   // the catcher starts with this
+  perCatch: 1,      // catcher gets this per person caught
+  dodgerBase: 15,   // every dodger starts with this
+  perCaught: 1,     // OPEN: every dodger loses this per person caught (as written)
+} as const;
+
+export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'winnerOnly' | 'catcher';
+
+export const MINIGAMES = [
+  { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', prep: 'Create the room; everyone has the app' },
+  { id: 'tvClipQuiz',      name: 'TV clip quiz',                    format: 'Solo quiz',                  payout: 'ranked',     howItWorks: 'Guess the show or film from a short clip', prep: 'Clip list, TV or laptop' }, // OPEN: payout not set
+  { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', prep: 'Paper, pens, timer' }, // OPEN: "winner gets all coins"
+  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', prep: 'Blindfolds, plastic cups' },
+  { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", prep: 'Plastic cups' },
+  { id: 'candlePlate',     name: 'Candle and plate',                format: 'Teams of 2 (one team of 3)', payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', prep: 'Candles, lighter, paper plates' },
+  { id: 'bottleReach',     name: 'Bottle reach',                    format: 'Teams of 3 (one pair)',      payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while teammates hold them', prep: '1 bottle per team, tape for the start line' },
+  { id: 'cupBlow',         name: 'Cup blow',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: "Blow a cup across the table to the other team's side", prep: 'Table, plastic cups' },
+  { id: 'puzzleRelay',     name: 'Puzzle relay',                    format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Teammates take turns making one move each; fastest team wins', prep: '2 copies of the same puzzle' },
+  { id: 'diceGame',        name: 'Dice game',                       format: 'Solo',                       payout: 'ranked',     howItWorks: 'Write down the numbers 1–100; you can write until the other person throws a pair', prep: 'Dice, paper, pens' },
+  { id: 'dontGetCaught',   name: "Don't get caught in the picture", format: '1 vs 10',                    payout: 'catcher',    howItWorks: 'One blindfolded person tries to catch as many people as possible on camera; the others dodge', prep: 'A phone camera, blindfold' },
+  { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: '', prep: 'Paper, pens' },
+  { id: 'memoryPicture',   name: 'Memory picture challenge',        format: 'Solo',                       payout: 'ranked',     howItWorks: '12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing', prep: 'Paper, pens' },
+  { id: 'dodelido',        name: 'Dodelido',                        format: 'Solo',                       payout: 'ranked',     howItWorks: '', prep: 'Dodelido card game' },
+] as const satisfies ReadonlyArray<{ id: string; name: string; format: string; payout: MinigamePayoutType; howItWorks: string; prep: string }>;
+
+export type MinigameId = typeof MINIGAMES[number]['id'];
+
+// ─── VS 1 vs 1 battles (§8) ──────────────────────────────────────────────────
+// The challenged player picks one. 'app' battles are played in the app;
+// 'host' battles are run by the host, who taps the winner on /host.
+export const VS_BATTLES = [
+  { id: 'guessTheQuote', name: 'Guess the quote',  runBy: 'host', howItWorks: 'Guess which guest a quote or description is about', prep: 'Collect a quote or description per guest beforehand' },
+  { id: 'zoomedPhoto',   name: 'Zoomed-in photo',  runBy: 'host', howItWorks: 'Guess which guest is in a zoomed-in photo', prep: 'One zoomed photo per guest' },
+  { id: 'deathroll',     name: 'Deathroll',        runBy: 'app',  howItWorks: 'Take turns rolling. First roll 1–100, then 1–(last result). Roll a 1 and you lose', prep: '' },
+] as const;
+
+export type VsBattleId = typeof VS_BATTLES[number]['id'];

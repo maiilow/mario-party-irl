@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { dispatch, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
-import { CONFIG } from '../game.config';
+import {
+  CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
+} from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -311,61 +313,127 @@ describe('event space', () => {
   });
 });
 
-describe('vs space and deathroll', () => {
+describe('vs space and 1 vs 1 battles', () => {
+  /** p1 lands on VS and challenges p2. rng=0 → stake die 1 → stake 2. */
+  function challenged(): GameStore {
+    let s = patch(mk2(), 'p1', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    return dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+  }
+
+  /** As challenged(), then p2 picks Deathroll. */
+  function inDeathroll(): GameStore {
+    return dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'deathroll' } });
+  }
+
   it('landing on VS queues chooseVsOpponent', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
-  it('choosing opponent transitions to deathroll with computed stake', () => {
+  it('cannot challenge yourself', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    // rng=0 → stakeRoll=1 → stake = min(1*2, min(15,15)) = 2
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', stake: 2, currentRollerId: 'p1', currentMax: CONFIG.deathrollStart });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p1' } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
-  it('a non-1 roll updates currentMax and swaps roller', () => {
-    let s = patch(mk2(), 'p1', { space: 9 });
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 50 } });
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', currentMax: 50, currentRollerId: 'p2' });
+  it('choosing an opponent computes the stake and lets the opponent pick the battle', () => {
+    const s = challenged();
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', attackerId: 'p1', defenderId: 'p2', stake: 2 });
   });
 
-  it('rolling 1 ends deathroll: roller loses the stake', () => {
-    let s = patch(mk2(), 'p1', { space: 9 });
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 50 } });
-    // Now p2's turn to roll, p2 rolls 1 → p2 loses stake=2
-    s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p2', answer: { type: 'deathroll', roll: 1 } });
-    expect(s.current.players['p1'].coins).toBe(17); // 15+2
-    expect(s.current.players['p2'].coins).toBe(13); // 15-2
-    expect(s.current.pendingQueue).toHaveLength(0);
-    expect(s.current.turnIndex).toBe(1); // turn advanced
+  it('only the challenged player can pick the battle', () => {
+    let s = challenged();
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'chooseVsBattle', battleId: 'deathroll' } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
+  });
+
+  it('an unknown battle is ignored', () => {
+    let s = challenged();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'nope' as any } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
   });
 
   it('stake is capped at poorer player coins', () => {
     let s = patch(mk2(), 'p1', { space: 9, coins: 3 });
-    s = patch(s, 'p2', { coins: 1 }); // poorer player has 1 coin
+    s = patch(s, 'p2', { coins: 1 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    // rng=0.9 → stakeRoll = Math.floor(0.9*10)+1 = 9+1=10 → raw stake=20, capped at min(3,1)=1
+    // rng=0.9 → stake die 10 → raw stake 20, capped at min(3,1)=1
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0.9));
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', stake: 1 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', stake: 1 });
   });
 
-  it('ignores a roll outside the valid range', () => {
+  it('picking Deathroll starts a deathroll with the challenger rolling first', () => {
+    const s = inDeathroll();
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', stake: 2, currentRollerId: 'p1', currentMax: CONFIG.deathrollStart });
+  });
+
+  it('the server rolls: a non-1 roll lowers the max and swaps the roller', () => {
+    let s = inDeathroll();
+    // rng=0.495 → floor(0.495*100)+1 = 50
+    s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p1', answer: { type: 'deathroll' } }, seq(0.495));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'deathroll', currentMax: 50, lastRoll: 50, currentRollerId: 'p2' });
+  });
+
+  it('only the current roller can roll', () => {
+    let s = inDeathroll();
+    const before = s.current.pendingQueue[0];
+    s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p2', answer: { type: 'deathroll' } }, seq(0.5));
+    expect(s.current.pendingQueue[0]).toEqual(before);
+  });
+
+  it('rolling 1 ends the deathroll: roller pays the stake', () => {
+    let s = inDeathroll();
+    s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p1', answer: { type: 'deathroll' } }, seq(0.495)); // 50
+    s = dispatch(s, { type: 'answerPending', id: 'e5', playerId: 'p2', answer: { type: 'deathroll' } }, seq(0)); // 1
+    expect(s.current.players['p1'].coins).toBe(17);
+    expect(s.current.players['p2'].coins).toBe(13);
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('picking a quiz battle waits for the host', () => {
+    let s = challenged();
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote' } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', battleId: 'guessTheQuote', stake: 2 });
+    expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('host resolves a quiz battle: winner gets the stake and the turn advances', () => {
+    let s = challenged();
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto' } });
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p2' });
+    expect(s.current.players['p2'].coins).toBe(17);
+    expect(s.current.players['p1'].coins).toBe(13);
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('resolveVsBattle ignores a winner who is not in the battle', () => {
+    let s = challenged();
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto' } });
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'nobody' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' });
+  });
+
+  it('resolveVsBattle does nothing when no quiz battle is waiting', () => {
+    let s = inDeathroll();
+    const before = s.current;
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p1' });
+    expect(s.current.pendingQueue).toEqual(before.pendingQueue);
+    expect(s.current.players).toEqual(before.players);
+  });
+});
+
+describe('answerPending responder', () => {
+  it('another player cannot answer the current player\'s step', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
-    const drBefore = s.current.pendingQueue[0];
-    // roll=101 is outside currentMax=100 → deathroll state should be unchanged
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p1', answer: { type: 'deathroll', roll: 101 } });
-    expect(s.current.pendingQueue[0]).toEqual(drBefore);
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
-    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p2', answer: { type: 'chooseVsOpponent', opponentId: 'p1' } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 });
 
@@ -576,35 +644,71 @@ describe('turn management', () => {
 // ─── Minigame payout ──────────────────────────────────────────────────────────
 
 describe('payMinigame', () => {
-  it('solo: pays 1st/2nd/3rd/other correctly', () => {
+  it('ranked: pays 1st/2nd/3rd/other from the config', () => {
     let s = withPhase(mk2(), 'minigame');
     s = dispatch(s, {
-      type: 'payMinigame', id: 'mg1',
-      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
-      format: 'solo',
+      type: 'payMinigame', id: 'mg1', gameId: 'cupHead',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 4 }],
     });
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10);
-    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + 7);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + MINIGAME_PAYOUTS[1]);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + MINIGAME_PAYOUT_OTHER);
   });
 
-  it('twoTeam: winner gets 7, loser gets 3', () => {
+  it('ranked team game: members sharing a place get the same payout', () => {
     let s = withPhase(mk2(), 'minigame');
     s = dispatch(s, {
-      type: 'payMinigame', id: 'mg1',
-      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
-      format: 'twoTeam',
+      type: 'payMinigame', id: 'mg1', gameId: 'candlePlate',
+      rankings: [{ playerId: 'p1', rank: 2 }, { playerId: 'p2', rank: 2 }],
     });
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 7);
-    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + 3);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + MINIGAME_PAYOUTS[2]);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + MINIGAME_PAYOUTS[2]);
+  });
+
+  it('two teams: winners and losers', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, {
+      type: 'payMinigame', id: 'mg1', gameId: 'cupBlow',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
+    });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + TWO_TEAM_PAYOUTS.winner);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + TWO_TEAM_PAYOUTS.loser);
+  });
+
+  it('winner only: only 1st place is paid', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, {
+      type: 'payMinigame', id: 'mg1', gameId: 'cupCrush',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
+    });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + WINNER_ONLY_PAYOUT);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+  });
+
+  it('catcher: catcher gets base + per catch, everyone else base − per caught', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'dontGetCaught', rankings: [], catcherId: 'p1', caught: 4 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CATCHER_PAYOUTS.catcherBase + 4 * CATCHER_PAYOUTS.perCatch);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + CATCHER_PAYOUTS.dodgerBase - 4 * CATCHER_PAYOUTS.perCaught);
+  });
+
+  it('every minigame in the config has a known payout type', () => {
+    for (const g of MINIGAMES) {
+      expect(['ranked', 'twoTeam', 'winnerOnly', 'catcher']).toContain(g.payout);
+    }
+  });
+
+  it('ignores an unknown game', () => {
+    let s = withPhase(mk2(), 'minigame');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'nope' as any, rankings: [{ playerId: 'p1', rank: 1 }] });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
   });
 
   it('ignores payMinigame outside minigame phase', () => {
     let s = mk2();
-    const coinsBefore = s.current.players['p1'].coins;
-    s = dispatch(s, { type: 'payMinigame', id: 'mg1', rankings: [], format: 'solo' });
-    // Phase is 'playing', not 'minigame' — coins should be unchanged
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }] });
     expect(s.current.phase).toBe('playing');
-    expect(s.current.players['p1'].coins).toBe(coinsBefore);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
   });
 });
 

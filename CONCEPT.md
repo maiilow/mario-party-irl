@@ -39,10 +39,10 @@ The player with the most Stars wins. Coins break ties.
 | Spaces | 60, numbered on the board. Players type the number they landed on. No QR codes on spaces |
 | Coins space / Lose coins space | +3 / −3 |
 | Star price | 20 coins |
-| Minigame payouts | 1st +10 / 2nd +7 / 3rd +5 / others +3 (all formats; see §10) |
+| Minigame payouts | Set per game (see §10). Most games: 1st +10 / 2nd +7 / 3rd +5 / others +3 |
 | Item limit | 3 per player |
 | Lucky space | One random bonus: +5 coins (4 in 10), +10 coins (3 in 10) or a random item (3 in 10) |
-| VS space | Deathroll mechanic (see §8) |
+| VS space | 1 vs 1 battle; the challenged player picks the battle (see §8) |
 | Event space | 5 specific named events drawn at random (see §7) |
 | Bowser space | Asleep rounds 1–4 (−5 coins); Bowser wheel from round 5 (see §9) |
 | Star after purchase | Moves to a random different spot |
@@ -123,7 +123,8 @@ Players are registered via `POST /api/join` (host runs this once per player befo
 - PIN gate on first load (PIN stored in component state for the session)
 - Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
 - Star location selector (buttons 1–4; dispatches `moveStar`)
-- Minigame winner payout — tap a player chip to pay them 1st-place coins, everyone else gets +3 (dispatches `payMinigame`)
+- Minigame payout — pick the game, mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`)
+- VS battle winner — when a quiz battle is running, tap the winner (dispatches `resolveVsBattle`)
 - Undo and "Start next round" buttons
 
 ---
@@ -136,7 +137,7 @@ Players are registered via `POST /api/join` (host runs this once per player befo
 4. If the active Star lies on the route, the app offers it first (pending step: `starOffer`).
 5. If a Shop lies on the route, the app offers a shop visit (pending step: `shop`).
 6. The app applies the space effect (pending step: `applySpace`), shows the result and moves to the next player.
-7. After the last player in a round, the host runs the minigame, taps the winner and taps "Start next round".
+7. After the last player in a round, the host runs the minigame, enters the result and taps "Start next round".
 
 Coins never go below 0. Turn order stays the same all game; the host can change it via `hostAdjust`.
 
@@ -223,14 +224,24 @@ Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event. The po
 
 ---
 
-## 8. VS / Deathroll
+## 8. VS / 1 vs 1 battles
 
 VS spaces (10 and 36) trigger:
 
 1. The landing player picks an opponent.
 2. The app rolls a 1–10 die and calculates the stake: die result × 2 coins, capped at whatever the poorer player can afford.
-3. Deathroll: players take turns rolling in the app. The first roll is 1–100; each subsequent roll is 1–(last result). Whoever rolls exactly 1 loses.
-4. The loser pays the stake to the winner.
+3. The **challenged player** picks one of the 1 vs 1 battles below.
+4. The winner gets the whole stake from the loser.
+
+| Battle | How it works | Prep |
+|---|---|---|
+| Guess the quote | Guess which guest a quote or description is about | Collect a quote or description per guest beforehand |
+| Zoomed-in photo | Guess which guest is in a zoomed-in photo | One zoomed photo per guest |
+| Deathroll | Players take turns rolling in the app. The first roll is 1–100; each later roll is 1–(last result). Whoever rolls exactly 1 loses | — |
+
+The app plays Deathroll itself. For the quiz battles the host runs the quiz and taps the winner on `/host`.
+
+**OPEN:** who records the winner of a quiz battle. Default: the host.
 
 ---
 
@@ -253,31 +264,40 @@ From round 5, every landing spins the Bowser wheel:
 
 ## 10. Minigames
 
-11 physical games, picked at random by the app each round with no repeats (3 games stay unplayed across 8 rounds).
+14 physical games, picked at random by the app each round with no repeats (6 games stay unplayed across 8 rounds). The 1 vs 1 battles in §8 are not part of this list.
 
-### Payout structure
+### Payout types
 
-| Format | 1st | 2nd | 3rd | Others |
-|---|---|---|---|---|
-| Solo | +10 | +7 | +5 | +3 |
-| Pairs / trios (team rank) | +10 per member | +7 per member | +5 per member | +3 per member |
-| Two teams | +7 per winner | — | — | +3 per loser |
+| Type | Payout |
+|---|---|
+| Ranked | 1st +10, 2nd +7, 3rd +5, everyone else +3. In team games every member gets their team's payout |
+| Two teams | Winning team +10 each, losing team +3 each |
+| Winner only | 1st +15, everyone else 0 |
+| Catcher | The catcher gets +5, plus 1 per person caught. Everyone else gets +15, minus 1 per person caught |
 
 ### Game list
 
-| Game | Format | Equipment |
-|---|---|---|
-| Krillion puffer fish | Solo, on phones | Everyone in the same game room on their phone |
-| Guess the quote | Solo quiz | Collect a quote or description per guest beforehand |
-| TV clip quiz | Solo quiz | Clip list, TV or laptop |
-| Zoomed-in photo | Solo quiz | One zoomed photo per guest |
-| Happy New Year scramble | Solo | Paper, pens, timer |
-| Blindfold cup crush | Solo | Blindfolds, plastic cups |
-| Cup head battle | Solo, last one standing | Plastic cups |
-| Candle and plate | Pairs | Candles, lighter, paper plates |
-| Bottle reach | Trios | 1 bottle per team, tape for the start line |
-| Cup blow | Two teams | Table, plastic cups |
-| Puzzle relay | Two teams | Puzzle (each team gets its own copy) |
+| Game | Format | How it works | Prep and equipment | Payout |
+|---|---|---|---|---|
+| Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Create the room; everyone has the app | Ranked |
+| TV clip quiz | Solo quiz | Guess the show or film from a short clip | Clip list, TV or laptop | Ranked (OPEN) |
+| Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked (OPEN) |
+| Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfolds, plastic cups | Winner only |
+| Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
+| Candle and plate | Teams of 2 (one team of 3) | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
+| Bottle reach | Teams of 3 (one pair) | One player places a bottle as far away as possible while teammates hold them | 1 bottle per team, tape for the start line | Ranked |
+| Cup blow | 2 teams | Blow a cup across the table to the other team's side | Table, plastic cups | Two teams |
+| Puzzle relay | 2 teams | Teammates take turns making one move each; fastest team wins | 2 copies of the same puzzle | Two teams |
+| Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | Dice, paper, pens | Ranked |
+| Don't get caught in the picture | 1 vs 10 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
+| Stadt Land Fluss | Solo | — | Paper, pens | Ranked |
+| Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
+| Dodelido | Solo | — | Dodelido card game | Ranked |
+
+**OPEN:**
+- TV clip quiz has no payout yet. Default: Ranked.
+- Happy New Year scramble says "winner gets all coins", which is not defined for a minigame. Default: Ranked.
+- Don't get caught in the picture: does every dodger lose 1 per person caught (as written), or only the people who were caught? Default: as written, every dodger gets 15 minus the number caught.
 
 ---
 
@@ -403,11 +423,12 @@ type GameStore = {
 | `join` | None | Register a player (before game starts) |
 | `startGame` | Host PIN | Set turn order, move to `playing` |
 | `enterSpace` | Session token | Player lands on a space |
-| `answerPending` | Session token | Respond to a pending step (star, shop, deathroll…) |
+| `answerPending` | Session token | Respond to a pending step (star, shop, battle choice, deathroll…). Only the player the step is waiting on may answer |
 | `useItem` | Session token | Use an item from inventory |
 | `hostAdjust` | Host PIN | Correct a player's coins or stars |
 | `moveStar` | Host PIN | Move the Star to a different spot |
-| `payMinigame` | Host PIN | Pay out minigame rankings |
+| `payMinigame` | Host PIN | Pay out a minigame result (game id + places, or catcher + number caught) |
+| `resolveVsBattle` | Host PIN | Record the winner of a quiz battle |
 | `nextRound` | Host PIN | Advance to the next round |
 | `skipTurn` | Host PIN | Skip the current player |
 | `undo` | Host PIN | Restore the previous state |
@@ -441,7 +462,7 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 | 1. Game logic | 86 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
 | 2. Database and API | Two browsers stay in sync; a server restart keeps the game state | ✅ Done |
 | 3. Screens | Overview, player home, enter-space numpad and host dashboard built to match designs | ✅ Done |
-| 4. Pending step flows | Star offer, shop, VS deathroll, event, Bowser, gift/swap flows work end-to-end on a phone | — |
+| 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | — |
 | 5. Join screen | Players can join from `/` without a curl command | — |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
 

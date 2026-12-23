@@ -1,3 +1,5 @@
+import type { MinigameId, VsBattleId } from './game.config';
+
 export type ItemId =
   | 'mushroom'
   | 'superShield'
@@ -36,7 +38,11 @@ export type PendingStep =
   | { type: 'shop'; shopId: 1 | 2 | 3 }
   | { type: 'applySpace'; spaceId: number }
   | { type: 'chooseVsOpponent' }
-  | { type: 'deathroll'; attackerId: string; defenderId: string; stake: number; currentRollerId: string; currentMax: number }
+  // The challenged player (defender) picks which 1 vs 1 battle to play.
+  | { type: 'chooseVsBattle'; attackerId: string; defenderId: string; stake: number }
+  // A battle run by the host (quiz); resolved by the host action resolveVsBattle.
+  | { type: 'vsBattle'; battleId: VsBattleId; attackerId: string; defenderId: string; stake: number }
+  | { type: 'deathroll'; attackerId: string; defenderId: string; stake: number; currentRollerId: string; currentMax: number; lastRoll?: number }
   | { type: 'giftSwap'; newItem: ItemId }
   | { type: 'booBargain' }
   | { type: 'bowserChallenge' };
@@ -45,12 +51,11 @@ export type PendingAnswer =
   | { type: 'starOffer'; buy: boolean }
   | { type: 'shop'; itemId: ItemId | null }
   | { type: 'chooseVsOpponent'; opponentId: string }
-  | { type: 'deathroll'; roll: number }
+  | { type: 'chooseVsBattle'; battleId: VsBattleId }
+  | { type: 'deathroll' } // the server rolls
   | { type: 'giftSwap'; swapOut: ItemId | null }
   | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
   | { type: 'bowserChallenge'; won: boolean };
-
-export type MinigameFormat = 'solo' | 'pairs' | 'trios' | 'twoTeam';
 
 export interface LogEntry {
   id: string;
@@ -88,7 +93,11 @@ export type Action =
   | { type: 'useItem'; id: string; playerId: string; itemId: ItemId; targetId?: string }
   | { type: 'hostAdjust'; id: string; playerId: string; coinDelta?: number; starDelta?: number }
   | { type: 'moveStar'; id: string; newSpot: 1 | 2 | 3 | 4 }
-  | { type: 'payMinigame'; id: string; rankings: Array<{ playerId: string; rank: number }>; format: MinigameFormat }
+  // rankings: ranked → place per player (team members share a place);
+  // twoTeam → 1 for winners, 2 for losers; winnerOnly → 1 for the winner.
+  // catcher → catcherId + caught instead of rankings.
+  | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
+  | { type: 'resolveVsBattle'; id: string; winnerId: string }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'undo'; id: string };

@@ -10,13 +10,17 @@ import {
 import {
   ALL_ITEM_IDS,
   BOWSER_WHEEL,
+  CATCHER_PAYOUTS,
   CONFIG,
   EVENTS,
   ITEMS,
   LUCKY_OUTCOMES,
   MINIGAME_PAYOUT_OTHER,
   MINIGAME_PAYOUTS,
+  MINIGAMES,
   TWO_TEAM_PAYOUTS,
+  VS_BATTLES,
+  WINNER_ONLY_PAYOUT,
   YOSHI_EGG_OUTCOMES,
   type BowserEventId,
   type EventId,
@@ -144,6 +148,30 @@ function advanceTurn(state: GameState): GameState {
 
 function currentPlayerId(state: GameState): string {
   return state.turnOrder[state.turnIndex];
+}
+
+/**
+ * Who must answer the step at the front of the queue.
+ * null = nobody on a phone (the host resolves it, or the queue is empty).
+ */
+export function pendingResponder(state: GameState): string | null {
+  const step = state.pendingQueue[0];
+  if (!step) return null;
+  switch (step.type) {
+    case 'chooseVsBattle': return step.defenderId;
+    case 'deathroll':      return step.currentRollerId;
+    case 'vsBattle':       return null;
+    case 'applySpace':     return null;
+    default:               return currentPlayerId(state);
+  }
+}
+
+/** The loser pays the stake (capped at what they have) to the winner. */
+function payStake(state: GameState, winnerId: string, loserId: string, stake: number, label: string): GameState {
+  const actual = Math.min(stake, state.players[loserId].coins);
+  state = addCoins(state, loserId, -actual);
+  state = addCoins(state, winnerId, actual);
+  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].character} beats ${state.players[loserId].character} and wins ${actual} coins`, actual));
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
@@ -441,6 +469,7 @@ function handleAnswerPending(
   if (state.pendingQueue.length === 0) return state;
   const step = state.pendingQueue[0];
   if (step.type !== answer.type) return state;
+  if (pendingResponder(state) !== playerId) return state;
 
   switch (step.type) {
     case 'starOffer': {
@@ -479,11 +508,10 @@ function handleAnswerPending(
 
     case 'chooseVsOpponent': {
       const ans = answer as { type: 'chooseVsOpponent'; opponentId: string };
-      state = dequeueFirst(state);
-
       const attacker = state.players[playerId];
       const defender = state.players[ans.opponentId];
-      if (!defender) return state;
+      if (!defender || ans.opponentId === playerId) return state;
+      state = dequeueFirst(state);
 
       const stakeRoll = Math.floor(rng() * CONFIG.maxRoll) + 1;
       const stake = Math.min(
@@ -491,48 +519,61 @@ function handleAnswerPending(
         Math.min(attacker.coins, defender.coins),
       );
 
-      state = addLog(state, logEntry(playerId, `VS ${defender.character}: stake ${stake} coins (die rolled ${stakeRoll})`));
+      state = addLog(state, logEntry(playerId, `VS ${defender.character}: stake ${stake} coins (die rolled ${stakeRoll}). ${defender.character} picks the battle`));
       state = prependQueue(state, {
-        type: 'deathroll',
+        type: 'chooseVsBattle',
         attackerId: playerId,
         defenderId: ans.opponentId,
         stake,
-        currentRollerId: playerId,
-        currentMax: CONFIG.deathrollStart,
       });
       return processQueue(state, rng);
     }
 
-    case 'deathroll': {
-      const ans = answer as { type: 'deathroll'; roll: number };
-      const { roll } = ans;
+    case 'chooseVsBattle': {
+      const ans = answer as { type: 'chooseVsBattle'; battleId: string };
+      const battle = VS_BATTLES.find(b => b.id === ans.battleId);
+      if (!battle) return state;
+      state = dequeueFirst(state);
+      const { attackerId, defenderId, stake } = step;
+      state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
 
-      if (roll < 1 || roll > step.currentMax) return state; // invalid roll
+      if (battle.id === 'deathroll') {
+        return prependQueue(state, {
+          type: 'deathroll',
+          attackerId,
+          defenderId,
+          stake,
+          currentRollerId: attackerId,
+          currentMax: CONFIG.deathrollStart,
+        });
+      }
+      return prependQueue(state, { type: 'vsBattle', battleId: battle.id, attackerId, defenderId, stake });
+    }
+
+    case 'deathroll': {
+      // The server rolls 1–currentMax for the current roller.
+      const roll = Math.floor(rng() * step.currentMax) + 1;
+      const rollerName = state.players[step.currentRollerId].character;
 
       if (roll === 1) {
-        // Current roller loses
         const loserId = step.currentRollerId;
         const winnerId = loserId === step.attackerId ? step.defenderId : step.attackerId;
-        const actual = Math.min(step.stake, state.players[loserId].coins);
         state = dequeueFirst(state);
-        state = addCoins(state, loserId, -actual);
-        state = addCoins(state, winnerId, actual);
-        state = addLog(state, logEntry(loserId, `Deathroll: rolled 1! Loses ${actual} coins to ${state.players[winnerId].character}`, -actual));
+        state = addLog(state, logEntry(loserId, `Deathroll: ${rollerName} rolled 1 (of ${step.currentMax})`));
+        state = payStake(state, winnerId, loserId, step.stake, 'Deathroll');
         return processQueue(state, rng);
       }
 
-      // Not 1 — update deathroll with new max and swap roller
       const nextRollerId =
         step.currentRollerId === step.attackerId ? step.defenderId : step.attackerId;
-
-      state = {
+      state = addLog(state, logEntry(step.currentRollerId, `Deathroll: ${rollerName} rolled ${roll} (of ${step.currentMax})`));
+      return {
         ...state,
         pendingQueue: [
-          { ...step, currentMax: roll, currentRollerId: nextRollerId },
+          { ...step, currentMax: roll, currentRollerId: nextRollerId, lastRoll: roll },
           ...state.pendingQueue.slice(1),
         ],
       };
-      return state;
     }
 
     case 'giftSwap': {
@@ -593,7 +634,8 @@ function handleAnswerPending(
     }
 
     case 'applySpace':
-      return state; // applySpace is handled by processQueue, not here
+    case 'vsBattle':
+      return state; // applySpace runs in processQueue; vsBattle is resolved by the host
 
     default: {
       const _: never = step;
@@ -684,25 +726,38 @@ function handleUseItem(
 
 function handlePayMinigame(
   state: GameState,
-  rankings: Array<{ playerId: string; rank: number }>,
-  format: string,
+  action: Extract<Action, { type: 'payMinigame' }>,
 ): GameState {
   if (state.phase !== 'minigame') return state;
+  const game = MINIGAMES.find(g => g.id === action.gameId);
+  if (!game) return state;
 
-  if (format === 'twoTeam') {
-    for (const { playerId, rank } of rankings) {
-      const payout = rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser;
-      state = addCoins(state, playerId, payout);
+  if (game.payout === 'catcher') {
+    const { catcherId } = action;
+    if (!catcherId || !state.players[catcherId]) return state;
+    const caught = Math.max(0, Math.floor(action.caught ?? 0));
+    const catcherPay = CATCHER_PAYOUTS.catcherBase + caught * CATCHER_PAYOUTS.perCatch;
+    const dodgerPay = Math.max(0, CATCHER_PAYOUTS.dodgerBase - caught * CATCHER_PAYOUTS.perCaught);
+    for (const id of state.turnOrder) {
+      state = addCoins(state, id, id === catcherId ? catcherPay : dodgerPay);
     }
-  } else {
-    for (const { playerId, rank } of rankings) {
-      const payout = MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER;
-      state = addCoins(state, playerId, payout);
-    }
+    return addLog(state, logEntry(null, `${game.name}: ${state.players[catcherId].character} caught ${caught} (+${catcherPay}), everyone else +${dodgerPay}`));
   }
 
-  state = addLog(state, logEntry(null, 'Minigame payouts applied'));
-  return state;
+  for (const { playerId, rank } of action.rankings) {
+    if (!state.players[playerId]) continue;
+    let payout: number;
+    if (game.payout === 'twoTeam') {
+      payout = rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser;
+    } else if (game.payout === 'winnerOnly') {
+      payout = rank === 1 ? WINNER_ONLY_PAYOUT : 0;
+    } else {
+      payout = MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER;
+    }
+    state = addCoins(state, playerId, payout);
+  }
+
+  return addLog(state, logEntry(null, `${game.name}: payouts applied`));
 }
 
 // ─── Main reducer ─────────────────────────────────────────────────────────────
@@ -756,7 +811,18 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return { ...state, starSpot: action.newSpot };
 
     case 'payMinigame':
-      return handlePayMinigame(state, action.rankings, action.format);
+      return handlePayMinigame(state, action);
+
+    case 'resolveVsBattle': {
+      const step = state.pendingQueue[0];
+      if (!step || step.type !== 'vsBattle') return state;
+      if (action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
+      const loserId = action.winnerId === step.attackerId ? step.defenderId : step.attackerId;
+      const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
+      state = dequeueFirst(state);
+      state = payStake(state, action.winnerId, loserId, step.stake, battle.name);
+      return processQueue(state, rng);
+    }
 
     case 'nextRound': {
       if (state.phase !== 'minigame') return state;

@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { CONFIG, MINIGAME_PAYOUTS, MINIGAME_PAYOUT_OTHER } from '@/lib/game.config';
+import {
+  CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
+  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, type MinigameId,
+} from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -81,11 +84,154 @@ function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
   );
 }
 
+// ── VS battle (quiz battles wait for the host) ────────────────────────────────
+
+function VsBattleCard({ state, busy, run }: {
+  state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
+}) {
+  const step = state.pendingQueue[0];
+  if (!step || step.type !== 'vsBattle') return null;
+  const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
+  const duelists = [state.players[step.attackerId], state.players[step.defenderId]];
+
+  return (
+    <div className="cc-card p-4" style={{ outline: '2px solid #c94dab' }}>
+      <div className="font-black mb-1">VS battle: {battle.name}</div>
+      <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
+        {battle.howItWorks}. Stake {step.stake} coins. Tap the winner.
+      </p>
+      <div className="flex gap-2">
+        {duelists.map(p => (
+          <button
+            key={p.id}
+            disabled={busy}
+            onClick={() => run({ type: 'resolveVsBattle', winnerId: p.id })}
+            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40"
+            style={{ background: '#2d3f7a', color: 'white' }}
+          >
+            <Avatar player={p} size={20} />
+            {p.realName}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Minigame payout ───────────────────────────────────────────────────────────
+
+const PLACE_LABEL: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' };
+
+function MinigamePanel({ players, busy, run }: {
+  players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
+}) {
+  const [gameId, setGameId] = useState<MinigameId>(MINIGAMES[0].id);
+  const [marks, setMarks] = useState<Record<string, number>>({}); // playerId → place (1–3)
+  const [catcherId, setCatcherId] = useState<string | null>(null);
+  const [caught, setCaught] = useState(0);
+  const game = MINIGAMES.find(g => g.id === gameId)!;
+
+  function reset() { setMarks({}); setCatcherId(null); setCaught(0); }
+
+  function tap(id: string) {
+    if (game.payout === 'catcher') { setCatcherId(catcherId === id ? null : id); return; }
+    setMarks(m => {
+      const cur = m[id] ?? 0;
+      const next = { ...m };
+      if (game.payout === 'ranked') {
+        if (cur >= 3) delete next[id]; else next[id] = cur + 1;
+      } else if (game.payout === 'winnerOnly') {
+        return cur === 1 ? {} : { [id]: 1 };
+      } else {
+        if (cur === 1) delete next[id]; else next[id] = 1;
+      }
+      return next;
+    });
+  }
+
+  function chipLabel(id: string): string | null {
+    if (game.payout === 'catcher') return catcherId === id ? 'Catcher' : null;
+    const m = marks[id];
+    if (!m) return null;
+    if (game.payout === 'twoTeam') return 'Won';
+    return PLACE_LABEL[m];
+  }
+
+  const hint =
+    game.payout === 'ranked'
+      ? `Tap to set 1st / 2nd / 3rd (team members share a place): +${MINIGAME_PAYOUTS[1]} / +${MINIGAME_PAYOUTS[2]} / +${MINIGAME_PAYOUTS[3]}. Everyone else +${MINIGAME_PAYOUT_OTHER}.`
+      : game.payout === 'twoTeam'
+        ? `Tap everyone on the winning team: +${TWO_TEAM_PAYOUTS.winner} each. The other team +${TWO_TEAM_PAYOUTS.loser}.`
+        : game.payout === 'winnerOnly'
+          ? `Tap the winner: +${WINNER_ONLY_PAYOUT}. Everyone else gets nothing.`
+          : `Tap the catcher and set how many were caught. Catcher +${CATCHER_PAYOUTS.catcherBase} + ${CATCHER_PAYOUTS.perCatch} per catch; everyone else +${CATCHER_PAYOUTS.dodgerBase} − ${CATCHER_PAYOUTS.perCaught} per catch.`;
+
+  const ready =
+    game.payout === 'catcher' ? catcherId !== null : Object.keys(marks).length > 0;
+
+  async function pay() {
+    if (game.payout === 'catcher') {
+      await run({ type: 'payMinigame', gameId, rankings: [], catcherId, caught });
+    } else {
+      const unmarked = game.payout === 'ranked' ? 4 : 2;
+      const rankings = players.map(p => ({ playerId: p.id, rank: marks[p.id] ?? unmarked }));
+      await run({ type: 'payMinigame', gameId, rankings });
+    }
+    reset();
+  }
+
+  return (
+    <div className="cc-card p-4 flex-1">
+      <div className="font-black mb-2">Minigame payout</div>
+      <select
+        value={gameId}
+        onChange={e => { setGameId(e.target.value as MinigameId); reset(); }}
+        className="w-full mb-2 px-3 py-2 rounded-xl font-bold text-sm text-white"
+        style={{ background: '#2d3f7a', border: 'none', outline: 'none' }}
+      >
+        {MINIGAMES.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+      <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>{hint}</p>
+      <div className="flex flex-wrap gap-2">
+        {players.map(p => {
+          const label = chipLabel(p.id);
+          return (
+            <button
+              key={p.id}
+              disabled={busy}
+              onClick={() => tap(p.id)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold transition-all disabled:opacity-40"
+              style={{ background: label ? '#d4a93e' : '#2d3f7a', color: label ? '#1b2745' : 'white' }}
+            >
+              <Avatar player={p} size={20} />
+              {p.realName}{label ? ` · ${label}` : ''}
+            </button>
+          );
+        })}
+      </div>
+      {game.payout === 'catcher' && (
+        <div className="flex items-center gap-2 mt-3 text-sm font-bold">
+          Caught
+          <AdjustButton label="−" onClick={() => setCaught(c => Math.max(0, c - 1))} />
+          <span className="w-6 text-center tabular-nums font-black">{caught}</span>
+          <AdjustButton label="+" onClick={() => setCaught(c => Math.min(players.length - 1, c + 1))} />
+        </div>
+      )}
+      <button
+        disabled={busy || !ready}
+        onClick={pay}
+        className="cc-btn w-full mt-3 py-2 text-sm font-black disabled:opacity-40"
+      >
+        Pay out
+      </button>
+    </div>
+  );
+}
+
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
 function Dashboard({ state, pin }: { state: GameState; pin: string }) {
   const [busy, setBusy] = useState(false);
-  const [mgWinner, setMgWinner] = useState<string | null>(null);
 
   const players = Object.values(state.players).sort(
     (a, b) => b.stars - a.stars || b.coins - a.coins,
@@ -99,16 +245,6 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
 
   async function adjust(playerId: string, coinDelta?: number, starDelta?: number) {
     await run({ type: 'hostAdjust', playerId, ...(coinDelta ? { coinDelta } : {}), ...(starDelta ? { starDelta } : {}) });
-  }
-
-  async function payMinigame(winnerId: string) {
-    const others = players.filter(p => p.id !== winnerId);
-    const rankings = [
-      { playerId: winnerId, rank: 1 },
-      ...others.map((p, i) => ({ playerId: p.id, rank: 2 + i })),
-    ];
-    await run({ type: 'payMinigame', rankings, format: 'solo' });
-    setMgWinner(null);
   }
 
   async function moveStar(spot: 1 | 2 | 3 | 4) {
@@ -212,27 +348,10 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           </div>
         </div>
 
-        {/* Minigame winner */}
-        <div className="cc-card p-4 flex-1">
-          <div className="font-black mb-1">Minigame winner</div>
-          <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>
-            Tap the winner to pay out {MINIGAME_PAYOUTS[1]} coins. Others get {MINIGAME_PAYOUT_OTHER}.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {players.map(p => (
-              <button
-                key={p.id}
-                disabled={busy}
-                onClick={() => payMinigame(p.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold transition-all disabled:opacity-40"
-                style={{ background: mgWinner === p.id ? '#d4a93e' : '#2d3f7a', color: 'white' }}
-              >
-                <Avatar player={p} size={20} />
-                {p.realName}
-              </button>
-            ))}
-          </div>
-        </div>
+        <VsBattleCard state={state} busy={busy} run={run} />
+
+        {/* Minigame payout */}
+        <MinigamePanel players={players} busy={busy} run={run} />
 
         {/* Latest changes */}
         {recentLog.length > 0 && (
