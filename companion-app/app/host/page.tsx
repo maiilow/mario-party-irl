@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
@@ -119,8 +119,61 @@ function VsBattleCard({ state, busy, run }: {
 }
 
 // ── Minigame payout ───────────────────────────────────────────────────────────
+// The host drags player chips into the places that apply to the game's payout
+// type. Everyone not placed stays in the last zone ("Everyone else" etc.).
 
-const PLACE_LABEL: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' };
+type MinigamePayoutType = (typeof MINIGAMES)[number]['payout'];
+type Zone = { key: string; label: string; pays: string; max?: number };
+
+const POOL = 'pool';
+
+function zonesFor(payout: MinigamePayoutType): Zone[] {
+  switch (payout) {
+    case 'ranked':
+      return [
+        { key: '1', label: '1st', pays: `+${MINIGAME_PAYOUTS[1]}` },
+        { key: '2', label: '2nd', pays: `+${MINIGAME_PAYOUTS[2]}` },
+        { key: '3', label: '3rd', pays: `+${MINIGAME_PAYOUTS[3]}` },
+        { key: POOL, label: 'Everyone else', pays: `+${MINIGAME_PAYOUT_OTHER}` },
+      ];
+    case 'twoTeam':
+      return [
+        { key: 'win', label: 'Winning team', pays: `+${TWO_TEAM_PAYOUTS.winner} each` },
+        { key: POOL, label: 'Losing team', pays: `+${TWO_TEAM_PAYOUTS.loser} each` },
+      ];
+    case 'winnerOnly':
+      return [
+        { key: 'win', label: 'Winner', pays: `+${WINNER_ONLY_PAYOUT}`, max: 1 },
+        { key: POOL, label: 'Everyone else', pays: '+0' },
+      ];
+    case 'catcher':
+      return [
+        { key: 'catcher', label: 'Catcher', pays: `+${CATCHER_PAYOUTS.catcherBase} + ${CATCHER_PAYOUTS.perCatch} per catch`, max: 1 },
+        { key: POOL, label: 'Dodgers', pays: `+${CATCHER_PAYOUTS.dodgerBase} − ${CATCHER_PAYOUTS.perCaught} per catch` },
+      ];
+  }
+}
+
+function PlayerChip({ player, onPointerDown, ghost }: {
+  player: Player; onPointerDown?: (e: React.PointerEvent) => void; ghost?: boolean;
+}) {
+  return (
+    <div
+      onPointerDown={onPointerDown}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold select-none"
+      style={{
+        background: ghost ? '#d4a93e' : '#2d3f7a',
+        color: ghost ? '#1b2745' : 'white',
+        cursor: ghost ? 'grabbing' : 'grab',
+        touchAction: 'none',
+        boxShadow: ghost ? '0 8px 24px rgba(0,0,0,0.4)' : undefined,
+      }}
+    >
+      <Avatar player={player} size={20} />
+      {player.realName}
+    </div>
+  );
+}
 
 function MinigamePanel({ state, players, busy, run }: {
   state: GameState; players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
@@ -128,59 +181,84 @@ function MinigamePanel({ state, players, busy, run }: {
   const drawn = getMinigame(state.minigameId);
   const left = MINIGAMES.length - (state.playedMinigames?.length ?? 0);
   const [gameId, setGameId] = useState<MinigameId>(drawn?.id ?? MINIGAMES[0].id);
-  const [marks, setMarks] = useState<Record<string, number>>({}); // playerId → place (1–3)
-  const [catcherId, setCatcherId] = useState<string | null>(null);
+  const [zoneOf, setZoneOf] = useState<Record<string, string>>({}); // playerId → zone key (missing = pool)
   const [caught, setCaught] = useState(0);
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number; over: string | null } | null>(null);
+  const draggingId = useRef<string | null>(null);
   const game = MINIGAMES.find(g => g.id === gameId)!;
+  const zones = zonesFor(game.payout);
 
-  function reset() { setMarks({}); setCatcherId(null); setCaught(0); }
+  function reset() { setZoneOf({}); setCaught(0); }
 
-  function tap(id: string) {
-    if (game.payout === 'catcher') { setCatcherId(catcherId === id ? null : id); return; }
-    setMarks(m => {
-      const cur = m[id] ?? 0;
-      const next = { ...m };
-      if (game.payout === 'ranked') {
-        if (cur >= 3) delete next[id]; else next[id] = cur + 1;
-      } else if (game.payout === 'winnerOnly') {
-        return cur === 1 ? {} : { [id]: 1 };
-      } else {
-        if (cur === 1) delete next[id]; else next[id] = 1;
+  const inZone = (key: string) => players.filter(p => (zoneOf[p.id] ?? POOL) === key);
+
+  function drop(playerId: string, key: string) {
+    const zone = zones.find(z => z.key === key);
+    if (!zone) return;
+    setZoneOf(prev => {
+      const next = { ...prev };
+      // A zone that holds one player: the one already there goes back to the pool.
+      if (zone.max === 1) {
+        for (const [id, k] of Object.entries(next)) if (k === key && id !== playerId) delete next[id];
       }
+      if (key === POOL) delete next[playerId]; else next[playerId] = key;
       return next;
     });
   }
 
-  function chipLabel(id: string): string | null {
-    if (game.payout === 'catcher') return catcherId === id ? 'Catcher' : null;
-    const m = marks[id];
-    if (!m) return null;
-    if (game.payout === 'twoTeam') return 'Won';
-    return PLACE_LABEL[m];
+  // Pointer-based drag: works with mouse and touch.
+  function zoneAt(x: number, y: number): string | null {
+    const el = document.elementFromPoint(x, y)?.closest('[data-zone]');
+    return el?.getAttribute('data-zone') ?? null;
   }
 
-  const hint =
-    game.payout === 'ranked'
-      ? `Tap to set 1st / 2nd / 3rd (team members share a place): +${MINIGAME_PAYOUTS[1]} / +${MINIGAME_PAYOUTS[2]} / +${MINIGAME_PAYOUTS[3]}. Everyone else +${MINIGAME_PAYOUT_OTHER}.`
-      : game.payout === 'twoTeam'
-        ? `Tap everyone on the winning team: +${TWO_TEAM_PAYOUTS.winner} each. The other team +${TWO_TEAM_PAYOUTS.loser}.`
-        : game.payout === 'winnerOnly'
-          ? `Tap the winner: +${WINNER_ONLY_PAYOUT}. Everyone else gets nothing.`
-          : `Tap the catcher and set how many were caught. Catcher +${CATCHER_PAYOUTS.catcherBase} + ${CATCHER_PAYOUTS.perCatch} per catch; everyone else +${CATCHER_PAYOUTS.dodgerBase} − ${CATCHER_PAYOUTS.perCaught} per catch.`;
+  function startDrag(playerId: string, e: React.PointerEvent) {
+    if (busy) return;
+    e.preventDefault();
+    draggingId.current = playerId;
+    setDrag({ id: playerId, x: e.clientX, y: e.clientY, over: zoneAt(e.clientX, e.clientY) });
+  }
 
-  const ready =
-    game.payout === 'catcher' ? catcherId !== null : Object.keys(marks).length > 0;
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: PointerEvent) =>
+      setDrag(d => d && { ...d, x: e.clientX, y: e.clientY, over: zoneAt(e.clientX, e.clientY) });
+    const up = (e: PointerEvent) => {
+      const key = zoneAt(e.clientX, e.clientY);
+      if (draggingId.current && key) drop(draggingId.current, key);
+      draggingId.current = null;
+      setDrag(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag?.id]);
+
+  const placed = Object.keys(zoneOf).length;
+  const catcherId = Object.entries(zoneOf).find(([, k]) => k === 'catcher')?.[0] ?? null;
+  const ready = game.payout === 'catcher' ? catcherId !== null : placed > 0;
 
   async function pay() {
     if (game.payout === 'catcher') {
       await run({ type: 'payMinigame', gameId, rankings: [], catcherId, caught });
     } else {
-      const unmarked = game.payout === 'ranked' ? 4 : 2;
-      const rankings = players.map(p => ({ playerId: p.id, rank: marks[p.id] ?? unmarked }));
+      const rankings = players.map(p => {
+        const k = zoneOf[p.id];
+        const rank = game.payout === 'ranked' ? (k ? Number(k) : 4) : (k === 'win' ? 1 : 2);
+        return { playerId: p.id, rank };
+      });
       await run({ type: 'payMinigame', gameId, rankings });
     }
     reset();
   }
+
+  const dragged = drag ? players.find(p => p.id === drag.id) : null;
 
   return (
     <div className="cc-card p-4 flex-1">
@@ -215,24 +293,41 @@ function MinigamePanel({ state, players, busy, run }: {
       >
         {MINIGAMES.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
-      <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>{hint}</p>
-      <div className="flex flex-wrap gap-2">
-        {players.map(p => {
-          const label = chipLabel(p.id);
+      <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>
+        Drag names into place.{game.payout === 'ranked' ? ' Team members share a place.' : ''}
+      </p>
+
+      <div className="flex flex-col gap-2">
+        {zones.map(z => {
+          const members = inZone(z.key);
+          const hot = drag?.over === z.key;
           return (
-            <button
-              key={p.id}
-              disabled={busy}
-              onClick={() => tap(p.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold transition-all disabled:opacity-40"
-              style={{ background: label ? '#d4a93e' : '#2d3f7a', color: label ? '#1b2745' : 'white' }}
+            <div
+              key={z.key}
+              data-zone={z.key}
+              className="rounded-xl p-2 transition-colors"
+              style={{
+                background: hot ? 'rgba(212,169,62,0.18)' : 'rgba(255,255,255,0.04)',
+                border: `2px ${z.key === POOL ? 'solid' : 'dashed'} ${hot ? '#d4a93e' : 'rgba(255,255,255,0.12)'}`,
+                minHeight: z.key === POOL ? 48 : 44,
+              }}
             >
-              <Avatar player={p} size={20} />
-              {p.realName}{label ? ` · ${label}` : ''}
-            </button>
+              <div className="flex items-baseline justify-between px-1 mb-1">
+                <span className="text-xs font-black" style={{ color: z.key === POOL ? 'rgba(255,255,255,0.6)' : '#d4a93e' }}>{z.label}</span>
+                <span className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.45)' }}>{z.pays}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {members.map(p => (
+                  <div key={p.id} style={{ opacity: drag?.id === p.id ? 0.3 : 1 }}>
+                    <PlayerChip player={p} onPointerDown={e => startDrag(p.id, e)} />
+                  </div>
+                ))}
+              </div>
+            </div>
           );
         })}
       </div>
+
       {game.payout === 'catcher' && (
         <div className="flex items-center gap-2 mt-3 text-sm font-bold">
           Caught
@@ -241,13 +336,29 @@ function MinigamePanel({ state, players, busy, run }: {
           <AdjustButton label="+" onClick={() => setCaught(c => Math.min(players.length - 1, c + 1))} />
         </div>
       )}
-      <button
-        disabled={busy || !ready}
-        onClick={pay}
-        className="cc-btn w-full mt-3 py-2 text-sm font-black disabled:opacity-40"
-      >
-        Pay out
-      </button>
+      <div className="flex gap-2 mt-3">
+        <button
+          disabled={busy || placed === 0}
+          onClick={reset}
+          className="cc-btn-outline px-4 py-2 text-sm font-black disabled:opacity-40"
+        >
+          Clear
+        </button>
+        <button
+          disabled={busy || !ready}
+          onClick={pay}
+          className="cc-btn flex-1 py-2 text-sm font-black disabled:opacity-40"
+        >
+          Pay out
+        </button>
+      </div>
+
+      {/* Chip following the pointer while dragging */}
+      {drag && dragged && (
+        <div className="fixed z-50 pointer-events-none" style={{ left: drag.x, top: drag.y, transform: 'translate(-50%, -50%)' }}>
+          <PlayerChip player={dragged} ghost />
+        </div>
+      )}
     </div>
   );
 }
