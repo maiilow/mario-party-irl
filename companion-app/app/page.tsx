@@ -95,6 +95,30 @@ function Overview({ state }: { state: GameState }) {
       <div className="flex gap-6">
         {/* Main board */}
         <div className="flex-1 min-w-0">
+          {/* Minigame banner (between rounds) */}
+          {state.phase === 'minigame' && (() => {
+            const game = getMinigame(state.minigameId);
+            return (
+              <div className="cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6"
+                style={{ background: '#2d3f7a', outline: '3px solid #d4a93e' }}>
+                <span className="text-5xl shrink-0">🎉</span>
+                <div className="shrink-0">
+                  <div className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
+                    Minigame · round {state.round}
+                  </div>
+                  <div className="text-3xl font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
+                  {game && <div className="text-sm font-bold text-white/50 mt-0.5">{game.format}</div>}
+                </div>
+                {game?.howItWorks && (
+                  <div className="flex-1 min-w-0 pl-6 text-lg font-semibold text-white/80 leading-snug"
+                    style={{ borderLeft: '2px solid rgba(255,255,255,0.12)' }}>
+                    {game.howItWorks}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Top 3 */}
           {top3.length > 0 && (
             <div className="grid grid-cols-3 gap-4 mb-4">
@@ -123,25 +147,6 @@ function Overview({ state }: { state: GameState }) {
               </div>
             </div>
           </div>
-
-          {/* Minigame (between rounds) */}
-          {state.phase === 'minigame' && (() => {
-            const game = getMinigame(state.minigameId);
-            return (
-              <div className="cc-card cc-pop p-4" style={{ outline: '2px solid #d4a93e' }}>
-                <div className="text-xs font-bold uppercase tracking-wide" style={{ color: '#d4a93e' }}>Minigame · round {state.round}</div>
-                {game ? (
-                  <>
-                    <div className="font-black text-xl leading-tight mt-1">{game.name}</div>
-                    <div className="text-xs font-bold text-white/50 mt-0.5">{game.format}</div>
-                    {game.howItWorks && <div className="text-sm font-semibold text-white/70 mt-2">{game.howItWorks}</div>}
-                  </>
-                ) : (
-                  <div className="font-black mt-1">Drawing the minigame…</div>
-                )}
-              </div>
-            );
-          })()}
 
           {/* Whose turn */}
           {currentPlayer && state.phase === 'playing' && (
