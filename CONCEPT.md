@@ -229,7 +229,7 @@ Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event. The po
 VS spaces (10 and 36) trigger:
 
 1. The landing player picks an opponent.
-2. The app rolls a 1–10 die and calculates the stake: die result × 2 coins, capped at whatever the poorer player can afford.
+2. The landing player chooses the stake: at least 1 coin, at most what the poorer of the two players has.
 3. The **challenged player** picks one of the 1 vs 1 battles below.
 4. The winner gets the whole stake from the loser.
 
@@ -241,7 +241,9 @@ VS spaces (10 and 36) trigger:
 
 The app plays Deathroll itself. For the quiz battles the host runs the quiz and taps the winner on `/host`.
 
-**OPEN:** who records the winner of a quiz battle. Default: the host.
+**OPEN:**
+- Who records the winner of a quiz battle. Default: the host.
+- What happens when one of the two players has 0 coins. Default: the battle is still played, for 0 coins.
 
 ---
 

@@ -4,7 +4,7 @@
 // this component only offers the choices.
 import { useState } from 'react';
 import { CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
-import { pendingResponder } from '@/lib/reducer';
+import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 
 // ── Building blocks ──────────────────────────────────────────────────────────
@@ -71,6 +71,9 @@ export default function PendingPanel({ state, playerId, token }: {
   const [error, setError] = useState('');
   // Boo's Bargain: which deal was picked, before choosing a target
   const [booDeal, setBooDeal] = useState<'stealCoins' | 'stealStar' | null>(null);
+  // VS: the picked opponent and stake, before sending the challenge
+  const [vsTarget, setVsTarget] = useState<string | null>(null);
+  const [stake, setStake] = useState<number>(CONFIG.vsMinStake);
 
   const step = state.pendingQueue[0];
   if (!step || state.phase !== 'playing') return null;
@@ -99,6 +102,7 @@ export default function PendingPanel({ state, playerId, token }: {
     }
     setBusy(false);
     setBooDeal(null);
+    setVsTarget(null);
   }
 
   let body: React.ReactNode = null;
@@ -139,16 +143,53 @@ export default function PendingPanel({ state, playerId, token }: {
       break;
     }
 
-    case 'chooseVsOpponent':
+    case 'chooseVsOpponent': {
       if (!myMove) return null;
-      body = (
-        <Panel title="⚔️ VS space!" subtitle="Pick who you challenge. The app rolls the stake, then they pick the battle." accent="#c94dab">
-          {others.map(p => (
-            <PlayerChoice key={p.id} player={p} detail={`${p.coins} coins`} onClick={() => answer({ type: 'chooseVsOpponent', opponentId: p.id })} disabled={busy} />
-          ))}
-        </Panel>
-      );
+      const target = vsTarget ? state.players[vsTarget] : null;
+      if (target) {
+        const max = vsMaxStake(me, target);
+        const min = Math.min(CONFIG.vsMinStake, max);
+        const value = Math.min(Math.max(stake, min), max);
+        const nudge = (d: number) => setStake(Math.min(Math.max(value + d, min), max));
+        body = (
+          <Panel
+            title={`⚔️ How many coins vs ${target.realName}?`}
+            subtitle={max > 0 ? `Winner takes it all. You can stake ${min}–${max} (${target.realName} has ${target.coins}, you have ${me.coins}).` : 'One of you has no coins, so this battle is for 0.'}
+            accent="#c94dab"
+          >
+            {max > 0 && (
+              <div className="flex items-center justify-center gap-4 py-2">
+                <button className="cc-key w-14 h-14 text-2xl" onClick={() => nudge(-1)} disabled={busy || value <= min}>−</button>
+                <div className="text-5xl font-black tabular-nums w-24 text-center">{value}</div>
+                <button className="cc-key w-14 h-14 text-2xl" onClick={() => nudge(1)} disabled={busy || value >= max}>+</button>
+              </div>
+            )}
+            {max > 0 && (
+              <div className="flex gap-2">
+                {[...new Set([min, Math.ceil(max / 2), max])].map(v => (
+                  <button key={v} onClick={() => setStake(v)} disabled={busy}
+                    className="flex-1 py-2 rounded-xl font-black text-sm"
+                    style={{ background: v === value ? '#d4a93e' : '#2d3f7a', color: v === value ? '#1b2745' : 'white' }}>
+                    {v === max ? `All in (${v})` : v}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Choice primary label={`Challenge for ${value} coins`} onClick={() => answer({ type: 'chooseVsOpponent', opponentId: target.id, stake: value })} disabled={busy} />
+            <Choice label="Pick someone else" onClick={() => setVsTarget(null)} disabled={busy} />
+          </Panel>
+        );
+      } else {
+        body = (
+          <Panel title="⚔️ VS space!" subtitle="Pick who you challenge, then how many coins. They pick the battle." accent="#c94dab">
+            {others.map(p => (
+              <PlayerChoice key={p.id} player={p} detail={`${p.coins} coins · max stake ${vsMaxStake(me, p)}`} onClick={() => { setVsTarget(p.id); setStake(CONFIG.vsMinStake); }} disabled={busy} />
+            ))}
+          </Panel>
+        );
+      }
       break;
+    }
 
     case 'chooseVsBattle':
       if (myMove) {

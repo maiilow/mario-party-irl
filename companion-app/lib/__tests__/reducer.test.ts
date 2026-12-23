@@ -314,11 +314,11 @@ describe('event space', () => {
 });
 
 describe('vs space and 1 vs 1 battles', () => {
-  /** p1 lands on VS and challenges p2. rng=0 → stake die 1 → stake 2. */
+  /** p1 lands on VS and challenges p2 for 2 coins. */
   function challenged(): GameStore {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    return dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0));
+    return dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2', stake: 2 } });
   }
 
   /** As challenged(), then p2 picks Deathroll. */
@@ -335,11 +335,11 @@ describe('vs space and 1 vs 1 battles', () => {
   it('cannot challenge yourself', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p1' } });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p1', stake: 2 } });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
-  it('choosing an opponent computes the stake and lets the opponent pick the battle', () => {
+  it('choosing an opponent and stake lets the opponent pick the battle', () => {
     const s = challenged();
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', attackerId: 'p1', defenderId: 'p2', stake: 2 });
   });
@@ -357,13 +357,31 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
   });
 
-  it('stake is capped at poorer player coins', () => {
-    let s = patch(mk2(), 'p1', { space: 9, coins: 3 });
-    s = patch(s, 'p2', { coins: 1 });
+  /** p1 (coins a) lands on VS against p2 (coins b) and offers the given stake. */
+  function offer(a: number, b: number, stake: number): GameStore {
+    let s = patch(mk2(), 'p1', { space: 9, coins: a });
+    s = patch(s, 'p2', { coins: b });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    // rng=0.9 → stake die 10 → raw stake 20, capped at min(3,1)=1
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2' } }, seq(0.9));
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', stake: 1 });
+    return dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2', stake } });
+  }
+
+  it('the challenger can stake up to what the poorer player has', () => {
+    expect(offer(20, 7, 7).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', stake: 7 });
+    expect(offer(4, 30, 4).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', stake: 4 });
+  });
+
+  it('a stake above the poorer player\'s coins is refused', () => {
+    expect(offer(20, 7, 8).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
+  });
+
+  it('a stake below the minimum, or not a whole number, is refused', () => {
+    expect(offer(20, 20, 0).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
+    expect(offer(20, 20, 2.5).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
+  });
+
+  it('if a player has 0 coins the battle is played for 0', () => {
+    expect(offer(20, 0, 0).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', stake: 0 });
+    expect(offer(20, 0, 1).current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
   it('picking Deathroll starts a deathroll with the challenger rolling first', () => {
@@ -432,7 +450,7 @@ describe('answerPending responder', () => {
   it('another player cannot answer the current player\'s step', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p2', answer: { type: 'chooseVsOpponent', opponentId: 'p1' } });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p2', answer: { type: 'chooseVsOpponent', opponentId: 'p1', stake: 1 } });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 });

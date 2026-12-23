@@ -50,7 +50,7 @@ export type PendingStep =
 export type PendingAnswer =
   | { type: 'starOffer'; buy: boolean }
   | { type: 'shop'; itemId: ItemId | null }
-  | { type: 'chooseVsOpponent'; opponentId: string }
+  | { type: 'chooseVsOpponent'; opponentId: string; stake: number }
   | { type: 'chooseVsBattle'; battleId: VsBattleId }
   | { type: 'deathroll' } // the server rolls
   | { type: 'giftSwap'; swapOut: ItemId | null }

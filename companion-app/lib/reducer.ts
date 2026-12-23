@@ -166,6 +166,11 @@ export function pendingResponder(state: GameState): string | null {
   }
 }
 
+/** The highest VS stake: what the poorer of the two players has. */
+export function vsMaxStake(a: Player, b: Player): number {
+  return Math.min(a.coins, b.coins);
+}
+
 /** The loser pays the stake (capped at what they have) to the winner. */
 function payStake(state: GameState, winnerId: string, loserId: string, stake: number, label: string): GameState {
   const actual = Math.min(stake, state.players[loserId].coins);
@@ -507,19 +512,20 @@ function handleAnswerPending(
     }
 
     case 'chooseVsOpponent': {
-      const ans = answer as { type: 'chooseVsOpponent'; opponentId: string };
+      const ans = answer as { type: 'chooseVsOpponent'; opponentId: string; stake: number };
       const attacker = state.players[playerId];
       const defender = state.players[ans.opponentId];
       if (!defender || ans.opponentId === playerId) return state;
+
+      // The challenger picks the stake, up to what the poorer player has.
+      // OPEN: if either player has 0 coins the battle is played for 0.
+      const { stake } = ans;
+      const max = vsMaxStake(attacker, defender);
+      const min = Math.min(CONFIG.vsMinStake, max);
+      if (!Number.isInteger(stake) || stake < min || stake > max) return state;
       state = dequeueFirst(state);
 
-      const stakeRoll = Math.floor(rng() * CONFIG.maxRoll) + 1;
-      const stake = Math.min(
-        stakeRoll * CONFIG.vsStakeMultiplier,
-        Math.min(attacker.coins, defender.coins),
-      );
-
-      state = addLog(state, logEntry(playerId, `VS ${defender.character}: stake ${stake} coins (die rolled ${stakeRoll}). ${defender.character} picks the battle`));
+      state = addLog(state, logEntry(playerId, `VS ${defender.character} for ${stake} coins. ${defender.character} picks the battle`));
       state = prependQueue(state, {
         type: 'chooseVsBattle',
         attackerId: playerId,

@@ -11,7 +11,7 @@ export const CONFIG = {
   maxRoll: 10,
   mushRoll: 3,         // extra spaces from Mushroom
   goldenRoll: 6,       // extra spaces from Golden Mushroom
-  vsStakeMultiplier: 2,
+  vsMinStake: 1,       // VS: the challenger picks a stake from this up to the poorer player's coins
   deathrollStart: 100,
   bowserSleepRounds: 4,
   bowserSleepCost: 5,
