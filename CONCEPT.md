@@ -123,7 +123,8 @@ Players are registered via `POST /api/join` (host runs this once per player befo
 - PIN gate on first load (PIN stored in component state for the session)
 - Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
 - Star location selector (buttons 1–4; dispatches `moveStar`)
-- Minigame payout — pick the game, mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`)
+- Draw minigame — once the round is over, the host taps "Draw minigame" and the app picks a random game not drawn before. It is shown on `/host`, `/` and every phone. Undo puts it back
+- Minigame payout — pick the game (the drawn game is preselected), mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`)
 - VS battle winner — when a quiz battle is running, tap the winner (dispatches `resolveVsBattle`)
 - Undo and "Start next round" buttons
 
@@ -428,6 +429,7 @@ type GameStore = {
 | `moveStar` | Host PIN | Move the Star to a different spot |
 | `payMinigame` | Host PIN | Pay out a minigame result (game id + places, or catcher + number caught) |
 | `resolveVsBattle` | Host PIN | Record the winner of a quiz battle |
+| `drawMinigame` | Host PIN | Pick this round's minigame at random from the games not drawn yet |
 | `nextRound` | Host PIN | Advance to the next round |
 | `skipTurn` | Host PIN | Skip the current player |
 | `undo` | Host PIN | Restore the previous state |

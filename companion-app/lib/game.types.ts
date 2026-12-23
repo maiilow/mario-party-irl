@@ -76,6 +76,8 @@ export interface GameState {
   starSpot: 1 | 2 | 3 | 4;
   players: Record<string, Player>;
   pendingQueue: PendingStep[];
+  minigameId?: MinigameId | null;   // this round's drawn minigame (cleared on nextRound)
+  playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
   log: LogEntry[];
   processedActionIds: string[];
 }
@@ -98,6 +100,7 @@ export type Action =
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
   | { type: 'resolveVsBattle'; id: string; winnerId: string }
+  | { type: 'drawMinigame'; id: string }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'undo'; id: string };

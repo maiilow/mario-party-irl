@@ -160,6 +160,10 @@ export const MINIGAMES = [
 
 export type MinigameId = typeof MINIGAMES[number]['id'];
 
+export function getMinigame(id: string | null | undefined) {
+  return MINIGAMES.find(g => g.id === id) ?? null;
+}
+
 // ─── VS 1 vs 1 battles (§8) ──────────────────────────────────────────────────
 // The challenged player picks one. 'app' battles are played in the app;
 // 'host' battles are run by the host, who taps the winner on /host.

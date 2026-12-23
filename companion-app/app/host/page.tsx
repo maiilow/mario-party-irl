@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, type MinigameId,
+  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 
@@ -122,10 +122,12 @@ function VsBattleCard({ state, busy, run }: {
 
 const PLACE_LABEL: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' };
 
-function MinigamePanel({ players, busy, run }: {
-  players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
+function MinigamePanel({ state, players, busy, run }: {
+  state: GameState; players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
 }) {
-  const [gameId, setGameId] = useState<MinigameId>(MINIGAMES[0].id);
+  const drawn = getMinigame(state.minigameId);
+  const left = MINIGAMES.length - (state.playedMinigames?.length ?? 0);
+  const [gameId, setGameId] = useState<MinigameId>(drawn?.id ?? MINIGAMES[0].id);
   const [marks, setMarks] = useState<Record<string, number>>({}); // playerId → place (1–3)
   const [catcherId, setCatcherId] = useState<string | null>(null);
   const [caught, setCaught] = useState(0);
@@ -182,7 +184,29 @@ function MinigamePanel({ players, busy, run }: {
 
   return (
     <div className="cc-card p-4 flex-1">
-      <div className="font-black mb-2">Minigame payout</div>
+      <div className="font-black mb-2">Minigame</div>
+      {drawn ? (
+        <div className="rounded-xl p-3 mb-3" style={{ background: '#2d3f7a' }}>
+          <div className="text-xs font-bold" style={{ color: '#d4a93e' }}>Round {state.round} · {drawn.format}</div>
+          <div className="font-black text-lg leading-tight">{drawn.name}</div>
+          {drawn.howItWorks && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{drawn.howItWorks}</p>}
+          {drawn.prep && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.prep}</p>}
+        </div>
+      ) : (
+        <button
+          disabled={busy || state.phase !== 'minigame' || left === 0}
+          onClick={() => run({ type: 'drawMinigame' })}
+          className="cc-btn w-full py-2 mb-1 text-sm font-black disabled:opacity-40"
+        >
+          🎲 Draw minigame
+        </button>
+      )}
+      {!drawn && (
+        <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>
+          {state.phase === 'minigame' ? `Picks one of the ${left} games not played yet.` : 'Available once the round is over.'}
+        </p>
+      )}
+      <div className="font-black text-sm mb-2">Payout</div>
       <select
         value={gameId}
         onChange={e => { setGameId(e.target.value as MinigameId); reset(); }}
@@ -357,7 +381,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
         <VsBattleCard state={state} busy={busy} run={run} />
 
         {/* Minigame payout */}
-        <MinigamePanel players={players} busy={busy} run={run} />
+        <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} />
 
         {/* Latest changes */}
         {recentLog.length > 0 && (

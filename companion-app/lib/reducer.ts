@@ -125,6 +125,8 @@ export function emptyState(): GameState {
     starSpot: 1,
     players: {},
     pendingQueue: [],
+    minigameId: null,
+    playedMinigames: [],
     log: [],
     processedActionIds: [],
   };
@@ -819,6 +821,17 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     case 'payMinigame':
       return handlePayMinigame(state, action);
 
+    case 'drawMinigame': {
+      // One random game per round, never one that was already drawn.
+      if (state.phase !== 'minigame' || state.minigameId) return state;
+      const played = state.playedMinigames ?? [];
+      const pool = MINIGAMES.filter(g => !played.includes(g.id));
+      if (pool.length === 0) return state;
+      const game = pool[Math.floor(rng() * pool.length)];
+      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id] };
+      return addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+    }
+
     case 'resolveVsBattle': {
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle') return state;
@@ -836,7 +849,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (nextRound > CONFIG.rounds) {
         return { ...state, phase: 'finished' };
       }
-      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0 };
+      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null };
     }
 
     case 'skipTurn': {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { ITEMS, CONFIG } from '@/lib/game.config';
+import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import { getPath, starBetween, SPACE_COLOR, STAR_SPOTS } from '@/lib/board-utils';
 import type { ItemId, GameState, Player } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
@@ -190,6 +190,19 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         <div className="mx-5 mb-4 cc-pop">
           <div className="cc-card p-4 text-center" style={{ outline: '2px solid #d4a93e' }}>
             <div className="font-black text-lg">🎉 Round {state.round} is over: minigame time!</div>
+            {(() => {
+              const game = getMinigame(state.minigameId);
+              if (!game) return (
+                <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>The host is drawing the minigame…</div>
+              );
+              return (
+                <div className="rounded-xl p-3 mt-3 text-left" style={{ background: '#2d3f7a' }}>
+                  <div className="text-xs font-bold" style={{ color: '#d4a93e' }}>{game.format}</div>
+                  <div className="font-black text-xl leading-tight">{game.name}</div>
+                  {game.howItWorks && <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{game.howItWorks}</div>}
+                </div>
+              );
+            })()}
             <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
               {state.turnOrder[0] === playerId
                 ? 'You go first when the host starts the next round.'

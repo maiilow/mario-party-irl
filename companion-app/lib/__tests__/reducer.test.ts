@@ -661,6 +661,52 @@ describe('turn management', () => {
 
 // ─── Minigame payout ──────────────────────────────────────────────────────────
 
+describe('drawMinigame', () => {
+  it('draws a game only after the round is over', () => {
+    const s = dispatch(mk2(), { type: 'drawMinigame', id: 'd1' });
+    expect(s.current.minigameId ?? null).toBeNull();
+  });
+
+  it('draws a random game and records it as played', () => {
+    const s = dispatch(withPhase(mk2(), 'minigame'), { type: 'drawMinigame', id: 'd1' }, seq(0));
+    expect(s.current.minigameId).toBe(MINIGAMES[0].id);
+    expect(s.current.playedMinigames).toEqual([MINIGAMES[0].id]);
+  });
+
+  it('cannot draw twice in the same round', () => {
+    let s = dispatch(withPhase(mk2(), 'minigame'), { type: 'drawMinigame', id: 'd1' }, seq(0));
+    s = dispatch(s, { type: 'drawMinigame', id: 'd2' }, seq(0.99));
+    expect(s.current.minigameId).toBe(MINIGAMES[0].id);
+    expect(s.current.playedMinigames).toHaveLength(1);
+  });
+
+  it('nextRound clears the drawn game', () => {
+    let s = dispatch(withPhase(mk2(), 'minigame'), { type: 'drawMinigame', id: 'd1' }, seq(0));
+    s = dispatch(s, { type: 'nextRound', id: 'n1' });
+    expect(s.current.minigameId).toBeNull();
+  });
+
+  it('never draws the same game twice across all 8 rounds', () => {
+    let s = mk2();
+    for (let r = 1; r <= CONFIG.rounds; r++) {
+      s = withPhase(s, 'minigame');
+      s = dispatch(s, { type: 'drawMinigame', id: `d${r}` }, seq(0)); // rng=0 always picks the first left
+      s = dispatch(s, { type: 'nextRound', id: `n${r}` });
+    }
+    const played = s.current.playedMinigames ?? [];
+    expect(played).toHaveLength(CONFIG.rounds);
+    expect(new Set(played).size).toBe(CONFIG.rounds);
+  });
+
+  it('undo puts the drawn game back', () => {
+    const before = withPhase(mk2(), 'minigame');
+    let s = dispatch(before, { type: 'drawMinigame', id: 'd1' });
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.minigameId ?? null).toBeNull();
+    expect(s.current.playedMinigames ?? []).toHaveLength(0);
+  });
+});
+
 describe('payMinigame', () => {
   it('ranked: pays 1st/2nd/3rd/other from the config', () => {
     let s = withPhase(mk2(), 'minigame');

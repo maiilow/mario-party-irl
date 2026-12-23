@@ -1,7 +1,7 @@
 'use client';
 
 import { useGameState } from '@/lib/useGameState';
-import { CONFIG } from '@/lib/game.config';
+import { CONFIG, getMinigame } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
@@ -124,8 +124,27 @@ function Overview({ state }: { state: GameState }) {
             </div>
           </div>
 
+          {/* Minigame (between rounds) */}
+          {state.phase === 'minigame' && (() => {
+            const game = getMinigame(state.minigameId);
+            return (
+              <div className="cc-card cc-pop p-4" style={{ outline: '2px solid #d4a93e' }}>
+                <div className="text-xs font-bold uppercase tracking-wide" style={{ color: '#d4a93e' }}>Minigame · round {state.round}</div>
+                {game ? (
+                  <>
+                    <div className="font-black text-xl leading-tight mt-1">{game.name}</div>
+                    <div className="text-xs font-bold text-white/50 mt-0.5">{game.format}</div>
+                    {game.howItWorks && <div className="text-sm font-semibold text-white/70 mt-2">{game.howItWorks}</div>}
+                  </>
+                ) : (
+                  <div className="font-black mt-1">Drawing the minigame…</div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Whose turn */}
-          {currentPlayer && (
+          {currentPlayer && state.phase === 'playing' && (
             <div className="cc-card p-4">
               <div className="flex items-center gap-3">
                 <Avatar player={currentPlayer} size={40} />
