@@ -280,8 +280,8 @@ From round 5, every landing spins the Bowser wheel:
 | Game | Format | How it works | Prep and equipment | Payout |
 |---|---|---|---|---|
 | Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Create the room; everyone has the app | Ranked |
-| TV clip quiz | Solo quiz | Guess the show or film from a short clip | Clip list, TV or laptop | Ranked (OPEN) |
-| Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked (OPEN) |
+| TV clip quiz | Solo quiz | Guess the show or film from a short clip | Clip list, TV or laptop | Ranked |
+| Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked |
 | Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfolds, plastic cups | Winner only |
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
 | Candle and plate | Teams of 2 (one team of 3) | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
@@ -294,10 +294,7 @@ From round 5, every landing spins the Bowser wheel:
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 
-**OPEN:**
-- TV clip quiz has no payout yet. Default: Ranked.
-- Happy New Year scramble says "winner gets all coins", which is not defined for a minigame. Default: Ranked.
-- Don't get caught in the picture: does every dodger lose 1 per person caught (as written), or only the people who were caught? Default: as written, every dodger gets 15 minus the number caught.
+Confirmed: TV clip quiz and Happy New Year scramble use Ranked. In Don't get caught in the picture it is 1 vs 10, so every dodger loses 1 for each person caught.
 
 ---
 

@@ -136,15 +136,15 @@ export const CATCHER_PAYOUTS = {
   catcherBase: 5,   // the catcher starts with this
   perCatch: 1,      // catcher gets this per person caught
   dodgerBase: 15,   // every dodger starts with this
-  perCaught: 1,     // OPEN: every dodger loses this per person caught (as written)
+  perCaught: 1,     // every dodger loses this per person caught (1 vs 10)
 } as const;
 
 export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'winnerOnly' | 'catcher';
 
 export const MINIGAMES = [
   { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', prep: 'Create the room; everyone has the app' },
-  { id: 'tvClipQuiz',      name: 'TV clip quiz',                    format: 'Solo quiz',                  payout: 'ranked',     howItWorks: 'Guess the show or film from a short clip', prep: 'Clip list, TV or laptop' }, // OPEN: payout not set
-  { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', prep: 'Paper, pens, timer' }, // OPEN: "winner gets all coins"
+  { id: 'tvClipQuiz',      name: 'TV clip quiz',                    format: 'Solo quiz',                  payout: 'ranked',     howItWorks: 'Guess the show or film from a short clip', prep: 'Clip list, TV or laptop' },
+  { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', prep: 'Paper, pens, timer' },
   { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', prep: 'Blindfolds, plastic cups' },
   { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", prep: 'Plastic cups' },
   { id: 'candlePlate',     name: 'Candle and plate',                format: 'Teams of 2 (one team of 3)', payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', prep: 'Candles, lighter, paper plates' },
