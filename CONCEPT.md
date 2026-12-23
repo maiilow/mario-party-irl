@@ -460,12 +460,29 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 
 | Phase | Done when | Status |
 |---|---|---|
-| 1. Game logic | 100 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
+| 1. Game logic | 109 tests cover every space type, forks, Star passing, Deathroll, Bowser wheel, repeated actions and undo | ✅ Done |
 | 2. Database and API | Two browsers stay in sync; a server restart keeps the game state | ✅ Done |
 | 3. Screens | Overview, player home, enter-space numpad and host dashboard built to match designs | ✅ Done |
-| 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | ✅ Built (checked through the API; phone check pending) |
+| 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | ✅ Done (checked through the API and in the browser) |
 | 5. Join screen | Players can join from `/` without a curl command | — |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
+
+### Where we left off (23 Dec 2026)
+
+Done since Phase 4, beyond the original plan:
+- VS: the landing player picks the opponent **and the stake**; the challenged player picks the battle (§8).
+- Minigames: 14-game list with a payout type per game (§10). The host draws one at random per round, never repeated; it shows on `/host`, as a wide banner on `/`, and on every phone.
+- Host payout: drag player names into the places (1st/2nd/3rd, teams, winner, catcher).
+- Phones and host show when a round is over and it is minigame time.
+
+**Next: Phase 5, the join screen at `/`.** Known issues to fix there:
+- `/api/join` builds the player id by lowercasing the character name, so "Donkey Kong" becomes `donkey kong` instead of the config id `donkeykong`. Join should use the id from `CHARACTERS`.
+- Players currently join only with `curl -X POST /api/join -d '{"character":"Mario","realName":"Mia","color":"#E63946"}'`; the reply's token gives the player link `/play/<token>`.
+
+Smaller things noticed, not yet fixed:
+- An action the reducer ignores still adds an undo step, so the next Undo seems to do nothing.
+
+**Testing:** the Supabase database only holds test data (Alice as Mario, Bob as Luigi). It may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
 
 ---
 
