@@ -464,7 +464,7 @@ export function maxStepsThisTurn(state: GameState): number {
 
 /**
  * Why this move is not allowed, or null if it is. A move may be at most the
- * die's 10 steps (Star spots count), plus 3 / 6 for a Mushroom / Golden Mushroom
+ * die's 10 steps (Star spots count), plus 3 for a Mushroom or 10 for a Golden Mushroom (2 throws)
  * used this turn. Used by the reducer and by /api/action for a clear message.
  */
 export function moveProblem(state: GameState, playerId: string, spaceId: number): string | null {
@@ -808,7 +808,7 @@ function handleUseItem(
 
     case 'goldenMushroom':
       state = { ...state, bonusSteps: (state.bonusSteps ?? 0) + CONFIG.goldenRoll };
-      state = addLog(state, logEntry(playerId, `Golden Mushroom: +${CONFIG.goldenRoll} extra spaces this turn`));
+      state = addLog(state, logEntry(playerId, 'Golden Mushroom: throws the dice 2 times'));
       return state;
 
     case 'customDice':

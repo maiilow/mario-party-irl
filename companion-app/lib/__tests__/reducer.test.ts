@@ -1055,11 +1055,11 @@ describe('move limit (die goes to 10)', () => {
     expect(s.current.bonusSteps).toBe(0);
   });
 
-  it('a Golden Mushroom adds 6', () => {
+  it('a Golden Mushroom means 2 throws: up to 20 steps', () => {
     let s = patch(mk2(), 'p1', { space: 3, items: ['goldenMushroom'] });
     s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'goldenMushroom' });
-    expect(moveProblem(s.current, 'p1', 18)).toBeNull();           // 16 steps
-    expect(moveProblem(s.current, 'p1', 19)).toContain('at most 16');
+    expect(moveProblem(s.current, 'p1', 22)).toBeNull();           // 20 steps (Star spot 1 counts)
+    expect(moveProblem(s.current, 'p1', 23)).toContain('at most 20');
   });
 
   it('the first move from the start counts from before space 1', () => {

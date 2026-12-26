@@ -117,7 +117,7 @@ function ItemCard({ itemId, onUse }: { itemId: ItemId; onUse?: () => void }) {
 
 const ITEM_HOW: Partial<Record<ItemId, string>> = {
   mushroom: 'Use it any time on your turn, also after rolling. Then move and enter your new space.',
-  goldenMushroom: 'Use it before you move. Then move and enter your new space.',
+  goldenMushroom: 'Throw the dice twice and add both numbers. Move that far, then enter your new space. Use it any time on your turn.',
   customDice: 'Don’t roll: pick a number from 1 to 10, move that far, then enter your new space.',
 };
 
