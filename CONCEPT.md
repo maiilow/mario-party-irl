@@ -506,11 +506,12 @@ Earlier, beyond the original plan: the landing player picks the VS opponent and 
 ### To do (next)
 
 1. **Submission form for the VS battles "Guess the quote" and "Zoomed-in photo"** (asked 26 Dec): a form to send to the players before the party where each one submits a picture and a quote/description anonymously. The host needs them, matched to who sent them, to run the two battles. Not designed yet.
-2. Phase 6: full party test (due 28 Dec).
-3. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
-4. Small: the rank at the top of the phone ("2nd of 11") updates the moment a bonus Star is revealed, before the TV race ends.
-5. Known gaps: a player who loses their link can't rejoin; the host can't remove one player.
-6. Realtime sends the whole saved row (current state plus 30 undo snapshots, about 300 KB) to every screen on every action. Fine on a home network, but worth splitting the undo history into its own row if phones feel slow.
+2. **Materials list for all minigames and VS battles** (asked 26 Dec, after the form): everything the host has to prepare or buy, gathered from the `prep` fields in `game.config.ts`.
+3. Phase 6: full party test (due 28 Dec).
+4. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
+5. Small: the rank at the top of the phone ("2nd of 11") updates the moment a bonus Star is revealed, before the TV race ends.
+6. Known gaps: a player who loses their link can't rejoin; the host can't remove one player.
+7. Realtime sends the whole saved row (current state plus 30 undo snapshots, about 300 KB) to every screen on every action. Fine on a home network, but worth splitting the undo history into its own row if phones feel slow.
 
 ---
 
