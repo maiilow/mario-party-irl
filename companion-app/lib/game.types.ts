@@ -76,6 +76,7 @@ export interface LogEntry {
   // Set on the result of an Event space, so the phone can title the popup "Your event: …".
   event?: string;
   bonusStar?: string;     // set on a bonus Star reveal (its Star name)
+  winner?: boolean;       // the winner reveal
 }
 
 // What one action did to one player's coins, Stars and items. Recorded by
@@ -141,6 +142,7 @@ export interface GameState {
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
+  winnerRevealedAt?: number; // the host revealed the winner (after all bonus Stars)
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
   changes?: PlayerChange[];
   // Only while one action runs, never saved: where it moved on to its next step
@@ -171,4 +173,5 @@ export type Action =
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }
   | { type: 'revealBonusStar'; id: string }
+  | { type: 'revealWinner'; id: string }
   | { type: 'undo'; id: string };

@@ -18,21 +18,22 @@ export interface Reveal {
   glowing: boolean;         // landed; the winner's card glows
 }
 
+export type Playback = { status: 'none' | 'waiting' | 'playing' | 'done'; elapsed: number };
+
 /**
- * Times the latest reveal from when this TV page is on screen. A reveal from
- * before the page opened is old news. Ticks every frame while it plays.
+ * Plays something that happened at `at` (server time) once on this TV, from the
+ * moment the page is on screen. Something from before the page opened is
+ * 'done' straight away. Ticks every frame while it plays.
  */
-export function useReveal(state: GameState): Reveal {
-  const awards = state.bonusAwards ?? [];
-  const award = state.phase === 'finished' ? awards[awards.length - 1] ?? null : null;
-  const key = award ? `${state.gameId ?? ''}:${award.id}` : null;
-  const [shown, setShown] = useState<{ key: string | null; at: number }>(() => ({
-    key: award && Date.now() - (award.at ?? 0) > TOTAL_MS ? key : null,
-    at: 0,
-  }));
+export function usePlayback(key: string | null, at: number | undefined, totalMs: number): Playback {
+  const [shown, setShown] = useState<{ key: string | null; at: number; past: boolean }>(() => {
+    // Already over before this page opened: done. Otherwise it starts on the first tick.
+    const past = !!key && Date.now() - (at ?? 0) > totalMs;
+    return { key: past ? key : null, at: 0, past };
+  });
   const [now, setNow] = useState(() => Date.now());
   const playing = useRef(false);
-  const isPlaying = !!key && shown.key === key && now - shown.at <= TOTAL_MS;
+  const isPlaying = !!key && shown.key === key && !shown.past && now - shown.at <= totalMs;
   useEffect(() => { playing.current = isPlaying; }, [isPlaying]);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function useReveal(state: GameState): Reveal {
       // every frame while playing; otherwise a few times a second is plenty
       if (force || playing.current || t - last > 250) { last = t; setNow(t); }
       if (document.visibilityState === 'visible') {
-        setShown(prev => (key && prev.key !== key ? { key, at: t } : prev));
+        setShown(prev => (key && prev.key !== key ? { key, at: t, past: false } : prev));
       }
     }
     function frame() { tick(); raf = requestAnimationFrame(frame); }
@@ -54,10 +55,23 @@ export function useReveal(state: GameState): Reveal {
     return () => { cancelAnimationFrame(raf); clearInterval(backup); document.removeEventListener('visibilitychange', onVisible); };
   }, [key]);
 
-  const elapsed = key && shown.key === key && now - shown.at <= TOTAL_MS ? Math.max(0, now - shown.at) : null;
+  if (!key) return { status: 'none', elapsed: 0 };
+  if (shown.key !== key) return { status: 'waiting', elapsed: 0 };
+  if (shown.past || now - shown.at > totalMs) return { status: 'done', elapsed: totalMs };
+  return { status: 'playing', elapsed: Math.max(0, now - shown.at) };
+}
+
+/** The latest bonus Star reveal on this TV. */
+export function useReveal(state: GameState): Reveal {
+  const awards = state.bonusAwards ?? [];
+  const award = state.phase === 'finished' ? awards[awards.length - 1] ?? null : null;
+  const key = award ? `${state.gameId ?? ''}:${award.id}` : null;
+  const play = usePlayback(key, award?.at, TOTAL_MS);
+  const elapsed = play.status === 'playing' ? play.elapsed : null;
   return {
     award, key, elapsed,
-    flying: elapsed !== null && elapsed < BONUS_REVEAL_MS,
+    // until this TV has played it, the Star hasn't landed
+    flying: play.status === 'waiting' || (elapsed !== null && elapsed < BONUS_REVEAL_MS),
     glowing: elapsed !== null && elapsed >= BONUS_REVEAL_MS,
   };
 }

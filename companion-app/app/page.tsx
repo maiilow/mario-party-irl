@@ -7,8 +7,9 @@ import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 import BonusRace from './BonusRace';
-import { StarFlyer, useReveal } from './BonusFly';
-import { BONUS_REVEAL_STYLE } from '@/lib/bonusRace';
+import { StarFlyer, usePlayback, useReveal } from './BonusFly';
+import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_INTRO_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
+import { finalRanking, finalWinners } from '@/lib/reducer';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
@@ -17,6 +18,32 @@ function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
       style={{ width: size, height: size, fontSize: size * 0.4, background: player.color }}
     >
       {player.character[0].toUpperCase()}
+    </div>
+  );
+}
+
+/** The player's icon; the winner wears a crown. */
+function Crowned({ player, size, crowned }: { player: Player; size: number; crowned?: boolean }) {
+  return (
+    <div className="relative">
+      <Avatar player={player} size={size} />
+      {crowned && (
+        <span className="absolute left-1/2 cc-crown" style={{ top: -size * 0.62, fontSize: size * 0.7, lineHeight: 1 }}>👑</span>
+      )}
+    </div>
+  );
+}
+
+/** The bonus Stars a player has won, as small badges. */
+function BonusBadges({ names, starFor }: { names: string[]; starFor?: string }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-1.5 min-h-[28px]" data-star-for={starFor}>
+      {names.map(n => (
+        <span key={n} className="cc-pop px-2.5 py-1 rounded-full text-xs font-black"
+          style={{ background: 'rgba(212,169,62,0.18)', color: '#f3cf6a' }}>
+          ⭐ {n}
+        </span>
+      ))}
     </div>
   );
 }
@@ -42,11 +69,11 @@ function ItemIcons({ player }: { player: Player }) {
   );
 }
 
-function PlayerRow({ player, rank, glow }: { player: Player; rank: number; glow?: boolean }) {
+function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: number; glow?: boolean; crowned?: boolean }) {
   return (
     <div className={`cc-card flex items-center gap-3 px-4 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
-      <Avatar player={player} size={36} />
+      <Crowned player={player} size={36} crowned={crowned} />
       <span className="flex-1 font-bold truncate">{player.realName}</span>
       <div className="flex gap-3 text-sm font-bold text-white/80">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
@@ -57,18 +84,48 @@ function PlayerRow({ player, rank, glow }: { player: Player; rank: number; glow?
   );
 }
 
-function FeaturedCard({ player, rank, glow }: { player: Player; rank: number; glow?: boolean }) {
+function FeaturedCard({ player, rank, glow, crowned, badges }: {
+  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[];
+}) {
   return (
-    <div className={`cc-card flex flex-col items-center gap-3 p-5 relative ${glow ? 'cc-glow' : ''}`} data-player={player.id}
-      style={{ background: '#2d3f7a' }}>
+    <div className={`cc-card flex flex-col items-center gap-3 p-5 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
+      style={{ background: '#2d3f7a', transform: crowned ? 'scale(1.08)' : undefined, transition: 'transform 0.8s cubic-bezier(0.34,1.56,0.64,1)', zIndex: crowned ? 2 : undefined }}>
       <span className="absolute top-3 right-4 font-black text-3xl text-white/20">{rank}</span>
-      <Avatar player={player} size={56} />
+      <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={56} crowned={crowned} /></div>
       <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
       <div className="text-xs text-white/50 font-bold">{player.character}</div>
       <div className="flex gap-4 mt-1">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
         <ItemIcons player={player} />
+      </div>
+      {badges && badges.length > 0 && <BonusBadges names={badges} />}
+    </div>
+  );
+}
+
+/**
+ * While the bonus Stars are revealed: no Stars, coins or items (and the cards
+ * stay in turn order), only the bonus Stars each player has won. The winner
+ * reveal shows each card's numbers again, one card at a time.
+ */
+function SecretCard({ player, badges, glow, showStats }: {
+  player: Player; badges: string[]; glow?: boolean; showStats: boolean;
+}) {
+  return (
+    <div className={`cc-card flex flex-col items-center gap-2 p-4 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+      style={{ background: '#2d3f7a' }}>
+      <Avatar player={player} size={48} />
+      <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
+      <BonusBadges names={badges} starFor={player.id} />
+      <div className="flex gap-4 h-6 items-center">
+        {showStats && (
+          <div className="flex gap-4 cc-pop">
+            <StatBadge icon="⭐" value={player.stars} />
+            <StatBadge icon="🪙" value={player.coins} />
+            <ItemIcons player={player} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -83,29 +140,36 @@ function Dot({ active }: { active: boolean }) {
   );
 }
 
-/** Game over: shows the latest bonus Star reveal, then the winner once all are revealed. */
-function FinishedBanner({ state, ranked, pending }: { state: GameState; ranked: Player[]; pending: boolean }) {
+/** Game over: the latest bonus Star, then the winner reveal. */
+function FinishedBanner({ state, pending, finalStage }: {
+  state: GameState; pending: boolean; finalStage: 'none' | 'suspense' | 'crowned';
+}) {
   const shown = state.bonusAwards ?? [];
   const latest = shown[shown.length - 1];
   const def = latest && BONUS_STARS.find(b => b.id === latest.id);
-  const done = shown.length >= BONUS_STARS.length && !pending;
-  const top = ranked[0];
-  const winners = done && top ? ranked.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
 
-  const box = 'cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6';
+  // min height: the banner never changes size, so the board below never jumps
+  const box = 'cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6 min-h-[132px]';
   const style = { background: '#2d3f7a', outline: '3px solid #d4a93e' };
   const label = 'text-sm font-black uppercase tracking-wide';
 
-  if (done) {
+  if (finalStage !== 'none') {
+    const winners = finalWinners(state);
+    const top = winners[0];
+    const crowned = finalStage === 'crowned';
     return (
-      <div key="winner" className={box} style={style}>
-        <span className="text-6xl shrink-0">🏆</span>
+      <div key="final" className={box} style={style}>
+        <span className="text-6xl shrink-0">{crowned ? '🏆' : '🥁'}</span>
         <div className="flex-1 min-w-0">
-          <div className={label} style={{ color: '#d4a93e' }}>{winners.length > 1 ? 'The winners' : 'The winner'}</div>
-          <div className="text-4xl font-black leading-tight">{winners.map(p => p.realName).join(' & ')}</div>
-          {top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
+          <div className={label} style={{ color: '#d4a93e' }}>
+            {crowned ? (winners.length > 1 ? 'The winners' : 'The winner') : 'The final result'}
+          </div>
+          <div className="text-4xl font-black leading-tight">
+            {crowned ? winners.map(p => p.realName).join(' & ') : 'And the winner is…'}
+          </div>
+          {crowned && top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
         </div>
-        <div className="flex -space-x-3">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>
+        {crowned && <div className="flex -space-x-3">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>}
       </div>
     );
   }
@@ -230,11 +294,26 @@ function Overview({ state }: { state: GameState }) {
   // count (and order) stays as it was
   const reveal = useReveal(state);
   const fly = BONUS_REVEAL_STYLE === 'fly';
-  const hiding = fly && reveal.flying && reveal.award ? reveal.award.winners : [];
   const glowing = fly && reveal.glowing && reveal.award ? reveal.award.winners : [];
-  const ranked = Object.values(state.players)
-    .map(p => (hiding.includes(p.id) ? { ...p, stars: p.stars - 1 } : p))
-    .sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  const ranked = finalRanking(state);
+  const finished = state.phase === 'finished';
+
+  // The winner reveal: each card's numbers come back, last place first, then
+  // the board sorts and the winner is crowned
+  const count = ranked.length;
+  const final = usePlayback(state.winnerRevealedAt ? `${state.gameId ?? ''}:winner` : null, state.winnerRevealedAt, finalRevealMs(count));
+  const ft = final.status === 'done' ? Infinity : final.status === 'playing' ? final.elapsed : -1;
+  const sortAt = FINAL_INTRO_MS + count * FINAL_CARD_MS + FINAL_SORT_PAUSE_MS;
+  const lastFirst = [...ranked].reverse();
+  const statsShown = (id: string) => ft >= FINAL_INTRO_MS + lastFirst.findIndex(p => p.id === id) * FINAL_CARD_MS;
+  const secret = finished && ft < sortAt;   // numbers hidden, cards in turn order
+  const crowned = finished && ft >= sortAt ? finalWinners(state).map(p => p.id) : [];
+  const finalStage: 'none' | 'suspense' | 'crowned' = !state.winnerRevealedAt ? 'none' : ft >= sortAt ? 'crowned' : 'suspense';
+  const turnOrder = state.turnOrder.map(id => state.players[id]).filter(Boolean);
+  // The bonus Stars each player has won (the one still flying not yet)
+  const badgesOf = (id: string) => (state.bonusAwards ?? [])
+    .filter(a => a.winners.includes(id) && !(fly && reveal.flying && a === reveal.award))
+    .map(a => BONUS_STARS.find(b => b.id === a.id)!.name);
   const top3 = ranked.slice(0, 3);
   const rest = ranked.slice(3);
 
@@ -243,7 +322,10 @@ function Overview({ state }: { state: GameState }) {
   const nextIds = [1, 2].map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
 
   // While a bonus Star is on its way, its log line would give the winner away
-  const recentLog = state.log.filter(e => !(fly && reveal.flying && e.bonusStar)).slice(0, 5); // newest first
+  // …and the winner's until the crown drops
+  const recentLog = state.log
+    .filter(e => !(fly && reveal.flying && e.bonusStar) && !(e.winner && finalStage !== 'crowned'))
+    .slice(0, 5); // newest first
 
   return (
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
@@ -287,22 +369,33 @@ function Overview({ state }: { state: GameState }) {
             );
           })()}
 
-          {state.phase === 'finished' && <FinishedBanner state={state} ranked={ranked} pending={fly && reveal.flying} />}
+          {finished && <FinishedBanner state={state} pending={fly && reveal.flying} finalStage={finalStage} />}
 
-          {/* Top 3 */}
-          {top3.length > 0 && (
-            <div className="grid grid-cols-3 gap-4 mb-4">
-              {top3.map((p, i) => (
-                <FeaturedCard key={p.id} player={p} rank={i + 1} glow={glowing.includes(p.id)} />
+          {secret ? (
+            <div className="grid grid-cols-4 gap-4">
+              {turnOrder.map(p => (
+                <SecretCard key={p.id} player={p} badges={badgesOf(p.id)} glow={glowing.includes(p.id)} showStats={statsShown(p.id)} />
               ))}
             </div>
+          ) : (
+            <>
+              {/* Top 3 */}
+              {top3.length > 0 && (
+                <div className="grid grid-cols-3 gap-4 mb-4">
+                  {top3.map((p, i) => (
+                    <FeaturedCard key={p.id} player={p} rank={i + 1} glow={glowing.includes(p.id)}
+                      crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
+                  ))}
+                </div>
+              )}
+              {/* Rest */}
+              <div className="grid grid-cols-2 gap-2">
+                {rest.map((p, i) => (
+                  <PlayerRow key={p.id} player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} />
+                ))}
+              </div>
+            </>
           )}
-          {/* Rest */}
-          <div className="grid grid-cols-2 gap-2">
-            {rest.map((p, i) => (
-              <PlayerRow key={p.id} player={p} rank={i + 4} glow={glowing.includes(p.id)} />
-            ))}
-          </div>
         </div>
 
         {/* Right sidebar */}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { BONUS_STARS, EVENTS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import Egg from './Egg';
-import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
+import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
@@ -391,7 +391,10 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   const [tab, setTab] = useState<'home' | 'board'>('home');
   // Bonus Stars count as revealed on the phone once the TV race is over
   const [clock, setClock] = useState(() => Date.now());
-  const racingUntil = Math.max(0, ...(state?.bonusAwards ?? []).map(a => (a.at ?? 0) + BONUS_REVEAL_MS));
+  const winnerShownAt = state?.winnerRevealedAt ? state.winnerRevealedAt + finalRevealMs(Object.keys(state.players).length) : 0;
+  const racingUntil = Math.max(winnerShownAt, ...(state?.bonusAwards ?? []).map(a => (a.at ?? 0) + BONUS_REVEAL_MS));
+  // The final place shows once the TV has crowned the winner
+  const winnerShown = winnerShownAt > 0 && clock >= winnerShownAt;
   useEffect(() => {
     if (racingUntil <= clock) return;
     const t = setTimeout(() => setClock(Date.now()), racingUntil - clock + 50);
@@ -448,7 +451,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           <div>
             <div className="font-black text-xl leading-tight">{player.realName}</div>
             <div className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
-              {rank > 0 ? `${rank}${['st','nd','rd'][rank-1] ?? 'th'} of ${totalPlayers}` : player.character}
+              {rank > 0 && (state.phase !== 'finished' || winnerShown) ? `${rank}${['st','nd','rd'][rank-1] ?? 'th'} of ${totalPlayers}` : player.character}
             </div>
           </div>
         </div>
@@ -480,7 +483,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Game over: bonus Stars, then the final result */}
       {state.phase === 'finished' && (() => {
         const shown = (state.bonusAwards ?? []).filter(a => (a.at ?? 0) + BONUS_REVEAL_MS <= clock);
-        const done = shown.length >= BONUS_STARS.length;
+        const done = winnerShown;
         const mine = shown.filter(a => a.winners.includes(playerId))
           .map(a => BONUS_STARS.find(b => b.id === a.id)?.name).filter(Boolean);
         return (
@@ -493,7 +496,9 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
               <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
                 {done
                   ? `⭐ ${player.stars} · 🪙 ${player.coins}`
-                  : `Watch the TV: ${shown.length} of ${BONUS_STARS.length} revealed.`}
+                  : shown.length >= BONUS_STARS.length
+                    ? 'All bonus Stars are out. Watch the TV: who wins?'
+                    : `Watch the TV: ${shown.length} of ${BONUS_STARS.length} revealed.`}
               </div>
               {mine.length > 0 && (
                 <div className="text-sm font-black mt-2" style={{ color: '#d4a93e' }}>You won: {mine.join(', ')}</div>

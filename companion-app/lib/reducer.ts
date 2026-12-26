@@ -545,6 +545,18 @@ function trackMaxCoins(state: GameState): GameState {
 }
 
 /** The players with the best score for a bonus Star (ties all win; nobody if the best is 0). */
+/** The final ranking: most Stars, then most coins. */
+export function finalRanking(state: GameState): Player[] {
+  return Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+}
+
+/** Whoever is top of the final ranking (all of them if tied on Stars and coins). */
+export function finalWinners(state: GameState): Player[] {
+  const ranked = finalRanking(state);
+  const top = ranked[0];
+  return top ? ranked.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
+}
+
 /** One player's score for a bonus Star. */
 export function bonusScore(state: GameState, id: BonusStarId, pid: string): number {
   const s = statsOf(state, pid);
@@ -1061,6 +1073,14 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
           : `${def.name}: nobody qualified`),
         bonusStar: def.name,
       });
+    }
+
+    case 'revealWinner': {
+      // After every bonus Star: the final ranking (Stars, then coins; ties all win)
+      if (state.phase !== 'finished' || state.winnerRevealedAt) return state;
+      if ((state.bonusAwards ?? []).length < BONUS_STARS.length) return state;
+      const names = finalWinners(state).map(p => p.realName).join(' & ');
+      return addLog({ ...state, winnerRevealedAt: Date.now() }, { ...logEntry(null, `And the winner is… ${names}!`), winner: true });
     }
 
     case 'drawMinigame': {

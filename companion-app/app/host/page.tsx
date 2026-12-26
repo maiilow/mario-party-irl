@@ -424,12 +424,25 @@ function BonusStarsPanel({ state, busy, run }: {
             {next.description}. {shown.length + 1} of {BONUS_STARS.length}.
           </p>
         </>
+      ) : !state.winnerRevealedAt ? (
+        <>
+          <button
+            disabled={busy || racing}
+            onClick={() => run({ type: 'revealWinner' })}
+            className="cc-btn w-full py-3 font-black disabled:opacity-40"
+          >
+            {racing ? 'Racing on the TV…' : '👑 Reveal the winner'}
+          </button>
+          <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            The TV shows everyone&apos;s Stars and coins again, card by card, then crowns the winner.
+          </p>
+        </>
       ) : (
         <div className="text-center pt-1">
           <div className="text-xs font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>
             {winners.length > 1 ? 'Winners' : 'Winner'}
           </div>
-          <div className="text-xl font-black">{winners.map(p => p.realName).join(' & ')}</div>
+          <div className="text-xl font-black">👑 {winners.map(p => p.realName).join(' & ')}</div>
         </div>
       )}
     </div>

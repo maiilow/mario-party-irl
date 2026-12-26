@@ -96,3 +96,16 @@ export function raceProgress(frames: number[], t: number): number {
   return (2 * f3 - 3 * f2 + 1) * frames[k] + (f3 - 2 * f2 + f) * m[k]
        + (-2 * f3 + 3 * f2) * frames[k + 1] + (f3 - f2) * m[k + 1];
 }
+
+// ── The winner reveal ────────────────────────────────────────────────────────
+// After every bonus Star the TV hides Stars, coins and items. "Reveal the
+// winner" brings them back one card at a time, last place first, then sorts
+// the board and crowns the winner.
+export const FINAL_INTRO_MS = 1800;      // "And the winner is…"
+export const FINAL_CARD_MS = 700;        // each card's Stars, coins and items
+export const FINAL_SORT_PAUSE_MS = 1200; // all shown; then the board sorts
+export const FINAL_CROWN_MS = 1400;      // the winner's card grows, the crown drops
+
+export function finalRevealMs(players: number): number {
+  return FINAL_INTRO_MS + players * FINAL_CARD_MS + FINAL_SORT_PAUSE_MS + FINAL_CROWN_MS;
+}

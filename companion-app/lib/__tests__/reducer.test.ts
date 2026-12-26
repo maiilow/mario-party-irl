@@ -1385,3 +1385,18 @@ describe('undo snapshots', () => {
     expect(ids).toEqual(['h1:p1']);
   });
 });
+
+describe('revealWinner', () => {
+  it('only after every bonus Star; logged and undoable', () => {
+    let s = withPhase(mk2(), 'finished');
+    expect(dispatch(s, { type: 'revealWinner', id: 'w0' })).toBe(s); // bonus Stars first
+    for (let i = 0; i < 5; i++) s = dispatch(s, { type: 'revealBonusStar', id: `b${i}` });
+    s = patch(s, 'p2', { stars: 9 });
+    s = dispatch(s, { type: 'revealWinner', id: 'w1' });
+    expect(s.current.winnerRevealedAt).toBeGreaterThan(0);
+    expect(s.current.log[0].description).toContain('Bob');
+    expect(dispatch(s, { type: 'revealWinner', id: 'w2' })).toBe(s); // once
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.winnerRevealedAt).toBeUndefined();
+  });
+});
