@@ -11,7 +11,7 @@ import { CONFIG } from '@/lib/game.config';
 function NumKey({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   return (
     <button
-      className="cc-key flex items-center justify-center text-xl font-black h-14"
+      className="cc-key flex items-center justify-center text-xl font-black h-full min-h-11"
       style={active ? { background: '#d4a93e', color: '#1b2745' } : undefined}
       onClick={onPress}
     >
@@ -83,21 +83,25 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col" style={{ background: '#1b2745' }}>
+    <div className="h-[100dvh] flex flex-col overflow-hidden" style={{ background: '#1b2745' }}>
       {/* Top — cream preview */}
-      <div className="flex-1 flex flex-col px-6 pt-5 pb-4 gap-3" style={{ background: '#f5f0e3', color: '#1b2745' }}>
-        <button
-          onClick={() => router.back()}
-          className="self-start font-bold text-sm"
-          style={{ color: 'rgba(27,39,69,0.5)' }}
-        >
-          ‹ Back
-        </button>
-        <div className="font-black text-xl">Where did you land?</div>
+      {/* Top third: what you typed and what that space does */}
+      <div className="shrink-0 flex flex-col justify-center px-6 py-4 gap-4"
+        style={{ height: '33.333dvh', background: '#f5f0e3', color: '#1b2745' }}>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => router.back()}
+            className="font-bold text-sm"
+            style={{ color: 'rgba(27,39,69,0.5)' }}
+          >
+            ‹ Back
+          </button>
+          <div className="font-black text-xl">Where did you land?</div>
+        </div>
 
-        <div className="flex flex-col items-center gap-3 py-1">
+        <div className="flex items-center gap-4">
           <div
-            className="w-20 h-20 rounded-full flex items-center justify-center text-4xl font-black text-white"
+            className="w-20 h-20 shrink-0 rounded-full flex items-center justify-center text-3xl font-black text-white"
             style={{
               background: spaceData ? SPACE_COLOR[spaceData.type] : '#d4a93e',
               transition: 'background 0.2s ease',
@@ -106,15 +110,16 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             {star ? `⭐${digits}` : digits || '—'}
           </div>
 
+          <div className="min-w-0">
           {spaceData && star ? (
-            <div className="text-center">
+            <div>
               <div className="text-xl font-black">Star spot {digits}</div>
               <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(27,39,69,0.5)' }}>
                 {starIsHere ? `The Star is here! Buy it for ${CONFIG.starPrice} coins.` : 'No Star here right now.'}
               </div>
             </div>
           ) : spaceData ? (
-            <div className="text-center">
+            <div>
               <div className="text-xl font-black">{SPACE_LABEL[spaceData.type]}</div>
               <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(27,39,69,0.5)' }}>
                 {SPACE_DESC[spaceData.type]}
@@ -133,13 +138,15 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
               Tap a number below
             </div>
           )}
+          </div>
         </div>
       </div>
 
       {/* Bottom — numpad */}
-      <div className="flex flex-col gap-3 px-6 pt-4"
+      {/* Bottom two thirds: keys fill the space, Confirm at the bottom */}
+      <div className="flex-1 min-h-0 flex flex-col gap-3 px-6 pt-4"
         style={{ background: '#1b2745', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <div className="grid grid-cols-3" style={{ gap: 12 }}>
+        <div className="flex-1 min-h-0 grid grid-cols-3 grid-rows-4" style={{ gap: 12 }}>
           {['1','2','3','4','5','6','7','8','9'].map(d => (
             <NumKey key={d} label={d} onPress={() => press(d)} />
           ))}
@@ -155,7 +162,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
         <button
           onClick={confirm}
           disabled={!spaceData || submitting}
-          className="cc-btn py-3.5 text-lg font-black mt-1"
+          className="cc-btn shrink-0 py-3.5 text-lg font-black"
         >
           {submitting ? 'Saving…' : 'Confirm'}
         </button>

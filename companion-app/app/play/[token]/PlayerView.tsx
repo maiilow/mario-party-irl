@@ -251,11 +251,19 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
               <div className="font-black" style={{ color: '#d4a93e' }}>It&apos;s your turn</div>
               <div className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>
                 {state.pendingQueue.length === 0
-                  ? 'Roll the die and move, then tap “Enter my new space” below.'
+                  ? 'Roll the die and move, then enter where you landed.'
                   : 'Finish the step below.'}
               </div>
             </div>
           </div>
+          {/* Right under the notice, so it is reachable without scrolling */}
+          {state.pendingQueue.length === 0 && (
+            <Link href={`/play/${token}/enter`} className="block mt-3">
+              <div className="cc-btn text-center py-4 text-lg font-black">
+                Enter my new space
+              </div>
+            </Link>
+          )}
         </div>
       )}
 
@@ -360,16 +368,6 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
       {lucky.entry && <LuckyPopup entry={lucky.entry} onClose={lucky.dismiss} />}
 
-      {/* Enter space CTA */}
-      {isMyTurn && state.phase === 'playing' && state.pendingQueue.length === 0 && (
-        <div className="mx-5">
-          <Link href={`/play/${token}/enter`}>
-            <div className="cc-btn text-center py-4 text-lg font-black">
-              Enter my new space
-            </div>
-          </Link>
-        </div>
-      )}
     </div>
   );
 }
