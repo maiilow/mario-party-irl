@@ -22,6 +22,17 @@ export async function loadStore(): Promise<GameStore> {
   return data.store as GameStore;
 }
 
+/** Only the current state, without the undo history (much smaller). */
+export async function loadCurrent(): Promise<GameStore['current']> {
+  const { data } = await serverClient()
+    .from('game_state')
+    .select('current:store->current')
+    .eq('id', 1)
+    .single();
+  const current = (data as { current?: GameStore['current'] } | null)?.current;
+  return current ?? initialStore().current;
+}
+
 export async function saveStore(store: GameStore): Promise<void> {
   await serverClient()
     .from('game_state')
