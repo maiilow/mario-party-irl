@@ -291,7 +291,7 @@ From round 5, every landing spins the Bowser wheel:
 
 ## 10. Minigames
 
-14 physical games, picked at random by the app each round with no repeats (6 games stay unplayed across 8 rounds). The 1 vs 1 battles in §8 are not part of this list.
+15 games, picked at random by the app each round with no repeats (7 games stay unplayed across 8 rounds). The 1 vs 1 battles in §8 are not part of this list.
 
 ### Payout types
 
@@ -323,6 +323,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity, Ausrede fürs Zuspätkommen. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
+| 0.1 second song quiz | Solo | 10 songs, each played for 0.1 seconds: guess the title and artist. Most right answers wins; ties go to whoever was fastest | Speaker; 10 prepared clips with answers | Ranked |
 
 Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 9 (10 players), so every dodger loses 1 for each person caught.
 
