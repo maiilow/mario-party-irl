@@ -102,10 +102,10 @@ export function raceProgress(frames: number[], t: number): number {
 // winner" brings them back one card at a time, last place first, then sorts
 // the board and crowns the winner.
 export const FINAL_INTRO_MS = 1800;      // "And the winner is…"
-export const FINAL_CARD_MS = 700;        // each card's Stars, coins and items
+export const FINAL_CARD_MS = 1100;       // each card's Stars, coins and items
 export const FINAL_SORT_PAUSE_MS = 1200; // all shown; the cards fade out at the end of it
 export const FINAL_FADE_MS = 500;        // …this long
-export const FINAL_SORT_MS = 1100;       // the ranked cards rise in, last place first
+export const FINAL_SORT_MS = 1900;       // the ranked cards rise in, last place first
 export const FINAL_CROWN_MS = 1400;      // the winner's card grows, the crown drops
 
 export function finalRevealMs(players: number): number {
