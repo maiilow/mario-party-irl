@@ -1,5 +1,6 @@
 import { getSpace as boardSpace, isBoardPosition, type Space } from './board';
 import type { SpaceType } from './game.types';
+import { CONFIG } from './game.config';
 
 export { positionName, starSpotOf, starNodeId } from './board';
 
@@ -67,7 +68,7 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
   gift:      'Gift',
   vs:        'VS Battle',
   shop:      'Shop',
-  bowser:    'Count Down',
+  bowser:    'Bowser',
   star:      'Star spot',
 };
 
@@ -79,6 +80,6 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   gift:      'Receive a random item.',
   vs:        'Challenge another player in a 1v1.',
   shop:      'Spend coins on items.',
-  bowser:    'Trigger the Count Down wheel.',
+  bowser:    `Bowser sleeps until round ${CONFIG.bowserSleepRounds} (−${CONFIG.bowserSleepCost} coins), then spins the Bowser wheel.`,
   star:      'Buy the Star if it is here.',
 };
