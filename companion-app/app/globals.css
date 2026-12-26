@@ -131,6 +131,6 @@ body {
 }
 .cc-egg-bob    { animation: egg-bob 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
 .cc-egg-wobble { animation: egg-wobble 0.35s ease-in-out infinite; transform-origin: 50% 95%; }
-.cc-egg-crack  { stroke-dasharray: 130; animation: egg-crack 1.2s ease-in forwards; }
+.cc-egg-crack  { stroke-dasharray: 130; animation: egg-crack 2.8s ease-in forwards; }
 .cc-egg-top    { animation: egg-top-off 0.7s ease-out 0.1s forwards; }
 .cc-egg-prize  { animation: egg-prize 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both; }
