@@ -147,6 +147,7 @@ export interface GameState {
   pendingQueue: PendingStep[];
   minigameId?: MinigameId | null;   // this round's drawn minigame (cleared on nextRound)
   playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
+  minigameLetters?: string[];       // letter games (Stadt Land Fluss): letters drawn so far this minigame
   log: LogEntry[];
   processedActionIds: string[];
   // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
@@ -187,6 +188,7 @@ export type Action =
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
+  | { type: 'drawLetter'; id: string }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }

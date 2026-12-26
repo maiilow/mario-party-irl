@@ -24,6 +24,8 @@ import {
   LUCKY_OUTCOMES,
   MINIGAME_PAYOUT_OTHER,
   MINIGAME_PAYOUTS,
+  LETTERS,
+  MINIGAME_LETTERS,
   MINIGAMES,
   QUIZ,
   TWO_TEAM_PAYOUTS,
@@ -1107,8 +1109,19 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const pool = MINIGAMES.filter(g => !played.includes(g.id));
       if (pool.length === 0) return state;
       const game = pool[Math.floor(rng() * pool.length)];
-      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id] };
+      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [] };
       return addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+    }
+
+    case 'drawLetter': {
+      // Letter games: a random starting letter per round, never one already drawn.
+      const spec = state.phase === 'minigame' && state.minigameId ? MINIGAME_LETTERS[state.minigameId] : undefined;
+      const drawn = state.minigameLetters ?? [];
+      if (!spec || drawn.length >= spec.rounds) return state;
+      const pool = [...LETTERS].filter(l => !drawn.includes(l));
+      const letter = pool[Math.floor(rng() * pool.length)];
+      state = { ...state, minigameLetters: [...drawn, letter] };
+      return addLog(state, logEntry(null, `Round ${drawn.length + 1} of ${spec.rounds}: letter ${letter}`));
     }
 
     case 'revealQuizAnswer': {
@@ -1137,7 +1150,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (nextRound > CONFIG.rounds) {
         return addLog({ ...state, phase: 'finished' }, logEntry(null, 'Game over! Time for the bonus Stars'));
       }
-      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null };
+      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [] };
     }
 
     case 'skipTurn': {

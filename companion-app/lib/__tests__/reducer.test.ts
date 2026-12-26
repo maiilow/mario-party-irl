@@ -822,6 +822,36 @@ describe('turn management', () => {
 
 // ─── Minigame payout ──────────────────────────────────────────────────────────
 
+describe('drawLetter (Stadt Land Fluss)', () => {
+  /** Minigame phase with Stadt Land Fluss drawn. */
+  function slf(): GameStore {
+    const s = withPhase(mk2(), 'minigame');
+    return { ...s, current: { ...s.current, minigameId: 'stadtLandFluss', minigameLetters: [] } };
+  }
+
+  it('draws one letter per round, never the same twice, and stops after the last round', () => {
+    let s = slf();
+    // rng 0 always takes the first letter still free
+    for (let i = 0; i < 4; i++) s = dispatch(s, { type: 'drawLetter', id: `l${i}` }, () => 0);
+    expect(s.current.minigameLetters).toEqual(['A', 'B', 'C']);
+    expect(s.current.log[0].description).toBe('Round 3 of 3: letter C');
+  });
+
+  it('does nothing for a game without letters', () => {
+    const s0 = withPhase(mk2(), 'minigame');
+    const s = dispatch({ ...s0, current: { ...s0.current, minigameId: 'cupFlip' } }, { type: 'drawLetter', id: 'l1' });
+    expect(s.current.minigameLetters ?? []).toEqual([]);
+  });
+
+  it('the next round clears the letters; undo takes one back', () => {
+    let s = dispatch(slf(), { type: 'drawLetter', id: 'l1' }, () => 0.5);
+    expect(s.current.minigameLetters).toEqual(['N']);
+    expect(dispatch(s, { type: 'undo', id: 'u1' }).current.minigameLetters).toEqual([]);
+    s = dispatch(s, { type: 'nextRound', id: 'n1' });
+    expect(s.current.minigameLetters).toEqual([]);
+  });
+});
+
 describe('drawMinigame', () => {
   it('draws a game only after the round is over', () => {
     const s = dispatch(mk2(), { type: 'drawMinigame', id: 'd1' });

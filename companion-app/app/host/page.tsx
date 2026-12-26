@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type Material, type MinigameId,
+  MINIGAME_LETTERS, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
@@ -191,6 +191,7 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
   state: GameState; players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<boolean>; onPaid: () => void;
 }) {
   const drawn = getMinigame(state.minigameId);
+  const letterSpec = drawn ? MINIGAME_LETTERS[drawn.id] : undefined;
   const left = MINIGAMES.length - (state.playedMinigames?.length ?? 0);
   const [gameId, setGameId] = useState<MinigameId>(drawn?.id ?? MINIGAMES[0].id);
   const [zoneOf, setZoneOf] = useState<Record<string, string>>({}); // playerId → zone key (missing = pool)
@@ -283,6 +284,21 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
           <div className="font-black text-lg leading-tight">{drawn.name}</div>
           {drawn.howItWorks && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{drawn.howItWorks}</p>}
           {drawn.materials.length > 0 && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.materials.map((m: Material) => `${m.item} (${m.amount})`).join(', ')}</p>}
+          {letterSpec && (
+            <div className="mt-2">
+              <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.7)' }}>Categories: {letterSpec.categories.join(', ')}</p>
+              <div className="flex items-center gap-2 mt-2">
+                {(state.minigameLetters ?? []).map((l, i) => (
+                  <span key={i} className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg" style={{ background: '#1b2745' }}>{l}</span>
+                ))}
+                {(state.minigameLetters?.length ?? 0) < letterSpec.rounds && (
+                  <button disabled={busy} onClick={() => run({ type: 'drawLetter' })} className="cc-btn px-3 py-2 text-sm font-black disabled:opacity-40">
+                    🔤 Letter for round {(state.minigameLetters?.length ?? 0) + 1} of {letterSpec.rounds}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <button

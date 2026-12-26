@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, CONFIG, ITEMS, VS_BATTLES, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
@@ -401,6 +401,7 @@ function Overview({ state }: { state: GameState }) {
           {/* Minigame banner (between rounds) */}
           {state.phase === 'minigame' && (() => {
             const game = getMinigame(state.minigameId);
+            const letters = game ? MINIGAME_LETTERS[game.id] : undefined;
             return (
               <div className="cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6"
                 style={{ background: '#2d3f7a', outline: '3px solid #d4a93e' }}>
@@ -412,10 +413,34 @@ function Overview({ state }: { state: GameState }) {
                   <div className="text-3xl font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
                   {game && <div className="text-sm font-bold text-white/50 mt-0.5">{game.format}</div>}
                 </div>
-                {game?.howItWorks && (
+                {game?.howItWorks && !letters && (
                   <div className="flex-1 min-w-0 pl-6 text-lg font-semibold text-white/80 leading-snug"
                     style={{ borderLeft: '2px solid rgba(255,255,255,0.12)' }}>
                     {game.howItWorks}
+                  </div>
+                )}
+                {letters && (
+                  <div className="flex-1 min-w-0 pl-6 flex items-center gap-6" style={{ borderLeft: '2px solid rgba(255,255,255,0.12)' }}>
+                    <div className="flex flex-wrap gap-2 flex-1 min-w-0">
+                      {letters.categories.map(c => (
+                        <span key={c} className="px-3 py-1 rounded-full text-lg font-black" style={{ background: '#1b2745' }}>{c}</span>
+                      ))}
+                    </div>
+                    <div className="flex gap-3 shrink-0">
+                      {Array.from({ length: letters.rounds }, (_, i) => {
+                        const l = state.minigameLetters?.[i];
+                        const latest = l && i === (state.minigameLetters?.length ?? 0) - 1;
+                        return (
+                          <div key={i} className="text-center">
+                            <div className="text-xs font-black uppercase text-white/50">Round {i + 1}</div>
+                            <div key={l ?? 'none'} className={`${l ? 'cc-pop' : ''} w-20 h-20 rounded-2xl flex items-center justify-center text-6xl font-black`}
+                              style={{ background: latest ? '#d4a93e' : '#1b2745', color: latest ? '#1b2745' : l ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)' }}>
+                              {l ?? '?'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>

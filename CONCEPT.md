@@ -299,10 +299,10 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 
 | Game | Format | How it works | Prep and equipment | Payout |
 |---|---|---|---|---|
-| Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Create the room; everyone has the app | Ranked |
+| Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Everyone has the app; the room is made on the spot | Ranked |
 | Cup flip | 2 teams | Everyone has a cup in front of them to flip; the next teammate starts once the one before is done. The team with all cups flipped first wins | Plastic cups (1 per player), table | Two teams |
 | Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked |
-| Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfolds, plastic cups | Winner only |
+| Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfold, 1 plastic cup | Winner only |
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
 | Candle and plate | Teams of 2 (one team of 3) | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
 | Bottle reach | Teams of 3 (one pair) | One player places a bottle as far away as possible while teammates hold them | 1 bottle per team, tape for the start line | Ranked |
@@ -310,7 +310,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Puzzle relay | 2 teams | Teammates take turns making one move each; fastest team wins | 2 copies of the same puzzle | Two teams |
 | Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | Dice, paper, pens | Ranked |
 | Don't get caught in the picture | 1 vs 10 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
-| Stadt Land Fluss | Solo | — | Paper, pens | Ranked |
+| Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 

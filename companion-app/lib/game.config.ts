@@ -175,10 +175,10 @@ export interface Material { item: string; amount: string; check?: boolean }
 export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'winnerOnly' | 'catcher';
 
 export const MINIGAMES = [
-  { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', materials: [], tasks: ['Create the Krillion room before the game', 'Everyone installs the Krillion app'] },
+  { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', materials: [], tasks: ['Everyone installs the Krillion app (the room is made on the spot)'] },
   { id: 'cupFlip',         name: 'Cup flip',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Everyone has a cup in front of them to flip; the next teammate starts once the one before is done. The team with all cups flipped first wins', materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }, { item: 'Table', amount: '1' }], tasks: [] },
   { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }, { item: 'Timer (a phone)', amount: '1' }], tasks: [] },
-  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', materials: [{ item: 'Blindfold', amount: '1' }, { item: 'Plastic cups', amount: '1 per player, crushed (10 + spares)' }], tasks: [] },
+  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', materials: [{ item: 'Blindfold', amount: '1' }, { item: 'Plastic cups', amount: '1' }], tasks: [] },
   { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }], tasks: [] },
   { id: 'candlePlate',     name: 'Candle and plate',                format: 'Teams of 2 (one team of 3)', payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', materials: [{ item: 'Candles', amount: '1 per team (5 teams of 2) + spares' }, { item: 'Lighter', amount: '1' }, { item: 'Paper plates', amount: '1 per team (5) + spares' }], tasks: [] },
   { id: 'bottleReach',     name: 'Bottle reach',                    format: 'Teams of 3 (one pair)',      payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while teammates hold them', materials: [{ item: 'Bottles', amount: '1 per team (4 teams?)', check: true }, { item: 'Tape', amount: '1 roll, for the start line' }], tasks: [] },
@@ -186,12 +186,18 @@ export const MINIGAMES = [
   { id: 'puzzleRelay',     name: 'Puzzle relay',                    format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Teammates take turns making one move each; fastest team wins', materials: [{ item: 'Jigsaw puzzle', amount: '2 copies of the same puzzle' }], tasks: [] },
   { id: 'diceGame',        name: 'Dice game',                       format: 'Solo',                       payout: 'ranked',     howItWorks: 'Write down the numbers 1–100; you can write until the other person throws a pair', materials: [{ item: 'Dice', amount: '2 (check how many groups play at once)', check: true }, { item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: [] },
   { id: 'dontGetCaught',   name: "Don't get caught in the picture", format: '1 vs 10',                    payout: 'catcher',    howItWorks: 'One blindfolded person tries to catch as many people as possible on camera; the others dodge', materials: [{ item: 'Phone with camera', amount: '1' }, { item: 'Blindfold', amount: '1' }], tasks: [] },
-  { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: '', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: ['Pick the categories (Stadt, Land, Fluss, …)'] },
+  { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: 'The app draws a starting letter for each of 3 rounds; write one word per category starting with it', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: [] },
   { id: 'memoryPicture',   name: 'Memory picture challenge',        format: 'Solo',                       payout: 'ranked',     howItWorks: '12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: ['Write the list of 12 objects, numbered 1–12'] },
   { id: 'dodelido',        name: 'Dodelido',                        format: 'Solo',                       payout: 'ranked',     howItWorks: '', materials: [{ item: 'Dodelido card game', amount: '1' }], tasks: [] },
 ] as const satisfies ReadonlyArray<{ id: string; name: string; format: string; payout: MinigamePayoutType; howItWorks: string; materials: readonly Material[]; tasks: readonly string[] }>;
 
 export type MinigameId = typeof MINIGAMES[number]['id'];
+
+// Letter games: the host draws a starting letter per round (A–Z, never twice in one game).
+export const MINIGAME_LETTERS: Partial<Record<MinigameId, { rounds: number; categories: readonly string[] }>> = {
+  stadtLandFluss: { rounds: 3, categories: ['Stadt', 'Land', 'Beruf', 'Marke / Laden', 'Celebrity'] },
+};
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export function getMinigame(id: string | null | undefined) {
   return MINIGAMES.find(g => g.id === id) ?? null;
