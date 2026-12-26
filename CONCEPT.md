@@ -317,7 +317,7 @@ After round 8:
    - **Rich Star** — highest coin balance at any point in the game
    - **Event Star** — most landings on event, VS and Bowser spaces
    - **Lucky Star** — most landings on Lucky spaces
-   - **Unlucky Star** — most coins and Stars lost to red spaces or other players (Shell, Boo Bell, Boo's Bargain, Shooting Star). Coins spent by choice (shops, Stars, items) and losses to Bowser or VS battles don't count. OPEN: a lost Star counts as 20 coins (`UNLUCKY_STAR_VALUE`).
+   - **Unlucky Star** — most coins and Stars lost to red spaces or other players (Shell, Boo Bell, Boo's Bargain, Shooting Star). Coins spent by choice (shops, Stars, items) and losses to Bowser or VS battles don't count. A lost Star counts as 20 coins (`UNLUCKY_STAR_VALUE`). Decided 26 Dec.
    - Tied players all receive the bonus Star.
 2. Final leaderboard (Stars first, coins as tie-breaker) shown on the overview screen.
 3. Winner announced around 00:35.

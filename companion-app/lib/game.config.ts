@@ -147,7 +147,7 @@ export const BONUS_STARS = [
 
 export type BonusStarId = typeof BONUS_STARS[number]['id'];
 
-// Unlucky Star (OPEN): a Star lost (Boo's Bargain) counts as this many coins lost.
+// Unlucky Star (decided 26 Dec): a Star lost (Boo's Bargain) counts as this many coins lost.
 // Counted as lost: red spaces, Shell, Boo Bell, Boo's Bargain, Shooting Star payments.
 export const UNLUCKY_STAR_VALUE = 20;
 
