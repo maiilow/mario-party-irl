@@ -1076,10 +1076,10 @@ describe('move limit (die goes to 10)', () => {
   });
 
   it('a Golden Mushroom means 2 throws: up to 20 steps', () => {
-    let s = patch(mk2(), 'p1', { space: 3, items: ['goldenMushroom'] });
+    let s = patch(mk2(), 'p1', { space: 4, items: ['goldenMushroom'] });
     s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'goldenMushroom' });
-    expect(moveProblem(s.current, 'p1', 22)).toBeNull();           // 20 steps (Star spot 1 counts)
-    expect(moveProblem(s.current, 'p1', 23)).toContain('at most 20');
+    expect(moveProblem(s.current, 'p1', 57)).toBeNull();           // 20 steps
+    expect(moveProblem(s.current, 'p1', 58)).toContain('at most 20'); // 21 steps
   });
 
   it('the first move from the start counts from before space 1', () => {
@@ -1308,5 +1308,12 @@ describe('Lucky and Unlucky Star', () => {
   it('a Star lost counts as UNLUCKY_STAR_VALUE coins', () => {
     const st = { ...mk2().current, stats: { p1: { minigameCoins: 0, maxCoins: 0, eventLandings: 0, coinsLost: 5 }, p2: { minigameCoins: 0, maxCoins: 0, eventLandings: 0, starsLost: 1 } } };
     expect(bonusWinners(st, 'unlucky')).toEqual({ winners: ['p2'], score: UNLUCKY_STAR_VALUE });
+  });
+});
+
+describe('board: the 48 branch', () => {
+  it('rejoins the bottom path at 20 (54 → 20)', () => {
+    expect(findPaths(53, 21, 10, false)).toContainEqual([53, 54, 20, 21]);
+    expect(findPaths(54, 55, 3, false)).toEqual([]);
   });
 });

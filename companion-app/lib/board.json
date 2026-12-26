@@ -60,7 +60,7 @@
     {"id": 51, "type": "shop",      "next": [52], "shop": 1},
     {"id": 52, "type": "lucky",     "next": [53]},
     {"id": 53, "type": "coins",     "next": [54]},
-    {"id": 54, "type": "event",     "next": [55]},
+    {"id": 54, "type": "event",     "next": [20]},
     {"id": 55, "type": "coins",     "next": [56]},
     {"id": 56, "type": "loseCoins", "next": [57]},
     {"id": 57, "type": "gift",      "next": [58]},
