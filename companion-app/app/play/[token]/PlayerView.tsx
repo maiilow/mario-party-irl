@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
-import { getPath, getSpace, positionName, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
+import { getPath, getSpace, positionName, starNodeId, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, LogEntry, Player } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
@@ -54,7 +54,8 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
   if (currentId === null) return null;
 
   // Where you are, then every step a roll can reach (1–maxRoll). Star spots are steps, so they appear in the row.
-  const chain = [getSpace(currentId), ...getPath(currentId, CONFIG.maxRoll)].filter(s => s !== undefined);
+  // At forks it follows the way that reaches the active Star sooner.
+  const chain = [getSpace(currentId), ...getPath(currentId, CONFIG.maxRoll, starNodeId(starSpot))].filter(s => s !== undefined);
 
   return (
     <div className="flex items-start gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>

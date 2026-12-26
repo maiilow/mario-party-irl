@@ -8,13 +8,40 @@ export function getSpace(id: number): Space | undefined {
   return isBoardPosition(id) ? boardSpace(id) : undefined;
 }
 
-/** Follow the first branch from `fromId` for `steps` steps (Star spots count), returning each one. */
-export function getPath(fromId: number, steps: number): Space[] {
+/** Fewest steps from `fromId` to `toId` along the board (Infinity if it can't be reached). */
+export function stepsBetween(fromId: number, toId: number): number {
+  if (fromId === toId) return 0;
+  const seen = new Set([fromId]);
+  let frontier = [fromId];
+  for (let steps = 1; frontier.length; steps++) {
+    const nextFrontier: number[] = [];
+    for (const id of frontier) {
+      for (const n of boardSpace(id).next) {
+        if (n === toId) return steps;
+        if (!seen.has(n)) { seen.add(n); nextFrontier.push(n); }
+      }
+    }
+    frontier = nextFrontier;
+  }
+  return Infinity;
+}
+
+/**
+ * Follow the board from `fromId` for `steps` steps (Star spots count), returning each one.
+ * At a fork, take the way with fewer steps to `towardsId` (the active Star spot);
+ * if both are equal, the first way in board.json.
+ */
+export function getPath(fromId: number, steps: number, towardsId?: number): Space[] {
   const path: Space[] = [];
   let cur = boardSpace(fromId);
   for (let i = 0; i < steps; i++) {
     if (!cur.next.length) break;
-    cur = boardSpace(cur.next[0]);
+    let nextId = cur.next[0];
+    if (cur.next.length > 1 && towardsId !== undefined && cur.id !== towardsId) {
+      nextId = cur.next.reduce((best, n) =>
+        stepsBetween(n, towardsId) < stepsBetween(best, towardsId) ? n : best);
+    }
+    cur = boardSpace(nextId);
     path.push(cur);
   }
   return path;
