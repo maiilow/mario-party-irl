@@ -300,7 +300,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Game | Format | How it works | Prep and equipment | Payout |
 |---|---|---|---|---|
 | Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Create the room; everyone has the app | Ranked |
-| TV clip quiz | Solo quiz | Guess the show or film from a short clip | Clip list, TV or laptop | Ranked |
+| Cup flip | 2 teams | Everyone has a cup in front of them to flip; the next teammate starts once the one before is done. The team with all cups flipped first wins | Plastic cups (1 per player), table | Two teams |
 | Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked |
 | Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfolds, plastic cups | Winner only |
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
@@ -314,7 +314,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 
-Confirmed: TV clip quiz and Happy New Year scramble use Ranked. In Don't get caught in the picture it is 1 vs 10, so every dodger loses 1 for each person caught.
+Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 10, so every dodger loses 1 for each person caught.
 
 ---
 
