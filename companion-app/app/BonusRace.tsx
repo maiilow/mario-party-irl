@@ -37,16 +37,20 @@ export default function BonusRace({ state }: { state: GameState }) {
   }));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    // Every screen frame (smooth movement); browsers pause this in hidden tabs
+    let raf = 0;
     function tick() {
       const t = Date.now();
       setNow(t);
-      if (document.visibilityState !== 'visible') return;
-      setShown(prev => (key && prev.key !== key ? { key, at: t } : prev));
+      if (document.visibilityState === 'visible') {
+        setShown(prev => (key && prev.key !== key ? { key, at: t } : prev));
+      }
     }
-    tick();
-    const timer = setInterval(tick, 40);
+    function frame() { tick(); raf = requestAnimationFrame(frame); }
+    frame();
+    const backup = setInterval(tick, 100); // in case frames are throttled
     document.addEventListener('visibilitychange', tick);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+    return () => { cancelAnimationFrame(raf); clearInterval(backup); document.removeEventListener('visibilitychange', tick); };
   }, [key]);
 
   if (!award || shown.key !== key) return null;
@@ -99,10 +103,9 @@ export default function BonusRace({ state }: { state: GameState }) {
               const won = finished && winners.includes(p.id);
               return (
                 <div key={p.id} className="flex flex-col items-center" style={{ width: 160 }}>
-                  <div className="relative flex-1 w-full rounded-full"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '2px dashed rgba(255,255,255,0.15)' }}>
+                  <div className="relative flex-1 w-full">
                     <div className="absolute left-1/2"
-                      style={{ bottom: `calc(${progress} * (100% - ${AVATAR + 16}px) + 8px)`, transform: 'translateX(-50%)' }}>
+                      style={{ bottom: `calc(${progress} * (100% - ${AVATAR + 16}px) + 8px)`, transform: 'translateX(-50%)', willChange: 'bottom' }}>
                       <Racer player={p} glow={won} />
                     </div>
                   </div>

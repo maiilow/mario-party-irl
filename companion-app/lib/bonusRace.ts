@@ -50,13 +50,26 @@ export function raceKeyframes(seedText: string, racerIds: string[], winnerIds: s
   return frames;
 }
 
-/** Progress (0..1) at time t (ms since the climb started), hopping between keyframes. */
+/**
+ * Progress (0..1) at time t (ms since the climb started). A smooth curve through
+ * the keyframes (monotone cubic: no stops, no jolts, never moves backwards),
+ * starting and ending at rest.
+ */
 export function raceProgress(frames: number[], t: number): number {
   const seg = RACE_RUN_MS / HOPS;
-  if (t <= 0) return 0;
+  if (t <= 0) return frames[0];
   if (t >= RACE_RUN_MS) return frames[HOPS];
-  const k = Math.floor(t / seg);
+  const n = frames.length;
+  // Slopes per keyframe (Fritsch–Carlson), zero at both ends
+  const d = frames.slice(1).map((v, i) => v - frames[i]);
+  const m = frames.map((_, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    if (d[i - 1] <= 0 || d[i] <= 0) return 0;
+    return (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]); // harmonic mean keeps it monotone
+  });
+  const k = Math.min(n - 2, Math.floor(t / seg));
   const f = (t - k * seg) / seg;
-  const eased = 1 - Math.pow(1 - f, 3); // quick hop, then settle
-  return frames[k] + (frames[k + 1] - frames[k]) * eased;
+  const f2 = f * f, f3 = f2 * f;
+  return (2 * f3 - 3 * f2 + 1) * frames[k] + (f3 - 2 * f2 + f) * m[k]
+       + (-2 * f3 + 3 * f2) * frames[k + 1] + (f3 - f2) * m[k + 1];
 }
