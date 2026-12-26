@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
+import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
+  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1246,14 +1246,42 @@ describe('bonus Stars', () => {
 
     s = dispatch(s, { type: 'revealBonusStar', id: 'b2' });               // Rich Star → p1 (highest balance)
     s = dispatch(s, { type: 'revealBonusStar', id: 'b3' });               // Event Star → nobody landed: nobody
-    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'rich', 'event']);
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b4' });               // Lucky Star
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b5' });               // Unlucky Star
+    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'rich', 'event', 'lucky', 'unlucky']);
     expect(s.current.bonusAwards?.[2].winners).toEqual([]);
-    const after = dispatch(s, { type: 'revealBonusStar', id: 'b4' });     // no fourth
+    const after = dispatch(s, { type: 'revealBonusStar', id: 'b6' });     // no sixth
     expect(after).toBe(s);
   });
 
   it('bonus Stars can only be revealed once the game is finished', () => {
     const s = mk2();
     expect(dispatch(s, { type: 'revealBonusStar', id: 'b1' })).toBe(s);
+  });
+});
+
+describe('Lucky and Unlucky Star', () => {
+  it('counts Lucky space landings', () => {
+    let s = patch(mk2(), 'p1', { space: 3 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }); // Lucky
+    expect(s.current.stats?.p1.luckyLandings).toBe(1);
+    expect(bonusWinners(s.current, 'lucky').winners).toEqual(['p1']);
+  });
+
+  it('counts coins lost to red spaces and other players, not what you spend', () => {
+    let s = patch(mk2(), 'p1', { space: 3 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 6 }); // red
+    expect(s.current.stats?.p1.coinsLost).toBe(CONFIG.coinsLoss);
+
+    let t = patch(patch(mk2(), 'p1', { items: ['shell'] }), 'p2', { coins: 3 });
+    t = dispatch(t, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
+    expect(t.current.stats?.p2.coinsLost).toBe(3);                // only what they had
+    expect(t.current.stats?.p1?.coinsLost ?? 0).toBe(0);
+    expect(bonusWinners(t.current, 'unlucky')).toEqual({ winners: ['p2'], score: 3 });
+  });
+
+  it('a Star lost counts as UNLUCKY_STAR_VALUE coins', () => {
+    const st = { ...mk2().current, stats: { p1: { minigameCoins: 0, maxCoins: 0, eventLandings: 0, coinsLost: 5 }, p2: { minigameCoins: 0, maxCoins: 0, eventLandings: 0, starsLost: 1 } } };
+    expect(bonusWinners(st, 'unlucky')).toEqual({ winners: ['p2'], score: UNLUCKY_STAR_VALUE });
   });
 });

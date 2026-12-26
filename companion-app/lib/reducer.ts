@@ -13,6 +13,7 @@ import {
   ALL_ITEM_IDS,
   BONUS_STARS,
   EVENT_STAR_SPACES,
+  UNLUCKY_STAR_VALUE,
   BOWSER_WHEEL,
   CATCHER_PAYOUTS,
   CONFIG,
@@ -198,7 +199,7 @@ function applyCoinsSpace(state: GameState, playerId: string): GameState {
 }
 
 function applyLoseCoinsSpace(state: GameState, playerId: string): GameState {
-  state = addCoins(state, playerId, -CONFIG.coinsLoss);
+  state = loseCoinsUnlucky(state, playerId, CONFIG.coinsLoss).state;
   return addLog(state, logEntry(playerId, `−${CONFIG.coinsLoss} coins`, -CONFIG.coinsLoss));
 }
 
@@ -251,9 +252,9 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
 
   let gained = 0;
   for (const id of payers) {
-    const give = Math.min(CONFIG.shootingStarCoins, state.players[id].coins);
-    state = addCoins(state, id, -give);
-    gained += give;
+    const paid = loseCoinsUnlucky(state, id, CONFIG.shootingStarCoins);
+    state = paid.state;
+    gained += paid.lost;
   }
   state = addCoins(state, playerId, gained);
   const names = payers.map(id => state.players[id].realName);
@@ -438,6 +439,7 @@ function processQueue(state: GameState, rng: () => number): GameState {
         state = applyGiftSpace(state, playerId, rng);
         break;
       case 'lucky':
+        state = bumpStats(state, playerId, s => ({ ...s, luckyLandings: (s.luckyLandings ?? 0) + 1 }));
         state = applyLuckySpace(state, playerId, rng);
         break;
       case 'event':
@@ -514,6 +516,14 @@ function bumpStats(state: GameState, playerId: string, change: (s: PlayerStats) 
   return { ...state, stats: { ...(state.stats ?? {}), [playerId]: change(statsOf(state, playerId)) } };
 }
 
+/** Take coins from a player because of a red space or another player; counts for the Unlucky Star. */
+function loseCoinsUnlucky(state: GameState, playerId: string, amount: number): { state: GameState; lost: number } {
+  const lost = Math.min(amount, state.players[playerId].coins);
+  state = addCoins(state, playerId, -lost);
+  if (lost > 0) state = bumpStats(state, playerId, s => ({ ...s, coinsLost: (s.coinsLost ?? 0) + lost }));
+  return { state, lost };
+}
+
 /** After every action: remember each player's highest coin balance (Rich Star). */
 function trackMaxCoins(state: GameState): GameState {
   let changed = false;
@@ -532,7 +542,13 @@ function trackMaxCoins(state: GameState): GameState {
 export function bonusWinners(state: GameState, id: BonusStarId): { winners: string[]; score: number } {
   const score = (pid: string) => {
     const s = statsOf(state, pid);
-    return id === 'minigame' ? s.minigameCoins : id === 'rich' ? s.maxCoins : s.eventLandings;
+    switch (id) {
+      case 'minigame': return s.minigameCoins;
+      case 'rich':     return s.maxCoins;
+      case 'event':    return s.eventLandings;
+      case 'lucky':    return s.luckyLandings ?? 0;
+      case 'unlucky':  return (s.coinsLost ?? 0) + (s.starsLost ?? 0) * UNLUCKY_STAR_VALUE;
+    }
   };
   const ids = Object.keys(state.players);
   const best = Math.max(0, ...ids.map(score));
@@ -731,7 +747,7 @@ function handleAnswerPending(
           const target = state.players[ans.targetId];
           const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
           state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
-          state = addCoins(state, ans.targetId, -steal);
+          state = loseCoinsUnlucky(state, ans.targetId, steal).state;
           state = addLog(state, logEntry(playerId, `Boo's Bargain: stole ${steal} coins from ${target.character}`, steal - CONFIG.booBargainCoinCost));
         }
       } else if (ans.choice === 'stealStar' && ans.targetId) {
@@ -740,6 +756,7 @@ function handleAnswerPending(
         if (p.coins >= CONFIG.booBargainStarCost && target.stars > 0) {
           state = addCoins(state, playerId, -CONFIG.booBargainStarCost);
           state = setPlayer(state, { ...target, stars: target.stars - 1 });
+          state = bumpStats(state, ans.targetId, s => ({ ...s, starsLost: (s.starsLost ?? 0) + 1 }));
           const updatedP = state.players[playerId];
           state = setPlayer(state, { ...updatedP, stars: updatedP.stars + 1 });
           state = addLog(state, logEntry(playerId, `Boo's Bargain: stole a Star from ${target.character}`, -CONFIG.booBargainStarCost, 1));
@@ -839,7 +856,7 @@ function handleUseItem(
       if (!targetId) return state;
       const target = state.players[targetId];
       if (!target) return state;
-      state = addCoins(state, targetId, -CONFIG.shellCost);
+      state = loseCoinsUnlucky(state, targetId, CONFIG.shellCost).state;
       state = addLog(state, logEntry(playerId, `Shell: ${target.character} loses ${CONFIG.shellCost} coins`));
       return state;
     }
@@ -868,7 +885,7 @@ function handleUseItem(
       const target = state.players[targetId];
       if (!target) return state;
       const steal = Math.min(CONFIG.booBellMax, target.coins);
-      state = addCoins(state, targetId, -steal);
+      state = loseCoinsUnlucky(state, targetId, steal).state;
       state = addCoins(state, playerId, steal);
       state = addLog(state, logEntry(playerId, `Boo Bell: stole ${steal} coins from ${target.character}`));
       return state;

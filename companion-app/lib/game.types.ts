@@ -101,6 +101,9 @@ export interface PlayerStats {
   minigameCoins: number;  // coins won in minigame payouts
   maxCoins: number;       // highest coin balance so far
   eventLandings: number;  // landings on Event, VS and Bowser spaces
+  luckyLandings?: number; // landings on Lucky spaces
+  coinsLost?: number;     // to red spaces or other players (Unlucky Star)
+  starsLost?: number;     // to other players (Unlucky Star)
 }
 
 export interface BonusAward {

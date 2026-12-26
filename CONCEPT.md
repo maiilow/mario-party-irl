@@ -312,10 +312,12 @@ Confirmed: TV clip quiz and Happy New Year scramble use Ranked. In Don't get cau
 
 After round 8:
 
-1. App reveals three **bonus Stars** one by one (around 00:30):
+1. App reveals five **bonus Stars** one by one (around 00:30):
    - **Minigame Star** — most coins won in minigames
    - **Rich Star** — highest coin balance at any point in the game
    - **Event Star** — most landings on event, VS and Bowser spaces
+   - **Lucky Star** — most landings on Lucky spaces
+   - **Unlucky Star** — most coins and Stars lost to red spaces or other players (Shell, Boo Bell, Boo's Bargain, Shooting Star). Coins spent by choice (shops, Stars, items) and losses to Bowser or VS battles don't count. OPEN: a lost Star counts as 20 coins (`UNLUCKY_STAR_VALUE`).
    - Tied players all receive the bonus Star.
 2. Final leaderboard (Stars first, coins as tie-breaker) shown on the overview screen.
 3. Winner announced around 00:35.
@@ -488,7 +490,7 @@ After Phase 5 (26 Dec):
 - Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
 - Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
 - Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". The Me tab no longer shows the position and path strip; the Board tab has the map, your position and the Star.
-- End of game: after the last round's minigame, the host's button reads "Finish game" (phase `finished`, log "Game over"). The host sidebar then has a Bonus Stars panel: "Reveal <name>" sends `revealBonusStar`, which gives the next Star in `BONUS_STARS` (config) +1 Star to each tied winner (nobody if the best score is 0). Stats are counted in `state.stats` from the start of the game: `minigameCoins` (minigame payouts), `maxCoins` (highest balance after any action), `eventLandings` (Event, VS and Bowser spaces, `EVENT_STAR_SPACES`). The TV shows each reveal, then the winner (Stars, then coins). Phones pop up "Bonus Star! <name>" and show their final place. Every reveal can be undone. Note: games started before this change only count stats from the moment it went in.
+- End of game: after the last round's minigame, the host's button reads "Finish game" (phase `finished`, log "Game over"). The host sidebar then has a Bonus Stars panel: "Reveal <name>" sends `revealBonusStar`, which gives the next Star in `BONUS_STARS` (config) +1 Star to each tied winner (nobody if the best score is 0). Stats are counted in `state.stats` from the start of the game: `minigameCoins` (minigame payouts), `maxCoins` (highest balance after any action), `eventLandings` (Event, VS and Bowser spaces, `EVENT_STAR_SPACES`), `luckyLandings`, `coinsLost` and `starsLost` (Unlucky Star, counted by `loseCoinsUnlucky`). The TV shows each reveal, then the winner (Stars, then coins). Phones pop up "Bonus Star! <name>" and show their final place. Every reveal can be undone. Note: games started before this change only count stats from the moment it went in.
 - Numpad page: cream preview is a third of the screen; keys and Confirm centred below.
 - Move limit: `moveProblem` in the reducer refuses a move longer than 10 steps (Star spots count), plus 3 after a Mushroom or 10 after a Golden Mushroom (2 throws) used this turn (`state.bonusSteps`, cleared when the player moves or the turn ends). `/api/action` returns the reason. On the numpad, a too-far space shows "Too far", and if the player holds a Mushroom that covers it, "Use Mushroom (+3) and confirm". Star and shop detection now only consider routes within that limit.
 - Items from the phone: each item card has "Use" on your turn (before entering your space). Shell, Boo Bell and Warp Card ask for a player. `itemProblem` refuses wrong uses before the item is used up. Super Shield is passive: it cancels the next Shell, Boo Bell or Warp Card aimed at its holder, and both items are used up. A player moved by someone else (Warp Card, Haunted Mirror) gets a popup with their new space.

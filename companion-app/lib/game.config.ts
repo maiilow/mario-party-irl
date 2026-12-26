@@ -141,9 +141,15 @@ export const BONUS_STARS = [
   { id: 'minigame' as const, name: 'Minigame Star', description: 'Most coins won in minigames', unit: 'coins won' },
   { id: 'rich'     as const, name: 'Rich Star',     description: 'Highest coin balance at any point in the game', unit: 'coins at most' },
   { id: 'event'    as const, name: 'Event Star',    description: 'Most landings on Event, VS and Bowser spaces', unit: 'landings' },
+  { id: 'lucky'    as const, name: 'Lucky Star',    description: 'Most landings on Lucky spaces', unit: 'landings' },
+  { id: 'unlucky'  as const, name: 'Unlucky Star',  description: 'Most coins and Stars lost to red spaces or other players', unit: 'coins lost' },
 ] as const;
 
 export type BonusStarId = typeof BONUS_STARS[number]['id'];
+
+// Unlucky Star (OPEN): a Star lost (Boo's Bargain) counts as this many coins lost.
+// Counted as lost: red spaces, Shell, Boo Bell, Boo's Bargain, Shooting Star payments.
+export const UNLUCKY_STAR_VALUE = 20;
 
 // Space types that count for the Event Star.
 export const EVENT_STAR_SPACES = ['event', 'vs', 'bowser'] as const;
