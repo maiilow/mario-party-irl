@@ -19,14 +19,14 @@ type Props = {
   size: number;
   /** Extra shadow, e.g. the gold glow of a winner. */
   glow?: string;
-  /** Width of the coloured frame around a photo, in px (default 7% of the size). */
+  /** Width of the coloured frame around a photo, in px (default 2). */
   ring?: number;
   className?: string;
 };
 
 export function Avatar({ realName, character, color, size, glow, ring: ringPx, className = '' }: Props) {
   const photo = realName ? guestPhoto(realName) : null;
-  const ring = ringPx ?? Math.max(2, Math.round(size * 0.07));
+  const ring = ringPx ?? 2;
   const pale = color.toUpperCase() === '#FAFAFA' || color.toUpperCase() === '#E8E8E8';
   if (photo) {
     return (

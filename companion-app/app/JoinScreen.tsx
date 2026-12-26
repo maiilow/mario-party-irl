@@ -119,8 +119,8 @@ export default function JoinScreen({ state }: { state: GameState }) {
                 >
                   <div style={{ opacity: player ? 0.55 : 1 }}>
                     {player
-                      ? <PlayerAvatar player={player} size={84} ring={2} />
-                      : <Avatar realName={g} character={g} color="#d4a93e" size={84} ring={2} />}
+                      ? <PlayerAvatar player={player} size={84} />
+                      : <Avatar realName={g} character={g} color="#d4a93e" size={84} />}
                   </div>
                   <div className="font-black text-lg leading-tight truncate max-w-full" style={{ opacity: player ? 0.55 : 1 }}>{g}</div>
                   <div className="text-xs font-bold truncate max-w-full" style={{ opacity: player ? 0.9 : 0.5 }}>
