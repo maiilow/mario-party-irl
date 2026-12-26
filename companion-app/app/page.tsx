@@ -30,7 +30,7 @@ function ItemIcons({ player }: { player: Player }) {
   if (player.items.length === 0) return null;
   return (
     <span className="flex items-center gap-1 text-sm">
-      <span className="text-xs font-bold text-white/50">Items</span>
+      <span className="text-xs font-bold text-white/50">Items:</span>
       {player.items.map((item, i) => <span key={i} title={ITEMS[item].name}>{ITEM_ICON[item]}</span>)}
     </span>
   );
