@@ -224,5 +224,5 @@ export const QUIZ = {
   photoMaxSide: 1600,        // the phone shrinks photos to this many pixels before sending
   photoQuality: 0.85,        // JPEG quality of the shrunk photo
   photoBucket: 'quiz-photos', // private Supabase Storage bucket
-  noRepeats: true,           // OPEN: a submission is shown at most once per game
+  noRepeats: true,           // decided 26 Dec: a submission is shown at most once per game
 } as const;
