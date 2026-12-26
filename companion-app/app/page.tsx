@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import { BONUS_STARS, CONFIG, ITEMS, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
@@ -125,6 +126,30 @@ function FinishedBanner({ state, ranked }: { state: GameState; ranked: Player[] 
         <div className={label} style={{ color: '#d4a93e' }}>Game over</div>
         <div className="text-3xl font-black leading-tight">Time for the bonus Stars!</div>
         <div className="text-lg font-bold text-white/60 mt-1">{BONUS_STARS.map(b => b.name).join(' · ')}</div>
+      </div>
+    </div>
+  );
+}
+
+// When the Star moves, the TV shows where to for this long.
+const STAR_MOVED_MS = 8000;
+
+function StarMovedOverlay({ state }: { state: GameState }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  const latest = (state.changes ?? []).find(c => c.starMovedTo); // newest first
+  if (!latest || now - latest.timestamp > STAR_MOVED_MS || latest.starMovedTo !== state.starSpot) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-10" style={{ background: 'rgba(10,16,32,0.75)' }}>
+      <div key={latest.timestamp} className="cc-card cc-pop px-16 py-10 text-center"
+        style={{ background: '#2d3f7a', outline: '4px solid #d4a93e' }}>
+        <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>The Star has moved!</div>
+        <div className="text-9xl my-4">⭐</div>
+        <div className="text-6xl font-black">Star spot {latest.starMovedTo}</div>
+        {latest.reason && <div className="text-2xl font-bold text-white/70 mt-3">{latest.reason}</div>}
       </div>
     </div>
   );
@@ -273,5 +298,10 @@ export default function OverviewPage() {
 
   if (state.phase === 'lobby') return <JoinScreen state={state} />;
 
-  return <Overview state={state} />;
+  return (
+    <>
+      <Overview state={state} />
+      <StarMovedOverlay state={state} />
+    </>
+  );
 }

@@ -428,7 +428,7 @@ function processQueue(state: GameState, rng: () => number): GameState {
 
     // applySpace is automatic: dequeue first, then apply the effect.
     // Mark the step so what happens here pops up apart from what came before.
-    state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length }] };
+    state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length, starSpot: state.starSpot }] };
     state = dequeueFirst(state);
     const { spaceId } = step;
     const playerId = currentPlayerId(state);
@@ -1023,7 +1023,8 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     }
 
     case 'moveStar':
-      return { ...state, starSpot: action.newSpot };
+      if (action.newSpot === state.starSpot) return state;
+      return addLog({ ...state, starSpot: action.newSpot }, logEntry(null, `The host moved the Star to spot ${action.newSpot}`));
 
     case 'payMinigame': {
       const before = state;
@@ -1131,9 +1132,9 @@ function itemsMissing(a: ItemId[], b: ItemId[]): ItemId[] {
  */
 function recordChanges(prev: GameState, next: GameState, action: Action): PlayerChange[] {
   const points = [
-    { players: prev.players, logLength: prev.log.length },
+    { players: prev.players, logLength: prev.log.length, starSpot: prev.starSpot },
     ...(next.marks ?? []),
-    { players: next.players, logLength: next.log.length },
+    { players: next.players, logLength: next.log.length, starSpot: next.starSpot },
   ];
   let changes = next.changes ?? [];
   for (let i = 0; i + 1 < points.length; i++) {
@@ -1145,8 +1146,34 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
     const id = points.length > 2 ? `${action.id}:${i}` : action.id;
     // Newest first, so an earlier step pops up before a later one
     changes = [...stepChanges(a.players, b.players, stepLog, action, id), ...changes];
+    // The Star moved in this step: every player gets a popup, after their own change
+    if (a.starSpot !== b.starSpot) changes = [...starMoved(a.players, b.players, b.starSpot, stepLog, id), ...changes];
   }
   return changes.slice(0, CONFIG.changesKept);
+}
+
+/** One "The Star moved" change per player. */
+function starMoved(
+  prevPlayers: Record<string, Player>,
+  nextPlayers: Record<string, Player>,
+  to: 1 | 2 | 3 | 4,
+  stepLog: GameState['log'],
+  actionId: string,
+): PlayerChange[] {
+  const buyer = Object.values(nextPlayers).find(p => p.stars > (prevPlayers[p.id]?.stars ?? p.stars));
+  const reason = buyer ? `${buyer.realName} bought the Star`
+    : stepLog.some(e => e.event === eventName('starShuffle')) ? eventName('starShuffle')
+    : 'The host moved the Star';
+  // Star Shuffle: the lander's "Your event" popup already says where the Star went
+  const lander = stepLog.find(e => e.event === eventName('starShuffle'))?.playerId;
+  return Object.values(nextPlayers).filter(p => p.id !== lander).map(p => ({
+    id: `${actionId}:star:${p.id}`,
+    timestamp: Date.now(),
+    playerId: p.id,
+    coins: 0, stars: 0, itemsGained: [], itemsLost: [],
+    reason,
+    starMovedTo: to,
+  }));
 }
 
 function stepChanges(

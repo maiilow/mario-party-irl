@@ -94,6 +94,7 @@ export interface PlayerChange {
   reversed?: boolean;     // hit by a Reverse Mushroom: next move goes backwards
   event?: string;         // the result of this player's Event space (its name)
   bonusStar?: string;     // won this bonus Star at the end of the game
+  starMovedTo?: 1 | 2 | 3 | 4; // the Star moved (shown to every player)
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
@@ -102,6 +103,7 @@ export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
 export interface StepMark {
   players: Record<string, Player>;
   logLength: number;
+  starSpot: 1 | 2 | 3 | 4;
 }
 
 export interface PlayerStats {

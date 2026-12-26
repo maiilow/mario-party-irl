@@ -25,7 +25,7 @@ export const CONFIG = {
   shootingStarCoins: 1, // Shooting Star: what each drawn player pays
   starGrabFallback: 20, // coins lost if no star for Star Grab
   maxNameLength: 16,    // join screen: longest real name a player can type
-  changesKept: 60,      // change popups: how many recent changes the state keeps
+  changesKept: 150,     // change popups: how many recent changes the state keeps
 } as const;
 
 export const CHARACTERS = [

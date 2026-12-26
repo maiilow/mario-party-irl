@@ -291,11 +291,29 @@ function changeLines(c: PlayerChange): Array<{ text: string; icon?: React.ReactN
   return lines;
 }
 
+function StarMovedPopup({ change, more, onClose }: { change: PlayerChange; more: number; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
+      <div key={change.id} className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center"
+        style={{ background: '#2d3f7a', color: '#ffffff', boxShadow: '0 0 0 4px #d4a93e' }}>
+        <div className="text-xs font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>The Star has moved!</div>
+        <div className="text-7xl my-3">⭐</div>
+        <div className="text-3xl font-black leading-tight">Now at Star spot {change.starMovedTo}</div>
+        {change.reason && <div className="text-sm font-semibold mt-2" style={{ opacity: 0.75 }}>{change.reason}</div>}
+        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          {more > 0 ? `OK · ${more} more` : 'OK'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: number; onClose: () => void }) {
   const gained = change.coins > 0 || change.stars > 0 || change.itemsGained.length > 0;
   const lost = change.coins < 0 || change.stars < 0 || change.itemsLost.length > 0;
   const bg = gained && !lost ? GAIN_GREEN : lost && !gained ? LOSS_RED : '#2d3f7a';
   const [main, ...rest] = changeLines(change);
+  if (change.starMovedTo) return <StarMovedPopup change={change} more={more} onClose={onClose} />;
   // Yoshi's Egg: the egg breaks open and shows what was inside
   const egg = change.event === EVENTS.find(e => e.id === 'yoshisEgg')!.name;
   const prize = change.coins > 0 ? '🪙'

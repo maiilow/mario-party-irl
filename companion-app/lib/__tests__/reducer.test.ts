@@ -1046,7 +1046,7 @@ describe('changes for popups', () => {
 
   it('nothing changed → no popup; undo takes the change back', () => {
     let s = mk2();
-    s = dispatch(s, { type: 'moveStar', id: 'm1', newSpot: 3 });
+    s = dispatch(s, { type: 'skipTurn', id: 'k1' });
     expect(s.current.changes ?? []).toEqual([]);
     s = dispatch(s, { type: 'hostAdjust', id: 'h1', playerId: 'p2', coinDelta: 4 });
     expect(changesOf(s, 'p2')).toHaveLength(1);
@@ -1330,5 +1330,37 @@ describe('popups: one per step', () => {
     expect(mine[1]).toMatchObject({ event: 'Star Shuffle', coins: 0, itemsGained: [] });
     expect(mine[0].id).not.toBe(mine[1].id);
     expect(s.current.marks).toBeUndefined(); // never saved
+  });
+});
+
+describe('popups: the Star moved', () => {
+  const forP = (s: GameStore, pid: string) => (s.current.changes ?? []).filter(c => c.playerId === pid).reverse(); // oldest first
+
+  it('after a purchase: the buyer sees their Star first, then everyone sees where it went', () => {
+    let s = patch(withStarSpot(mk2(), 1), 'p1', { space: 9, coins: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
+    const spot = s.current.starSpot;
+    expect(spot).not.toBe(1);
+    const p1 = forP(s, 'p1').filter(c => c.stars || c.starMovedTo);
+    expect(p1[0]).toMatchObject({ stars: 1 });
+    expect(p1[1]).toMatchObject({ starMovedTo: spot, reason: expect.stringContaining('bought the Star') });
+    expect(forP(s, 'p2').find(c => c.starMovedTo)).toMatchObject({ starMovedTo: spot });
+  });
+
+  it('Star Shuffle: everyone else gets the popup; the lander has their event popup', () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.6, 0));
+    expect(forP(s, 'p1').some(c => c.starMovedTo)).toBe(false);
+    expect(forP(s, 'p1').find(c => c.event)).toMatchObject({ event: 'Star Shuffle' });
+    expect(forP(s, 'p2').find(c => c.starMovedTo)).toMatchObject({ starMovedTo: s.current.starSpot, reason: 'Star Shuffle' });
+  });
+
+  it('the host moving the Star tells everyone; moving it to the same spot does nothing', () => {
+    let s = withStarSpot(mk2(), 1);
+    expect(dispatch(s, { type: 'moveStar', id: 'm0', newSpot: 1 })).toBe(s);
+    s = dispatch(s, { type: 'moveStar', id: 'm1', newSpot: 3 });
+    expect(forP(s, 'p1')[0]).toMatchObject({ starMovedTo: 3, reason: 'The host moved the Star' });
+    expect(forP(s, 'p2')[0]).toMatchObject({ starMovedTo: 3 });
   });
 });
