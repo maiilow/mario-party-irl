@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import { BONUS_STARS, CONFIG, ITEMS, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
@@ -112,7 +112,9 @@ function FinishedBanner({ state, ranked, pending }: { state: GameState; ranked: 
   if (latest && def && pending) {
     // The Star is on its way: name it, keep who gets it a secret
     return (
-      <div key={`${latest.id}-pending`} className={box} style={style}>
+      // Same key as the result below: when the Star lands only the text changes,
+      // the banner doesn't pop in again (that made the board jump)
+      <div key={latest.id} className={box} style={style}>
         <span className="text-5xl shrink-0">⭐</span>
         <div className="flex-1 min-w-0">
           <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
@@ -191,7 +193,39 @@ function StarMovedOverlay({ state }: { state: GameState }) {
   );
 }
 
+/**
+ * When the leaderboard order changes, cards slide to their new place instead
+ * of jumping (measure before and after, then animate the difference).
+ */
+function useSlidingCards() {
+  const last = useRef(new Map<string, DOMRect>());
+  useLayoutEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>('[data-player]');
+    const next = new Map<string, DOMRect>();
+    els.forEach(el => {
+      const id = el.dataset.player!;
+      const prev = last.current.get(id);
+      // Mid-slide the card is drawn off its place: keep where it is heading
+      if (prev && el.getAnimations().some(an => an.id === 'slide' && an.playState === 'running')) {
+        next.set(id, prev);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      next.set(id, r);
+      if (!prev) return;
+      const dx = prev.left - r.left, dy = prev.top - r.top;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      el.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+        { id: 'slide', duration: 600, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    });
+    last.current = next;
+  });
+}
+
 function Overview({ state }: { state: GameState }) {
+  useSlidingCards();
   // Bonus Star reveal on the leaderboard: until the Star lands, the winners'
   // count (and order) stays as it was
   const reveal = useReveal(state);
