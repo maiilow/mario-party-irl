@@ -647,7 +647,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           <div>
             <h1 className="text-2xl font-black">Host dashboard</h1>
             <p className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
-              Round {state.round} of {CONFIG.rounds} · {players.length} players
+              Round {state.round} of {CONFIG.rounds} · {state.turnOrder.length} players
             </p>
           </div>
           <div className="flex gap-2">
@@ -695,22 +695,35 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           </div>
 
           {players.map(p => (
-            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-3">
+            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-3"
+              style={p.left ? { opacity: 0.45 } : undefined}>
               <div className="flex items-center gap-2 min-w-0">
                 <Avatar player={p} size={32} />
-                <span className="font-bold truncate">{p.realName}</span>
+                <div className="min-w-0">
+                  <div className="font-bold truncate">{p.realName}</div>
+                  {p.left ? (
+                    <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.6)' }}>🏠 Went home</div>
+                  ) : state.phase !== 'finished' && (
+                    <button disabled={busy}
+                      onClick={() => confirm(`${p.realName} goes home? Their ${p.stars} ⭐, ${p.coins} coins and items stay as they are. They get no more turns or coins and nobody can pick them. They stay in the final ranking. Undo brings them back.`)
+                        && run({ type: 'removePlayer', playerId: p.id })}
+                      className="text-xs font-bold underline disabled:opacity-40" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                      Went home
+                    </button>
+                  )}
+                </div>
               </div>
               {/* Stars */}
               <div className="flex items-center justify-center gap-1.5">
-                <AdjustButton label="−" onClick={() => adjust(p.id, undefined, -1)} />
+                {!p.left && <AdjustButton label="−" onClick={() => adjust(p.id, undefined, -1)} />}
                 <span className="font-black w-5 text-center tabular-nums">{p.stars}</span>
-                <AdjustButton label="+" onClick={() => adjust(p.id, undefined, 1)} />
+                {!p.left && <AdjustButton label="+" onClick={() => adjust(p.id, undefined, 1)} />}
               </div>
               {/* Coins */}
               <div className="flex items-center justify-center gap-1.5">
-                <AdjustButton label="−" onClick={() => adjust(p.id, -1)} />
+                {!p.left && <AdjustButton label="−" onClick={() => adjust(p.id, -1)} />}
                 <span className="font-black w-6 text-center tabular-nums">{p.coins}</span>
-                <AdjustButton label="+" onClick={() => adjust(p.id, 1)} />
+                {!p.left && <AdjustButton label="+" onClick={() => adjust(p.id, 1)} />}
               </div>
               {/* Items */}
               <div className="flex justify-center items-center gap-1 text-xl leading-none">
@@ -758,7 +771,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
         <BowserChallengeCard state={state} busy={busy} run={run} />
 
         {/* Minigame payout */}
-        <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} onPaid={() => setAskNextRound(true)} />
+        <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players.filter(p => !p.left)} busy={busy} run={run} onPaid={() => setAskNextRound(true)} />
         </>}
 
         {/* Latest changes */}

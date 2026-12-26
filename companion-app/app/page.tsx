@@ -65,12 +65,17 @@ function ItemIcons({ player }: { player: Player }) {
   );
 }
 
+/** Shown next to a player who went home mid-game (score frozen). */
+function WentHome() {
+  return <span className="ml-2 text-xs font-bold text-white/50 whitespace-nowrap">🏠 went home</span>;
+}
+
 function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: number; glow?: boolean; crowned?: boolean }) {
   return (
     <div className={`cc-card flex items-center gap-3 px-4 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Crowned player={player} size={36} crowned={crowned} />
-      <span className="flex-1 font-bold truncate">{player.realName}</span>
+      <span className="flex-1 font-bold truncate">{player.realName}{player.left && <WentHome />}</span>
       <div className="flex gap-3 text-sm font-bold text-white/80">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
@@ -90,7 +95,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges }: {
       <span className="absolute top-3 right-4 font-black text-3xl text-white/20">{rank}</span>
       <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={56} crowned={crowned} /></div>
       <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
-      <div className="text-xs text-white/50 font-bold">{player.character}</div>
+      <div className="text-xs text-white/50 font-bold">{player.character}{player.left && <WentHome />}</div>
       <div className="flex gap-4 mt-1">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
@@ -113,7 +118,7 @@ function SecretCard({ player, badges, glow, showStats }: {
     <div className={`cc-card flex flex-col items-center gap-2 p-4 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
       style={{ background: '#2d3f7a' }}>
       <Avatar player={player} size={48} />
-      <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
+      <div className="font-black text-lg text-center leading-tight">{player.realName}{player.left && <WentHome />}</div>
       <BonusBadges names={badges} starFor={player.id} />
       <div className="flex gap-4 h-6 items-center">
         {showStats && (
@@ -384,7 +389,8 @@ function Overview({ state }: { state: GameState }) {
   const riseStyle = (rank: number): React.CSSProperties | undefined => rising
     ? { animation: `rise-in 0.8s cubic-bezier(0.22,1,0.36,1) ${(ranked.length - rank) * (FINAL_SORT_MS - 850) / Math.max(1, ranked.length - 1)}ms both` }
     : undefined;
-  const turnOrder = state.turnOrder.map(id => state.players[id]).filter(Boolean);
+  // Turn order, then anyone who went home mid-game (they still get a card in the final reveal)
+  const turnOrder = [...state.turnOrder.map(id => state.players[id]), ...Object.values(state.players).filter(p => p.left)].filter(Boolean);
   // The bonus Stars each player has won (the one still flying not yet)
   const badgesOf = (id: string) => (state.bonusAwards ?? [])
     .filter(a => a.winners.includes(id) && !(fly && reveal.flying && a === reveal.award))

@@ -454,6 +454,11 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       </div>
 
       {tab === 'home' && (<>
+      {player.left && (
+        <div className="mx-5 mb-4 px-4 py-3 rounded-xl font-bold" style={{ background: 'rgba(255,255,255,0.08)' }}>
+          🏠 You went home. Your Stars, coins and items stay as they are and count in the final ranking. Thanks for playing!
+        </div>
+      )}
       {/* Your turn banner */}
       {isMyTurn && state.phase === 'playing' && (
         <div className="mx-5 mb-4 cc-pop">

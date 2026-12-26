@@ -31,6 +31,7 @@ export interface Player {
   space: number | null;
   items: ItemId[];
   reversed?: boolean; // hit by a Reverse Mushroom: the next move goes backwards
+  left?: boolean;     // went home mid-game: score frozen, out of the turn order, can't be picked or paid
 }
 
 // Steps that pause the reducer and wait for player/host input.

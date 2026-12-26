@@ -78,6 +78,11 @@ function weightedPick<T extends { weight: number }>(items: readonly T[], rng: ()
   return items[items.length - 1];
 }
 
+/** Still playing: in the turn order (a player who went home is not). */
+export function isActive(state: GameState, id: string | undefined): boolean {
+  return !!id && state.turnOrder.includes(id) && !!state.players[id] && !state.players[id].left;
+}
+
 /** Pick a random other player ID (excluding excludeId). */
 function pickOtherPlayer(state: GameState, excludeId: string, rng: () => number): string {
   const others = state.turnOrder.filter(id => id !== excludeId);
@@ -389,7 +394,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
     }
 
     case 'bowserRevolution': {
-      const total = Object.values(state.players).reduce((s, p) => s + p.coins, 0);
+      const total = state.turnOrder.reduce((s, id) => s + state.players[id].coins, 0);
       const share = Math.floor(total / state.turnOrder.length);
       for (const id of state.turnOrder) {
         state = setPlayer(state, { ...state.players[id], coins: share });
@@ -584,7 +589,7 @@ export function bonusScore(state: GameState, id: BonusStarId, pid: string): numb
 
 export function bonusWinners(state: GameState, id: BonusStarId): { winners: string[]; score: number } {
   const score = (pid: string) => bonusScore(state, id, pid);
-  const ids = Object.keys(state.players);
+  const ids = Object.keys(state.players).filter(pid => !state.players[pid].left); // went home: no bonus Stars
   const best = Math.max(0, ...ids.map(score));
   return { winners: best > 0 ? ids.filter(pid => score(pid) === best) : [], score: best };
 }
@@ -688,7 +693,7 @@ function handleAnswerPending(
       const ans = answer as { type: 'chooseVsOpponent'; opponentId: string; stake: number };
       const attacker = state.players[playerId];
       const defender = state.players[ans.opponentId];
-      if (!defender || ans.opponentId === playerId) return state;
+      if (!defender || !isActive(state, ans.opponentId) || ans.opponentId === playerId) return state;
 
       // The challenger picks the stake, up to what the poorer player has.
       // OPEN: if either player has 0 coins the battle is played for 0.
@@ -786,6 +791,7 @@ function handleAnswerPending(
 
     case 'booBargain': {
       const ans = answer as { type: 'booBargain'; choice: string; targetId?: string };
+      if (ans.targetId && !isActive(state, ans.targetId)) return state;
       state = dequeueFirst(state);
       const logBefore = state.log.length;
 
@@ -857,6 +863,17 @@ export const SELF_TARGET_ITEMS: readonly ItemId[] = ['reverseMushroom'];
  * Why this item cannot be used now, or null if it can. Checked before the item
  * is used up, so a mistake never costs the item. Also gives /api/action its message.
  */
+export function removeProblem(state: GameState, playerId: string): string | null {
+  const p = state.players[playerId];
+  if (!p) return 'No such player';
+  if (state.phase === 'lobby') return null;
+  if (state.phase === 'finished') return 'The game is over';
+  if (p.left) return `${p.realName} has already gone home`;
+  if (state.pendingQueue.length > 0) return 'Finish the current step first';
+  if (state.turnOrder.length <= 1) return 'The last player can’t go home';
+  return null;
+}
+
 export function itemProblem(state: GameState, playerId: string, itemId: ItemId, targetId?: string): string | null {
   const p = state.players[playerId];
   if (!p || !p.items.includes(itemId)) return 'You don’t have that item';
@@ -864,7 +881,7 @@ export function itemProblem(state: GameState, playerId: string, itemId: ItemId, 
   if (state.phase !== 'playing' || currentPlayerId(state) !== playerId) return 'Items can only be used on your turn';
   if (state.pendingQueue.length > 0) return 'Finish the current step first';
   if (TARGET_ITEMS.includes(itemId)) {
-    if (!targetId || !state.players[targetId]) return 'Pick a player';
+    if (!targetId || !isActive(state, targetId)) return 'Pick a player';
     if (targetId === playerId && !SELF_TARGET_ITEMS.includes(itemId)) return 'Pick another player';
   }
   return null;
@@ -975,7 +992,7 @@ function handlePayMinigame(
 
   if (game.payout === 'catcher') {
     const { catcherId } = action;
-    if (!catcherId || !state.players[catcherId]) return state;
+    if (!catcherId || !isActive(state, catcherId)) return state;
     const caught = Math.max(0, Math.floor(action.caught ?? 0));
     const catcherPay = CATCHER_PAYOUTS.catcherBase + caught * CATCHER_PAYOUTS.perCatch;
     const dodgerPay = Math.max(0, CATCHER_PAYOUTS.dodgerBase - caught * CATCHER_PAYOUTS.perCaught);
@@ -986,7 +1003,7 @@ function handlePayMinigame(
   }
 
   for (const { playerId, rank } of action.rankings) {
-    if (!state.players[playerId]) continue;
+    if (!isActive(state, playerId)) continue;
     let payout: number;
     if (game.payout === 'twoTeam') {
       payout = rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser;
@@ -1024,15 +1041,34 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     }
 
     case 'removePlayer': {
-      // Host only, in the lobby: frees the guest and the character again.
-      if (state.phase !== 'lobby') return state;
       const gone = state.players[action.playerId];
       if (!gone) return state;
-      const players = { ...state.players };
-      delete players[action.playerId];
-      state = { ...state, players };
-      state = addLog(state, logEntry(null, `${gone.character} (${gone.realName}) was removed by the host`));
-      return state;
+      if (state.phase === 'lobby') {
+        // In the lobby: the player is deleted, so the guest and the character are free again.
+        const players = { ...state.players };
+        delete players[action.playerId];
+        state = { ...state, players };
+        return addLog(state, logEntry(null, `${gone.character} (${gone.realName}) was removed by the host`));
+      }
+      // During the game (someone goes home): their Stars, coins and items stay as they are,
+      // and they leave the turn order, so they get no more turns, payouts or bonus Stars
+      // and nobody can pick them. They stay in the final ranking.
+      if (removeProblem(state, action.playerId)) return state;
+      const idx = state.turnOrder.indexOf(action.playerId);
+      const turnOrder = state.turnOrder.filter(id => id !== action.playerId);
+      let { turnIndex, phase } = state;
+      let bonusSteps = state.bonusSteps;
+      if (state.phase === 'playing') {
+        if (idx < turnIndex) turnIndex -= 1;
+        else if (idx === turnIndex) {
+          // Their turn is skipped: the next player is up, or the round's minigame if they were last.
+          bonusSteps = 0;
+          if (turnIndex >= turnOrder.length) { turnIndex = 0; phase = 'minigame'; }
+        }
+      }
+      state = { ...state, turnOrder, turnIndex, phase, bonusSteps };
+      state = setPlayer(state, { ...gone, left: true });
+      return addLog(state, logEntry(action.playerId, `${gone.character} (${gone.realName}) went home: ${gone.stars} ⭐ and ${gone.coins} coins kept as they are`));
     }
 
     case 'resetGame': {

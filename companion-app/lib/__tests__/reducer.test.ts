@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
+import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore, removeProblem } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -209,12 +209,97 @@ describe('removePlayer', () => {
     expect(s.current.players['p1'].realName).toBe('Zoe');
   });
 
-  it('is ignored once the game has started', () => {
+  it('after the start, keeps the player (frozen) instead of deleting them', () => {
     let s = dispatch(lobby2(), { type: 'startGame', id: 's1', turnOrder: ['p1', 'p2'] });
-    const before = s.history.length;
     s = dispatch(s, { type: 'removePlayer', id: 'r1', playerId: 'p1' });
-    expect(s.current.players['p1']).toBeDefined();
-    expect(s.history.length).toBe(before);
+    expect(s.current.players['p1'].left).toBe(true);
+  });
+});
+
+describe('going home mid-game (removePlayer after the start)', () => {
+  function mk3(): GameStore {
+    let s = initialStore();
+    s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
+    s = dispatch(s, { type: 'join', id: 'j2', playerId: 'p2', character: 'Luigi', realName: 'Bob', color: '#2E9E4F' });
+    s = dispatch(s, { type: 'join', id: 'j3', playerId: 'p3', character: 'Peach', realName: 'Cy', color: '#F4A6C6' });
+    return dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3'] }, () => 0);
+  }
+  const home = (s: GameStore, id: string) => dispatch(s, { type: 'removePlayer', id: `rm-${id}`, playerId: id });
+
+  it('freezes the player and takes them out of the turn order', () => {
+    let s = mk3();
+    s = { ...s, current: { ...s.current, players: { ...s.current.players, p2: { ...s.current.players.p2, stars: 2, coins: 33 } } } };
+    s = home(s, 'p2');
+    expect(s.current.turnOrder).toEqual(['p1', 'p3']);
+    expect(s.current.players.p2).toMatchObject({ left: true, stars: 2, coins: 33 });
+    expect(s.current.turnIndex).toBe(0); // still p1's turn
+  });
+
+  it('skips a player who leaves before their turn', () => {
+    let s = home(mk3(), 'p2');
+    s = dispatch(s, { type: 'skipTurn', id: 'st1' });
+    expect(s.current.turnOrder[s.current.turnIndex]).toBe('p3');
+  });
+
+  it('a player who leaves on their own turn: the next player is up', () => {
+    let s = dispatch(mk3(), { type: 'skipTurn', id: 'st1' }); // p2's turn
+    s = home(s, 'p2');
+    expect(s.current.turnOrder[s.current.turnIndex]).toBe('p3');
+    expect(s.current.phase).toBe('playing');
+  });
+
+  it('the last player of the round leaving on their turn goes to the minigame', () => {
+    let s = dispatch(mk3(), { type: 'skipTurn', id: 'st1' });
+    s = dispatch(s, { type: 'skipTurn', id: 'st2' }); // p3's turn
+    s = home(s, 'p3');
+    expect(s.current.phase).toBe('minigame');
+    expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('keeps the current player when someone earlier in the order leaves', () => {
+    let s = dispatch(mk3(), { type: 'skipTurn', id: 'st1' });
+    s = dispatch(s, { type: 'skipTurn', id: 'st2' }); // p3's turn
+    s = home(s, 'p1');
+    expect(s.current.turnOrder[s.current.turnIndex]).toBe('p3');
+  });
+
+  it('gets no minigame coins', () => {
+    let s = home(mk3(), 'p2');
+    s = withPhase(s, 'minigame');
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }, { playerId: 'p3', rank: 4 }] });
+    expect(s.current.players.p2.coins).toBe(CONFIG.startCoins);
+    expect(s.current.players.p1.coins).toBe(CONFIG.startCoins + MINIGAME_PAYOUTS[1]);
+  });
+
+  it('cannot be picked as an item target', () => {
+    let s = home(mk3(), 'p2');
+    s = { ...s, current: { ...s.current, players: { ...s.current.players, p1: { ...s.current.players.p1, items: ['shell'] } } } };
+    expect(itemProblem(s.current, 'p1', 'shell', 'p2')).toBe('Pick a player');
+    expect(itemProblem(s.current, 'p1', 'shell', 'p3')).toBeNull();
+  });
+
+  it('wins no bonus Stars', () => {
+    let s = home(mk3(), 'p2');
+    s = { ...s, current: { ...s.current, stats: { p2: { minigameCoins: 99, maxCoins: 99, eventLandings: 9, luckyLandings: 9, coinsLost: 99 } } } };
+    expect(bonusWinners(s.current, 'minigame').winners).not.toContain('p2');
+  });
+
+  it('is refused while a step is waiting, twice, after the game, or for the last player', () => {
+    let s = mk3();
+    expect(removeProblem({ ...s.current, pendingQueue: [{ type: 'applySpace' } as never] }, 'p2')).toBe('Finish the current step first');
+    s = home(s, 'p2');
+    expect(removeProblem(s.current, 'p2')).toContain('already');
+    s = home(s, 'p3');
+    expect(removeProblem(s.current, 'p1')).toContain('last player');
+    expect(removeProblem(withPhase(mk3(), 'finished').current, 'p1')).toBe('The game is over');
+  });
+
+  it('undo brings them back into the turn order', () => {
+    let s = home(mk3(), 'p2');
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.turnOrder).toEqual(['p1', 'p2', 'p3']);
+    expect(s.current.players.p2.left).toBeFalsy();
   });
 });
 

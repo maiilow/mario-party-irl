@@ -3,7 +3,7 @@
 // Host-only actions require the HOST_PIN in the request body.
 // Player actions require a valid session token matching action.playerId.
 import { NextRequest, NextResponse } from 'next/server';
-import { dispatch, itemProblem, moveProblem } from '@/lib/reducer';
+import { dispatch, itemProblem, moveProblem, removeProblem } from '@/lib/reducer';
 import { loadStore, saveStore, getSession, deleteSessions } from '@/lib/db';
 import { VS_BATTLES } from '@/lib/game.config';
 import { pickSubmission, quizAnswer } from '@/lib/quiz';
@@ -52,6 +52,11 @@ export async function POST(req: NextRequest) {
     if (!sessionPlayerId || sessionPlayerId !== actionPlayerId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
+  }
+
+  if (action.type === 'removePlayer') {
+    const problem = removeProblem(store.current, action.playerId);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   // Say why a move is refused, instead of quietly ignoring it
