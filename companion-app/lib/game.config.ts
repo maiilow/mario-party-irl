@@ -52,18 +52,19 @@ interface ItemDef {
   giftWeight: number;
 }
 
-// §6: Shop 1 = Mushroom, Super Shield, Custom Dice, Warp Card, Reverse Mushroom
-//     Shop 2 = Mushroom, Shell, Boo Bell, Warp Card, Reverse Mushroom
-//     Shop 3 = all items
+// §6: every shop has 5 items
+//     Shop 1 = Mushroom, Super Shield, Custom Dice, Warp Card, Reverse Mushroom
+//     Shop 2 = Mushroom, Golden Mushroom, Shell, Warp Card, Reverse Mushroom
+//     Shop 3 = Golden Mushroom, Super Shield, Shell, Custom Dice, Boo Bell
 export const ITEMS: Record<ItemId, ItemDef> = {
-  mushroom:       { name: 'Mushroom',        price: 3, effect: `Use any time on your turn: move ${CONFIG.mushRoll} extra spaces`,                     shops: [1, 2, 3],       giftWeight: 6 },
+  mushroom:       { name: 'Mushroom',        price: 3, effect: `Use any time on your turn: move ${CONFIG.mushRoll} extra spaces`,                     shops: [1, 2],       giftWeight: 6 },
   superShield:    { name: 'Super Shield',    price: 4, effect: 'Cancels one Shell, Boo Bell, Warp Card or Reverse Mushroom used on you', shops: [1, 3],      giftWeight: 4 },
-  goldenMushroom: { name: 'Golden Mushroom', price: 6, effect: 'Throw the dice 2 times',                     shops: [3],          giftWeight: 3 },
+  goldenMushroom: { name: 'Golden Mushroom', price: 6, effect: 'Throw the dice 2 times',                     shops: [2, 3],          giftWeight: 3 },
   shell:          { name: 'Shell',           price: 5, effect: `The player you pick loses ${CONFIG.shellCost} coins`,                       shops: [2, 3],       giftWeight: 5 },
   customDice:     { name: 'Custom Dice',     price: 3, effect: 'Choose your roll from 1–10',                        shops: [1, 3],       giftWeight: 3 },
-  warpCard:       { name: 'Warp Card',       price: 10, effect: 'Swap board positions with a player',                shops: [1, 2, 3],       giftWeight: 3 },
+  warpCard:       { name: 'Warp Card',       price: 10, effect: 'Swap board positions with a player',                shops: [1, 2],       giftWeight: 3 },
   reverseMushroom:{ name: 'Reverse Mushroom', price: 8, effect: 'Pick any player (you too): their next move goes backwards', shops: [1, 2], giftWeight: 3 },
-  booBell:        { name: 'Boo Bell',        price: 10, effect: `Steal up to ${CONFIG.booBellMax} coins from a player`,                 shops: [2, 3],       giftWeight: 2 },
+  booBell:        { name: 'Boo Bell',        price: 10, effect: `Steal up to ${CONFIG.booBellMax} coins from a player`,                 shops: [3],       giftWeight: 2 },
 };
 
 export const ALL_ITEM_IDS: ItemId[] = Object.keys(ITEMS) as ItemId[];

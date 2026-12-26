@@ -1125,10 +1125,14 @@ describe('event and lucky odds come from the config', () => {
 
 describe('shop stock', () => {
   const stock = (shop: 1 | 2 | 3) => ALL_ITEM_IDS.filter(id => ITEMS[id].shops.includes(shop));
-  it('every shop has at least 4 items', () => {
+  it('every shop has 5 items', () => {
     expect(stock(1)).toEqual(['mushroom', 'superShield', 'customDice', 'warpCard', 'reverseMushroom']);
-    expect(stock(2)).toEqual(['mushroom', 'shell', 'warpCard', 'reverseMushroom', 'booBell']);
-    expect(stock(3)).toHaveLength(7);
+    expect(stock(2)).toEqual(['mushroom', 'goldenMushroom', 'shell', 'warpCard', 'reverseMushroom']);
+    expect(stock(3)).toEqual(['superShield', 'goldenMushroom', 'shell', 'customDice', 'booBell']);
+  });
+
+  it('every item is sold somewhere', () => {
+    for (const id of ALL_ITEM_IDS) expect(ITEMS[id].shops.length).toBeGreaterThan(0);
   });
 });
 
