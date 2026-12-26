@@ -65,6 +65,7 @@ export function useReveal(state: GameState): Reveal {
 // ── The flying Star ──────────────────────────────────────────────────────────
 
 type Pt = { x: number; y: number };
+const HOVER = 40; // how high the Star hovers above a card's Star count
 
 function spot(): Pt {
   return { x: window.innerWidth / 2, y: window.innerHeight * 0.34 };
@@ -96,26 +97,40 @@ export function StarFlyer({ state, reveal }: { state: GameState; reveal: Reveal 
   const stars: Array<{ p: Pt; scale: number; opacity: number }> = [];
 
   if (t < BONUS_REVEAL_MS) {
-    // Where the Star is at time t: the spot, then each decoy, then the winners
-    let at: Pt = spot();
-    const bob = Math.sin(t / 220) * 8;
-    if (t < hopStart) {
-      at = { x: at.x, y: at.y + bob };
+    // Resting points: the spot, then hovering just above each decoy's Star count.
+    // Each hop flies exactly from one resting point to the next, and the gentle
+    // bob fades to nothing at both ends of every rest, so nothing ever snaps.
+    const rest = (i: number): Pt => {
+      if (i < 0) return spot();
+      const p = target(decoys[i]);
+      return { x: p.x, y: p.y - HOVER };
+    };
+    const bob = (t0: number, t1: number) => {
+      const f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+      return Math.sin(t / 220) * 8 * Math.sin(Math.PI * f);
+    };
+    const move = FLY_HOP_MS * 0.65;
+    let at: Pt;
+    if (t < hopStart || decoys.length === 0) {
+      const p = rest(-1);
+      at = { x: p.x, y: p.y + bob(0, Math.min(hopStart, finalStart)) };
     } else {
-      for (let i = 0; i < decoys.length; i++) {
-        const s = hopStart + i * FLY_HOP_MS;
-        const from = i === 0 ? spot() : target(decoys[i - 1]);
-        const to = target(decoys[i]);
-        if (t >= s) at = t < s + FLY_HOP_MS * 0.65 ? between(from, to, (t - s) / (FLY_HOP_MS * 0.65), 90) : { x: to.x, y: to.y - 40 + bob };
+      const i = Math.min(decoys.length - 1, Math.floor((t - hopStart) / FLY_HOP_MS));
+      const s0 = hopStart + i * FLY_HOP_MS;
+      if (t < s0 + move) {
+        at = between(rest(i - 1), rest(i), (t - s0) / move, 90);
+      } else {
+        const p = rest(i);
+        at = { x: p.x, y: p.y + bob(s0 + move, s0 + FLY_HOP_MS) };
       }
     }
     const intro = Math.min(1, t / 350);
     if (t < finalStart) {
-      stars.push({ p: { x: at.x, y: decoys.length && t >= hopStart + FLY_HOP_MS * 0.65 ? at.y : at.y }, scale: intro, opacity: 1 });
+      stars.push({ p: at, scale: intro, opacity: 1 });
     } else if (winners.length === 0) {
-      stars.push({ p: at, scale: 1, opacity: 1 - (t - finalStart) / FLY_FINAL_MS }); // nobody: it fades away
+      stars.push({ p: rest(decoys.length - 1), scale: 1, opacity: 1 - (t - finalStart) / FLY_FINAL_MS }); // nobody: it fades away
     } else {
-      const from = decoys.length ? { ...target(decoys[decoys.length - 1]), y: target(decoys[decoys.length - 1]).y - 40 } : spot();
+      const from = rest(decoys.length - 1);
       const f = (t - finalStart) / FLY_FINAL_MS;
       for (const w of winners) stars.push({ p: between(from, target(w), f, 140), scale: 1 - 0.55 * ease(f), opacity: 1 });
     }
