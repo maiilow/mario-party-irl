@@ -79,7 +79,8 @@ body {
 
 /* Numpad key */
 .cc-key {
-  background: #223060;
+  background: #2d3f7a;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14);
   color: #ffffff;
   font-weight: 700;
   border-radius: 0.75rem;
@@ -87,7 +88,7 @@ body {
   user-select: none;
 }
 .cc-key:active {
-  background: #2d3f7a;
+  background: #3a4f94;
   transform: scale(0.95);
 }
 

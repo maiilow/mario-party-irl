@@ -8,6 +8,7 @@ import {
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
+import { starSpotOf } from '@/lib/board-utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -558,7 +559,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
                 </span>
               </div>
               {/* Space */}
-              <div className="text-center font-bold">{p.space ?? '—'}</div>
+              <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}</div>
             </div>
           ))}
         </div>

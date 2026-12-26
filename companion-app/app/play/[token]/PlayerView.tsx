@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
-import { getPath, starBetween, SPACE_COLOR, STAR_SPOTS } from '@/lib/board-utils';
+import { getPath, getSpace, positionName, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
+import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, LogEntry, Player } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 
@@ -43,49 +44,42 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
   const currentId = player.space;
   if (currentId === null) return null;
 
-  const nextSpaces = getPath(currentId, 5);
-  const activeStarSpotDef = STAR_SPOTS.find(s => s.spot === starSpot);
-
-  // Build path segments: check if the star falls between consecutive spaces
-  const segments: Array<{ type: 'space'; id: number; color: string } | { type: 'star' }> = [];
-  const chain = [currentId, ...nextSpaces.map(s => s.id)];
-
-  for (let i = 0; i < chain.length; i++) {
-    const id = chain[i];
-    const space = nextSpaces.find(s => s.id === id) ?? { id, type: 'coins' as const, next: [] };
-    const color = id === currentId ? '#4a7fd4' : SPACE_COLOR[space.type as keyof typeof SPACE_COLOR] ?? '#4a7fd4';
-    segments.push({ type: 'space', id, color });
-
-    if (i < chain.length - 1 && activeStarSpotDef) {
-      const between = starBetween(id, chain[i + 1]);
-      if (between === starSpot) {
-        segments.push({ type: 'star' });
-      }
-    }
-  }
+  // Where you are, then the next 5 steps. Star spots are steps, so they appear in the row.
+  const chain = [getSpace(currentId), ...getPath(currentId, 5)].filter(s => s !== undefined);
 
   return (
     <div className="flex items-center gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-      {segments.map((seg, i) => {
-        if (seg.type === 'star') {
+      {chain.map((space, i) => {
+        const isYou = i === 0;
+        const spot = starSpotOf(space.id);
+        const size = isYou ? 44 : 36;
+
+        if (spot !== null) {
+          const active = spot === starSpot;
           return (
-            <div key={`star-${i}`} className="flex flex-col items-center gap-1 shrink-0">
-              <div className="w-9 h-9 rounded-full flex items-center justify-center text-xl"
-                style={{ background: '#d4a93e' }}>
-                ⭐
+            <div key={`${space.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
+              <div className={`rounded-full flex items-center justify-center ${isYou ? 'ring-2 ring-white' : ''}`}
+                style={{
+                  width: size, height: size, fontSize: active ? 20 : 16,
+                  background: active ? '#d4a93e' : 'rgba(212,169,62,0.18)',
+                  border: active ? 'none' : '2px dashed rgba(212,169,62,0.6)',
+                }}>
+                {active ? '⭐' : '☆'}
               </div>
-              <span className="text-xs font-bold" style={{ color: '#d4a93e' }}>Star</span>
+              <span className="text-xs font-bold" style={{ color: isYou ? '#ffffff' : active ? '#d4a93e' : 'rgba(212,169,62,0.7)' }}>
+                {isYou ? 'You' : active ? 'Star' : `★${spot}`}
+              </span>
             </div>
           );
         }
-        const isYou = seg.id === currentId;
+
         return (
-          <div key={`sp-${seg.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
+          <div key={`${space.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
             <div
               className={`flex items-center justify-center rounded-full font-bold text-white text-sm ${isYou ? 'ring-2 ring-white' : ''}`}
-              style={{ width: isYou ? 44 : 36, height: isYou ? 44 : 36, background: seg.color }}
+              style={{ width: size, height: size, background: SPACE_COLOR[space.type] }}
             >
-              {isYou ? '•' : seg.id}
+              {isYou ? '•' : space.id}
             </div>
             <span className="text-xs font-bold" style={{ color: isYou ? '#ffffff' : 'rgba(255,255,255,0.4)' }}>
               {isYou ? 'You' : ''}
@@ -249,8 +243,18 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Your turn banner */}
       {isMyTurn && state.phase === 'playing' && (
         <div className="mx-5 mb-4 cc-pop">
-          <div className="cc-btn cc-pulse text-center py-2.5 text-base font-black">
-            🎲 It&apos;s your turn!
+          {/* A notice, not a button: flat, square-ish corners, tinted, nothing to press */}
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl"
+            style={{ background: 'rgba(212,169,62,0.14)', borderLeft: '4px solid #d4a93e' }}>
+            <span className="text-2xl">🎲</span>
+            <div>
+              <div className="font-black" style={{ color: '#d4a93e' }}>It&apos;s your turn</div>
+              <div className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                {state.pendingQueue.length === 0
+                  ? 'Roll the die and move, then tap “Enter my new space” below.'
+                  : 'Finish the step below.'}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -310,14 +314,13 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Space + path strip */}
       {player.space !== null && (
         <div className="mx-5 mb-4">
-          <div className="font-black mb-3">You are on space {player.space}</div>
+          <div className="font-black mb-3">You are on {positionName(player.space)}</div>
           <PathStrip player={player} starSpot={state.starSpot} />
           {(() => {
-            const activeStarSpot = STAR_SPOTS.find(s => s.spot === state.starSpot);
-            if (!activeStarSpot) return null;
+            const activeStarSpot = getStarSpot(state.starSpot);
             return (
               <p className="text-sm mt-2 font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                The Star is at spot {state.starSpot}, right after space {activeStarSpot.afterSpace}.
+                The Star is at spot {state.starSpot}, between spaces {activeStarSpot.afterSpace} and {activeStarSpot.beforeSpace}.
               </p>
             );
           })()}

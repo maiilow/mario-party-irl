@@ -4,10 +4,17 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-utils';
 import { newActionId } from '@/lib/actionId';
+import { starNodeId, starSpotOf } from '@/lib/board-utils';
+import { useGameState } from '@/lib/useGameState';
+import { CONFIG } from '@/lib/game.config';
 
-function NumKey({ label, onPress }: { label: string; onPress: () => void }) {
+function NumKey({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   return (
-    <button className="cc-key flex items-center justify-center text-xl font-black h-14" onClick={onPress}>
+    <button
+      className="cc-key flex items-center justify-center text-xl font-black h-14"
+      style={active ? { background: '#d4a93e', color: '#1b2745' } : undefined}
+      onClick={onPress}
+    >
       {label}
     </button>
   );
@@ -15,23 +22,36 @@ function NumKey({ label, onPress }: { label: string; onPress: () => void }) {
 
 export default function EnterSpaceView({ token, playerId }: { token: string; playerId: string }) {
   const router = useRouter();
+  const { state } = useGameState();
   const [digits, setDigits] = useState('');
+  // ⭐ mode: the player landed on a Star spot and types its number (1–4).
+  const [star, setStar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const spaceNum = digits ? parseInt(digits, 10) : null;
-  const spaceData = spaceNum !== null ? getSpace(spaceNum) : null;
+  const typed = digits ? parseInt(digits, 10) : null;
+  const spaceNum = typed === null ? null : star ? starNodeId(typed) : typed;
+  const spaceData = spaceNum !== null && (!star || starSpotOf(spaceNum) !== null) ? getSpace(spaceNum) : null;
+  const starIsHere = star && typed !== null && state?.starSpot === typed;
 
   function press(d: string) {
     setError('');
     setDigits(prev => {
+      if (star) return d; // Star spots are 1–4: one digit
       const next = prev + d;
       return next.length > 2 ? prev : next;
     });
   }
 
   function backspace() {
+    if (!digits && star) setStar(false);
     setDigits(prev => prev.slice(0, -1));
+    setError('');
+  }
+
+  function toggleStar() {
+    setStar(s => !s);
+    setDigits('');
     setError('');
   }
 
@@ -83,10 +103,17 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
               transition: 'background 0.2s ease',
             }}
           >
-            {digits || '—'}
+            {star ? `⭐${digits}` : digits || '—'}
           </div>
 
-          {spaceData ? (
+          {spaceData && star ? (
+            <div className="text-center">
+              <div className="text-xl font-black">Star spot {digits}</div>
+              <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(27,39,69,0.5)' }}>
+                {starIsHere ? `The Star is here! Buy it for ${CONFIG.starPrice} coins.` : 'No Star here right now.'}
+              </div>
+            </div>
+          ) : spaceData ? (
             <div className="text-center">
               <div className="text-xl font-black">{SPACE_LABEL[spaceData.type]}</div>
               <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(27,39,69,0.5)' }}>
@@ -95,7 +122,11 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             </div>
           ) : digits ? (
             <div className="text-sm font-bold" style={{ color: '#e05252' }}>
-              Space {digits} doesn&apos;t exist
+              {star ? `Star spots are 1 to 4` : `Space ${digits} doesn't exist`}
+            </div>
+          ) : star ? (
+            <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.4)' }}>
+              Which Star spot? Tap 1 to 4
             </div>
           ) : (
             <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.4)' }}>
@@ -106,13 +137,13 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
       </div>
 
       {/* Bottom — numpad */}
-      <div className="flex flex-col gap-2.5 px-6 pt-4"
+      <div className="flex flex-col gap-3 px-6 pt-4"
         style={{ background: '#1b2745', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3" style={{ gap: 12 }}>
           {['1','2','3','4','5','6','7','8','9'].map(d => (
             <NumKey key={d} label={d} onPress={() => press(d)} />
           ))}
-          <div />
+          <NumKey label="⭐" onPress={toggleStar} active={star} />
           <NumKey label="0" onPress={() => press('0')} />
           <NumKey label="⌫" onPress={backspace} />
         </div>

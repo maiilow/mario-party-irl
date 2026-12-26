@@ -63,9 +63,9 @@ describe('findPaths', () => {
   });
 
   it('finds indirect path through outer loop from fork 3', () => {
-    // 3 → 4 → 5 → 6 → 25 → 26 → 27 → 28 → 29 (8 steps)
+    // 3 → 4 → 5 → 6 → 25 → 26 → Star spot 2 → 27 → 28 → 29 (9 steps: the Star spot counts)
     const paths = findPaths(3, 29, 20);
-    const indirect = [3, 4, 5, 6, 25, 26, 27, 28, 29];
+    const indirect = [3, 4, 5, 6, 25, 26, 102, 27, 28, 29];
     expect(paths.some(p => JSON.stringify(p) === JSON.stringify(indirect))).toBe(true);
   });
 
@@ -92,6 +92,47 @@ describe('findPaths', () => {
   it('returns empty when destination unreachable within maxSteps', () => {
     const paths = findPaths(1, 60, 5);
     expect(paths).toHaveLength(0);
+  });
+});
+
+// ─── Star spots are steps ─────────────────────────────────────────────────────
+
+describe('Star spots as steps', () => {
+  it('a Star spot sits between its two spaces and counts as a step', () => {
+    expect(findPaths(11, 12, 10)).toEqual([[11, 101, 12]]);
+    expect(findPaths(10, 101, 10)).toEqual([[10, 11, 101]]);
+  });
+
+  it('landing on the active Star spot offers the Star', () => {
+    let s = patch(withStarSpot(mk2(), 1), 'p1', { space: 9, coins: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 });
+    expect(s.current.players['p1'].space).toBe(101);
+    expect(s.current.pendingQueue[0]).toEqual({ type: 'starOffer', starSpot: 1 });
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.turnOrder[s.current.turnIndex]).toBe('p2'); // turn moved on
+  });
+
+  it('landing on another Star spot does nothing and ends the turn', () => {
+    let s = patch(withStarSpot(mk2(), 2), 'p1', { space: 9, coins: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 });
+    expect(s.current.pendingQueue).toEqual([]);
+    expect(s.current.players['p1'].coins).toBe(30);
+    expect(s.current.log[0].description).toContain('Star spot 1');
+    expect(s.current.turnOrder[s.current.turnIndex]).toBe('p2');
+  });
+
+  it('moving on from a Star spot works, and does not offer that Star again', () => {
+    let s = patch(withStarSpot(mk2(), 1), 'p1', { space: 101, coins: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 13 });
+    expect(s.current.players['p1'].space).toBe(13);
+    expect(s.current.pendingQueue.some(p => p.type === 'starOffer')).toBe(false);
+  });
+
+  it('ignores a space that is not on the board', () => {
+    const s0 = patch(mk2(), 'p1', { space: 9 });
+    const s = dispatch(s0, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 99 });
+    expect(s).toBe(s0);
   });
 });
 

@@ -118,6 +118,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Split layout: cream top (space preview) / dark navy bottom (numpad)
 - As the player types, the top section live-previews the space colour, type name and description
 - Numbers outside 1–60 cannot be confirmed; "Confirm" dispatches `enterSpace`
+- ⭐ key: switches to Star spot entry (⭐ + 1–4)
 
 ### `/host` — Host dashboard
 - PIN gate on first load (PIN stored in component state for the session)
@@ -151,7 +152,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 
 - `spaces[]`: `id`, `type`, `next` (one or two ids)
 - `type`: `coins`, `loseCoins`, `event`, `lucky`, `gift`, `vs`, `shop`, `bowser`
-- `starSpots[]`: each spot lies **between** `afterSpace` and `beforeSpace` — it is not a step on the path
+- `starSpots[]`: each spot lies **between** `afterSpace` and `beforeSpace`. **A Star spot counts as a step** (decided 26 Dec 2026): players count it when moving and can land on it. `board.ts` turns each spot into its own node (id 100 + spot, so 101–104): afterSpace → Star spot → beforeSpace. `board.json` is unchanged
 
 **60-space board, special space types**
 
@@ -165,7 +166,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Bowser | 15 |
 | All others | `coins` or `loseCoins` |
 
-**Star spots** (between spaces, not on a space)
+**Star spots** (between two spaces, each one a step)
 
 | Spot | After space | Before space |
 |---|---|---|
@@ -192,7 +193,9 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Shop 2 | 35 | Shell, Boo Bell, Warp Card |
 | Shop 3 | 58 | All items |
 
-**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one (up to 20 with Golden Mushroom or Custom Dice). If all routes cross the active Star, offer it automatically. If only some do, ask "Did you pass the Star?". If none do, skip. This runs in the reducer on the server.
+**Landing on a Star spot:** on the numpad, tap ⭐ and then the spot number (1–4). On the active spot, the Star is offered. On another spot nothing happens and the turn ends.
+
+**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one (up to 20 with Golden Mushroom or Custom Dice, plus up to 4 for Star spots on the way). If all routes cross the active Star, offer it automatically. If only some do, ask "Did you pass the Star?". If none do, skip. This runs in the reducer on the server.
 
 ---
 

@@ -17,7 +17,8 @@ export type SpaceType =
   | 'gift'
   | 'vs'
   | 'shop'
-  | 'bowser';
+  | 'bowser'
+  | 'star'; // a Star spot: a step on the path (see board.ts), no effect of its own
 
 export interface Player {
   id: string;

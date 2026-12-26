@@ -27,6 +27,8 @@ import {
 } from './game.config';
 import {
   START_ID,
+  isBoardPosition,
+  starSpotOf,
   checkStarPass,
   getSpace,
   getStarSpot,
@@ -417,6 +419,12 @@ function processQueue(state: GameState, rng: () => number): GameState {
       case 'bowser':
         state = applyBowserSpace(state, playerId, rng);
         break;
+      case 'star':
+        // The Star offer (if this is the active spot) was queued before this step.
+        if (state.starSpot !== starSpotOf(spaceId)) {
+          state = addLog(state, logEntry(playerId, `Landed on Star spot ${starSpotOf(spaceId)} (no Star there now)`));
+        }
+        break;
     }
     // Loop continues — might be more automatic steps (e.g., giftSwap could follow)
   }
@@ -431,6 +439,10 @@ function processQueue(state: GameState, rng: () => number): GameState {
 
 // ─── Enter space ──────────────────────────────────────────────────────────────
 
+// Longest move to search when finding the route: 20 (Golden Mushroom or Custom
+// Dice) plus up to 4 Star spots, which count as steps.
+const MAX_ROUTE_STEPS = 24;
+
 function handleEnterSpace(
   state: GameState,
   playerId: string,
@@ -440,6 +452,7 @@ function handleEnterSpace(
   if (state.phase !== 'playing') return state;
   if (currentPlayerId(state) !== playerId) return state;
   if (state.pendingQueue.length > 0) return state;
+  if (!isBoardPosition(spaceId)) return state; // not a space or Star spot on the board
 
   const player = state.players[playerId];
   const fromId = player.space ?? START_ID;
@@ -452,13 +465,13 @@ function handleEnterSpace(
 
   // Check star on route
   const starSpot = getStarSpot(state.starSpot);
-  const starResult = checkStarPass(fromId, spaceId, starSpot, 20);
+  const starResult = checkStarPass(fromId, spaceId, starSpot, MAX_ROUTE_STEPS);
   if (starResult !== 'none' && player.coins >= CONFIG.starPrice) {
     queue.push({ type: 'starOffer', starSpot: state.starSpot });
   }
 
   // Check shops passed en route (not the landing space)
-  const passedShops = shopsPassedEnRoute(fromId, spaceId, 20);
+  const passedShops = shopsPassedEnRoute(fromId, spaceId, MAX_ROUTE_STEPS);
   for (const shopId of passedShops) {
     queue.push({ type: 'shop', shopId });
   }

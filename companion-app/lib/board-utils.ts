@@ -1,35 +1,23 @@
-import board from './board.json';
+import { getSpace as boardSpace, isBoardPosition, type Space } from './board';
 import type { SpaceType } from './game.types';
 
-type Space = { id: number; type: SpaceType; next: number[] };
-const SPACES: Space[] = board.spaces as Space[];
-const SPACE_MAP = new Map(SPACES.map(s => [s.id, s]));
+export { positionName, starSpotOf, starNodeId } from './board';
 
-export const STAR_SPOTS = board.starSpots as { spot: number; afterSpace: number; beforeSpace: number }[];
-
+/** A space or Star spot the player can be on, or undefined (also for start and unknown ids). */
 export function getSpace(id: number): Space | undefined {
-  return SPACE_MAP.get(id);
+  return isBoardPosition(id) ? boardSpace(id) : undefined;
 }
 
-/** Follow the first branch from `fromId` for `steps` spaces, returning each space. */
+/** Follow the first branch from `fromId` for `steps` steps (Star spots count), returning each one. */
 export function getPath(fromId: number, steps: number): Space[] {
   const path: Space[] = [];
-  let cur = SPACE_MAP.get(fromId);
+  let cur = boardSpace(fromId);
   for (let i = 0; i < steps; i++) {
-    if (!cur || !cur.next.length) break;
-    cur = SPACE_MAP.get(cur.next[0]);
-    if (cur) path.push(cur);
+    if (!cur.next.length) break;
+    cur = boardSpace(cur.next[0]);
+    path.push(cur);
   }
   return path;
-}
-
-/**
- * Returns whether a star spot falls between `a` and `b` (i.e. afterSpace === a and beforeSpace === b).
- * Used to insert a star marker in the path strip.
- */
-export function starBetween(a: number, b: number): number | null {
-  const spot = STAR_SPOTS.find(s => s.afterSpace === a && s.beforeSpace === b);
-  return spot ? spot.spot : null;
 }
 
 export const SPACE_COLOR: Record<SpaceType, string> = {
@@ -41,6 +29,7 @@ export const SPACE_COLOR: Record<SpaceType, string> = {
   vs:        '#c94dab',
   shop:      '#c47b3a',
   bowser:    '#9b4de0',
+  star:      '#d4a93e',
 };
 
 export const SPACE_LABEL: Record<SpaceType, string> = {
@@ -52,6 +41,7 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
   vs:        'VS Battle',
   shop:      'Shop',
   bowser:    'Count Down',
+  star:      'Star spot',
 };
 
 export const SPACE_DESC: Record<SpaceType, string> = {
@@ -63,4 +53,5 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   vs:        'Challenge another player in a 1v1.',
   shop:      'Spend coins on items.',
   bowser:    'Trigger the Count Down wheel.',
+  star:      'Buy the Star if it is here.',
 };

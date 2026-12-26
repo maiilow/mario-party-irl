@@ -28,6 +28,41 @@ spaceMap.set(START_ID, {
   next: boardJson.start.next,
 });
 
+// ─── Star spots as steps ─────────────────────────────────────────────────────
+// On the printed board a Star spot is a step like any space: players count it
+// and can land on it. board.json lists each spot between two spaces; here each
+// one becomes its own node, id STAR_NODE_BASE + spot (101–104), so the path
+// afterSpace → beforeSpace becomes afterSpace → Star spot → beforeSpace.
+export const STAR_NODE_BASE = 100;
+
+export function starNodeId(spot: number): number {
+  return STAR_NODE_BASE + spot;
+}
+
+/** The Star spot number (1–4) if this id is a Star spot, otherwise null. */
+export function starSpotOf(id: number): number | null {
+  const spot = id - STAR_NODE_BASE;
+  return (boardJson.starSpots as { spot: number }[]).some(s => s.spot === spot) ? spot : null;
+}
+
+for (const s of boardJson.starSpots as { spot: number; afterSpace: number; beforeSpace: number }[]) {
+  const after = spaceMap.get(s.afterSpace)!;
+  const node = starNodeId(s.spot);
+  spaceMap.set(s.afterSpace, { ...after, next: after.next.map(n => (n === s.beforeSpace ? node : n)) });
+  spaceMap.set(node, { id: node, type: 'star', next: [s.beforeSpace] });
+}
+
+/** Whether a player can be on this id: a numbered space or a Star spot. */
+export function isBoardPosition(id: number): boolean {
+  return id !== START_ID && spaceMap.has(id);
+}
+
+/** "space 12" or "Star spot 2". */
+export function positionName(id: number): string {
+  const spot = starSpotOf(id);
+  return spot !== null ? `Star spot ${spot}` : `space ${id}`;
+}
+
 export function getSpace(id: number): Space {
   const s = spaceMap.get(id);
   if (!s) throw new Error(`Space ${id} not found in board`);
@@ -87,14 +122,11 @@ export function checkStarPass(
   const paths = findPaths(fromId, toId, maxSteps);
   if (paths.length === 0) return 'none';
 
+  // Passing the Star spot or landing on it both count (starting on it does not).
+  const node = starNodeId(starSpot.spot);
   let crossCount = 0;
   for (const path of paths) {
-    for (let i = 0; i < path.length - 1; i++) {
-      if (path[i] === starSpot.afterSpace && path[i + 1] === starSpot.beforeSpace) {
-        crossCount++;
-        break;
-      }
-    }
+    if (path.slice(1).includes(node)) crossCount++;
   }
 
   if (crossCount === 0) return 'none';
