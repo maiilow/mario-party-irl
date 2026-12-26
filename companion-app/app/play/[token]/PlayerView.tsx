@@ -40,19 +40,28 @@ function useCountUp(value: number, duration = 400) {
   return display;
 }
 
+/** At a fork shown in the path strip: "or 25", naming the way the row does not follow. */
+function fork(space: { next: number[] }, shownNext: number | undefined): string {
+  if (space.next.length < 2 || shownNext === undefined) return '';
+  const other = space.next.find(n => n !== shownNext);
+  if (other === undefined) return '';
+  const spot = starSpotOf(other);
+  return spot !== null ? `or ★${spot}` : `or ${other}`;
+}
+
 function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
   const currentId = player.space;
   if (currentId === null) return null;
 
-  // Where you are, then the next 5 steps. Star spots are steps, so they appear in the row.
-  const chain = [getSpace(currentId), ...getPath(currentId, 5)].filter(s => s !== undefined);
+  // Where you are, then every step a roll can reach (1–maxRoll). Star spots are steps, so they appear in the row.
+  const chain = [getSpace(currentId), ...getPath(currentId, CONFIG.maxRoll)].filter(s => s !== undefined);
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+    <div className="flex items-start gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
       {chain.map((space, i) => {
         const isYou = i === 0;
         const spot = starSpotOf(space.id);
-        const size = isYou ? 44 : 36;
+        const size = isYou ? 36 : 28;
 
         if (spot !== null) {
           const active = spot === starSpot;
@@ -60,7 +69,7 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
             <div key={`${space.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
               <div className={`rounded-full flex items-center justify-center ${isYou ? 'ring-2 ring-white' : ''}`}
                 style={{
-                  width: size, height: size, fontSize: active ? 20 : 16,
+                  width: size, height: size, fontSize: active ? 15 : 12,
                   background: active ? '#d4a93e' : 'rgba(212,169,62,0.18)',
                   border: active ? 'none' : '2px dashed rgba(212,169,62,0.6)',
                 }}>
@@ -76,13 +85,14 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
         return (
           <div key={`${space.id}-${i}`} className="flex flex-col items-center gap-1 shrink-0">
             <div
-              className={`flex items-center justify-center rounded-full font-bold text-white text-sm ${isYou ? 'ring-2 ring-white' : ''}`}
+              className={`flex items-center justify-center rounded-full font-bold text-white text-xs ${isYou ? 'ring-2 ring-white' : ''}`}
               style={{ width: size, height: size, background: SPACE_COLOR[space.type] }}
             >
               {isYou ? '•' : space.id}
             </div>
-            <span className="text-xs font-bold" style={{ color: isYou ? '#ffffff' : 'rgba(255,255,255,0.4)' }}>
-              {isYou ? 'You' : ''}
+            <span className="text-xs font-bold whitespace-nowrap" style={{ color: isYou ? '#ffffff' : 'rgba(255,255,255,0.55)', fontSize: isYou ? undefined : 10 }}>
+              {/* The row follows one direction at a fork; name the other one so players see the choice */}
+              {isYou ? 'You' : fork(space, chain[i + 1]?.id)}
             </span>
           </div>
         );
@@ -314,7 +324,18 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Space + path strip */}
       {player.space !== null && (
         <div className="mx-5 mb-4">
-          <div className="font-black mb-3">You are on {positionName(player.space)}</div>
+          <div className="font-black mb-3">
+            You are on {positionName(player.space)}
+            {(() => {
+              // Standing on a fork: say both ways, since the row only follows one
+              const next = getSpace(player.space)?.next ?? [];
+              return next.length > 1 ? (
+                <span className="font-semibold text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
+                  {' '}· next: {next.map(n => (starSpotOf(n) !== null ? `★${starSpotOf(n)}` : n)).join(' or ')}
+                </span>
+              ) : null;
+            })()}
+          </div>
           <PathStrip player={player} starSpot={state.starSpot} />
           {(() => {
             const activeStarSpot = getStarSpot(state.starSpot);
