@@ -7,7 +7,7 @@ import { newActionId } from '@/lib/actionId';
 import { starNodeId, starSpotOf } from '@/lib/board-utils';
 import { useGameState } from '@/lib/useGameState';
 import { CONFIG, ITEMS } from '@/lib/game.config';
-import { stepsBetween } from '@/lib/board-utils';
+import { positionName, stepsBetween } from '@/lib/board-utils';
 import type { ItemId } from '@/lib/game.types';
 
 // Items that let a player move further than the die this turn.
@@ -134,13 +134,21 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
       {/* Top third: what you typed and what that space does */}
       <div className="shrink-0 flex flex-col px-6 pt-4 pb-3 gap-2 overflow-hidden"
         style={{ height: '33.333dvh', background: '#f5f0e3', color: '#1b2745' }}>
-        <button
-          onClick={() => router.back()}
-          className="self-start font-bold text-sm"
-          style={{ color: 'rgba(27,39,69,0.5)' }}
-        >
-          ‹ Back
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button
+            onClick={() => router.back()}
+            className="font-bold text-sm"
+            style={{ color: 'rgba(27,39,69,0.5)' }}
+          >
+            ‹ Back
+          </button>
+          {/* Where the player stands now, so they can count from there */}
+          {me && (
+            <span className="px-3 py-1 rounded-full text-sm font-black" style={{ background: 'rgba(27,39,69,0.08)' }}>
+              You’re on {me.space === null ? 'Start' : positionName(me.space)}
+            </span>
+          )}
+        </div>
         <div className="font-black text-xl">Where did you land?</div>
 
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
