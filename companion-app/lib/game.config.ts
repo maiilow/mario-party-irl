@@ -251,7 +251,7 @@ export const GUEST_PHOTOS: Record<typeof GUESTS[number], string | null> = {
   Phuong: '/guests/phuong.jpg',
   Sandrine: '/guests/sandrine.jpg',
   Khanh: '/guests/khanh.jpg',
-  Quynh: null, // photo to come
+  Quynh: '/guests/quynh.jpg',
 };
 
 export function guestPhoto(name: string): string | null {

@@ -544,7 +544,7 @@ Third session (26 Dec), all committed and pushed:
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
-**Next:** Quynh's photo when the user adds it, then the two gaps in item 6, then Phase 6, the full 8-round party test. Not built, may be needed:
+**Next:** the two gaps in item 6, then Phase 6, the full 8-round party test. Not built, may be needed:
 - A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
 - The host cannot remove a single player who joined by mistake (only reset everything).
 
@@ -554,7 +554,7 @@ Third session (26 Dec), all committed and pushed:
 
 1. ~~Submission form for the quiz VS battles~~ ✅ built 26 Dec (§8). Deployed: https://mario-party-irl.vercel.app/submit
 2. ~~Materials list~~ ✅ built 26 Dec: `/materials`. All amounts and Bowser's Challenges decided.
-3. ~~Profile pictures and a two-step join~~ ✅ built 26 Dec: `/` is now step 1 "who are you?" (guest photos, joined guests greyed with their character), step 2 the character grid ("Not me" goes back). Photos are 320 px squares in `public/guests/`, listed in `GUEST_PHOTOS` in `game.config.ts`; `app/PlayerAvatar.tsx` draws the photo with a ring in the character's colour on every screen (TV, host, phones, bonus Star reveal, crown). Quynh has no photo yet (`null`, letter circle): add `public/guests/quynh.jpg` and set it in the config.
+3. ~~Profile pictures and a two-step join~~ ✅ built 26 Dec: `/` is now step 1 "who are you?" (guest photos, joined guests greyed with their character), step 2 the character grid ("Not me" goes back). Photos are 320 px squares in `public/guests/`, listed in `GUEST_PHOTOS` in `game.config.ts`; `app/PlayerAvatar.tsx` draws the photo with a ring in the character's colour on every screen (TV, host, phones, bonus Star reveal, crown). All 10 guests have a photo (a guest set to `null` would get the letter circle).
 4. Phase 6: full party test (due 28 Dec).
 5. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
 6. Known gaps: a player who loses their link can't rejoin; the host can't remove one player.
