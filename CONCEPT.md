@@ -483,6 +483,9 @@ After Phase 5 (26 Dec):
 - `/host` has "Reset game" (`resetGame` action, undoable). Each game has a `gameId`; sessions are stored as `<gameId>:<playerId>`, so links only work in their own game.
 - Lucky space: the phone shows a popup with the coins or item won (log entries carry a `lucky` tag). Shown once per phone.
 - Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
+- Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
+- Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". Path strip shows the next 10 steps; at forks it follows the way to the active Star and names the other way ("or 7").
+- Numpad page: cream preview is a third of the screen; keys and Confirm centred below.
 
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 
