@@ -310,7 +310,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Puzzle relay | 2 teams | Teammates take turns making one move each; fastest team wins | 2 copies of the same puzzle | Two teams |
 | Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | Dice, paper, pens | Ranked |
 | Don't get caught in the picture | 1 vs 10 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
-| Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
+| Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity, Ausrede fürs Zuspätkommen. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 

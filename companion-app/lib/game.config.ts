@@ -195,7 +195,7 @@ export type MinigameId = typeof MINIGAMES[number]['id'];
 
 // Letter games: the host draws a starting letter per round (A–Z, never twice in one game).
 export const MINIGAME_LETTERS: Partial<Record<MinigameId, { rounds: number; categories: readonly string[] }>> = {
-  stadtLandFluss: { rounds: 3, categories: ['Stadt', 'Land', 'Beruf', 'Marke / Laden', 'Celebrity'] },
+  stadtLandFluss: { rounds: 3, categories: ['Stadt', 'Land', 'Beruf', 'Marke / Laden', 'Celebrity', 'Ausrede fürs Zuspätkommen'] },
 };
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
