@@ -19,12 +19,14 @@ type Props = {
   size: number;
   /** Extra shadow, e.g. the gold glow of a winner. */
   glow?: string;
+  /** Width of the coloured frame around a photo, in px (default 7% of the size). */
+  ring?: number;
   className?: string;
 };
 
-export function Avatar({ realName, character, color, size, glow, className = '' }: Props) {
+export function Avatar({ realName, character, color, size, glow, ring: ringPx, className = '' }: Props) {
   const photo = realName ? guestPhoto(realName) : null;
-  const ring = Math.max(2, Math.round(size * 0.07));
+  const ring = ringPx ?? Math.max(2, Math.round(size * 0.07));
   const pale = color.toUpperCase() === '#FAFAFA' || color.toUpperCase() === '#E8E8E8';
   if (photo) {
     return (
@@ -51,8 +53,8 @@ export function Avatar({ realName, character, color, size, glow, className = '' 
 }
 
 /** Shorthand for a player from the game state. */
-export function PlayerAvatar({ player, size, glow, className }: {
-  player: { realName: string; character: string; color: string }; size: number; glow?: string; className?: string;
+export function PlayerAvatar({ player, size, glow, ring, className }: {
+  player: { realName: string; character: string; color: string }; size: number; glow?: string; ring?: number; className?: string;
 }) {
-  return <Avatar realName={player.realName} character={player.character} color={player.color} size={size} glow={glow} className={className} />;
+  return <Avatar realName={player.realName} character={player.character} color={player.color} size={size} glow={glow} ring={ring} className={className} />;
 }
