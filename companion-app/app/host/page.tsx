@@ -559,7 +559,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
                 </span>
               </div>
               {/* Space */}
-              <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}</div>
+              <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
             </div>
           ))}
         </div>

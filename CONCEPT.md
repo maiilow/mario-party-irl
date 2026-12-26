@@ -192,8 +192,8 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 
 | Shop | Space | Items sold |
 |---|---|---|
-| Shop 1 | 51 | Mushroom, Super Shield, Custom Dice, Warp Card |
-| Shop 2 | 35 | Mushroom, Shell, Boo Bell, Warp Card |
+| Shop 1 | 51 | Mushroom, Super Shield, Custom Dice, Warp Card, Reverse Mushroom |
+| Shop 2 | 35 | Mushroom, Shell, Boo Bell, Warp Card, Reverse Mushroom |
 | Shop 3 | 58 | All items |
 
 **Landing on a Star spot:** on the numpad, tap ⭐ and then the spot number (1–4). On the active spot, the Star is offered. On another spot nothing happens and the turn ends.
@@ -207,12 +207,13 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Item | Price | Effect | Sold at | Gift weight |
 |---|---|---|---|---|
 | Mushroom | 3 | Use any time on your turn: move 3 extra spaces | All shops | 6 |
-| Super Shield | 4 | Cancel one Shell, Boo Bell or Warp Card used on you, then it is used up | Shops 1 and 3 | 4 |
+| Super Shield | 4 | Cancel one Shell, Boo Bell, Warp Card or Reverse Mushroom used on you, then it is used up | Shops 1 and 3 | 4 |
 | Golden Mushroom | 6 | Throw the dice 2 times (up to 20 steps) | Shop 3 only | 3 |
 | Shell | 5 | One player of your choice loses 8 coins | Shops 2 and 3 | 5 |
 | Custom Dice | 3 | Choose your roll from 1–10 | Shops 1 and 3 | 3 |
 | Warp Card | 10 | Swap board positions with a player of your choice | All shops | 3 |
 | Boo Bell | 10 | Steal **up to** 15 coins from a player of your choice | Shops 2 and 3 | 2 |
+| Reverse Mushroom | 8 | Pick any player (yourself too): on their next roll they move backwards. At a fork or merge they may turn and go forward down another path, or keep going back. A Super Shield blocks it | Shops 1 and 2 | 3 |
 
 Every shop has at least 4 items. Shop 1 leans to movement and defence, Shop 2 to attacks; both also sell the Mushroom and the Warp Card. Shop 3 (deep on the board) carries everything. Gift spaces give a random item, weighted by the gift weight column.
 

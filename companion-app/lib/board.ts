@@ -74,8 +74,15 @@ export const starSpots: StarSpot[] = boardJson.starSpots as StarSpot[];
 // ─── Path finding ────────────────────────────────────────────────────────────
 
 /** Fewest steps from `fromId` to `toId` along the board (Infinity if it can't be reached). */
-export function stepsBetween(fromId: number, toId: number): number {
+export function stepsBetween(fromId: number, toId: number, reverse = false): number {
   if (fromId === toId) return 0;
+  if (reverse) {
+    // Search outward one step at a time, raising the limit until a route turns up.
+    for (let limit = 1; limit <= REVERSE_SEARCH_LIMIT; limit++) {
+      if (findPaths(fromId, toId, limit, true).length) return limit;
+    }
+    return Infinity;
+  }
   const seen = new Set([fromId]);
   let frontier = [fromId];
   for (let steps = 1; frontier.length; steps++) {
@@ -91,16 +98,63 @@ export function stepsBetween(fromId: number, toId: number): number {
   return Infinity;
 }
 
+// ─── Moving backwards (Reverse Mushroom) ─────────────────────────────────────
+// A reversed player moves against the arrows. At a fork or merge (a space with
+// more than one way in or out) they may turn and go forward down another path
+// instead, and from then on they move forward.
+const REVERSE_SEARCH_LIMIT = 24;
+
+const predMap = new Map<number, number[]>();
+for (const [id, sp] of spaceMap) {
+  for (const n of sp.next) predMap.set(n, [...(predMap.get(n) ?? []), id]);
+}
+
+/** Spaces one step against the arrows (never back onto the start). */
+export function previousSpaces(id: number): number[] {
+  return (predMap.get(id) ?? []).filter(p => p !== START_ID);
+}
+
+/**
+ * For each space, the fewest steps to `toId` along the arrows (`forward`) and
+ * ignoring the arrows (`any`, a lower bound for every kind of move). Used to
+ * stop exploring a route as soon as it can no longer reach `toId` in time.
+ */
+function distancesTo(toId: number): { forward: Map<number, number>; any: Map<number, number> } {
+  const bfs = (neighbours: (id: number) => number[]) => {
+    const dist = new Map<number, number>([[toId, 0]]);
+    let frontier = [toId];
+    while (frontier.length) {
+      const next: number[] = [];
+      for (const id of frontier) {
+        for (const n of neighbours(id)) {
+          if (!dist.has(n)) { dist.set(n, dist.get(id)! + 1); next.push(n); }
+        }
+      }
+      frontier = next;
+    }
+    return dist;
+  };
+  return {
+    forward: bfs(id => predMap.get(id) ?? []),                           // walk the arrows backwards from the target
+    any: bfs(id => [...(predMap.get(id) ?? []), ...(spaceMap.get(id)?.next ?? [])]),
+  };
+}
+
+function isJunction(id: number): boolean {
+  return previousSpaces(id).length > 1 || getSpace(id).next.length > 1;
+}
 
 /**
  * DFS: find all simple paths from fromId to toId within maxSteps.
  * Prevents cycles by not revisiting spaces already in the current path
  * (except the destination itself, which is allowed as the final stop).
+ * With `reverse`, the first steps go backwards (see above).
  */
-export function findPaths(fromId: number, toId: number, maxSteps: number): number[][] {
+export function findPaths(fromId: number, toId: number, maxSteps: number, reverse = false): number[][] {
   const results: number[][] = [];
+  const dist = distancesTo(toId);
 
-  function dfs(path: number[]): void {
+  function dfs(path: number[], backwards: boolean): void {
     const current = path[path.length - 1];
 
     if (path.length > 1 && current === toId) {
@@ -108,19 +162,33 @@ export function findPaths(fromId: number, toId: number, maxSteps: number): numbe
       return;
     }
 
-    if (path.length - 1 >= maxSteps) return;
+    // Stop when the target can no longer be reached in the steps left
+    const left = maxSteps - (path.length - 1);
+    const need = (backwards ? dist.any : dist.forward).get(current) ?? Infinity;
+    if (left <= 0 || need > left) return;
 
-    for (const next of getSpace(current).next) {
+    const moves: Array<[number, boolean]> = [];
+    if (backwards) {
+      for (const p of previousSpaces(current)) moves.push([p, true]);
+      // Turn forward at a fork or merge (not on the very first step)
+      if (path.length > 1 && isJunction(current)) {
+        for (const n of getSpace(current).next) moves.push([n, false]);
+      }
+    } else {
+      for (const n of getSpace(current).next) moves.push([n, false]);
+    }
+
+    for (const [next, back] of moves) {
       // Allow visiting next if not already in path, or if it is the destination.
       if (!path.includes(next) || next === toId) {
         path.push(next);
-        dfs(path);
+        dfs(path, back);
         path.pop();
       }
     }
   }
 
-  dfs([fromId]);
+  dfs([fromId], reverse);
   return results;
 }
 
@@ -137,8 +205,9 @@ export function checkStarPass(
   toId: number,
   starSpot: StarSpot,
   maxSteps: number,
+  reverse = false,
 ): StarPassResult {
-  const paths = findPaths(fromId, toId, maxSteps);
+  const paths = findPaths(fromId, toId, maxSteps, reverse);
   if (paths.length === 0) return 'none';
 
   // Passing the Star spot or landing on it both count (starting on it does not).
@@ -158,8 +227,8 @@ export function checkStarPass(
  * (i.e. in the path but NOT the destination space).
  * Landing on a shop is handled as a space effect, not here.
  */
-export function shopsPassedEnRoute(fromId: number, toId: number, maxSteps: number): Array<1 | 2 | 3> {
-  const paths = findPaths(fromId, toId, maxSteps);
+export function shopsPassedEnRoute(fromId: number, toId: number, maxSteps: number, reverse = false): Array<1 | 2 | 3> {
+  const paths = findPaths(fromId, toId, maxSteps, reverse);
   const found = new Set<1 | 2 | 3>();
 
   for (const path of paths) {

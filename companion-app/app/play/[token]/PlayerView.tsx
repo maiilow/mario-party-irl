@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
-import { getPath, getSpace, positionName, starNodeId, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
+import { getPath, getPathBack, getSpace, positionName, previousSpaces, starNodeId, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import { newActionId } from '@/lib/actionId';
-import { pendingResponder, TARGET_ITEMS } from '@/lib/reducer';
+import { pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
 
 
 function useCountUp(value: number, duration = 400) {
@@ -35,9 +35,9 @@ function useCountUp(value: number, duration = 400) {
 }
 
 /** At a fork shown in the path strip: "or 25", naming the way the row does not follow. */
-function fork(space: { next: number[] }, shownNext: number | undefined): string {
-  if (space.next.length < 2 || shownNext === undefined) return '';
-  const other = space.next.find(n => n !== shownNext);
+function fork(ways: number[], shownNext: number | undefined): string {
+  if (ways.length < 2 || shownNext === undefined) return '';
+  const other = ways.find(n => n !== shownNext);
   if (other === undefined) return '';
   const spot = starSpotOf(other);
   return spot !== null ? `or ★${spot}` : `or ${other}`;
@@ -48,8 +48,11 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
   if (currentId === null) return null;
 
   // Where you are, then every step a roll can reach (1–maxRoll). Star spots are steps, so they appear in the row.
-  // At forks it follows the way that reaches the active Star sooner.
-  const chain = [getSpace(currentId), ...getPath(currentId, CONFIG.maxRoll, starNodeId(starSpot))].filter(s => s !== undefined);
+  // At forks it follows the way that reaches the active Star sooner. After a Reverse Mushroom it shows the way back.
+  const back = !!player.reversed;
+  const ahead = back ? getPathBack(currentId, CONFIG.maxRoll) : getPath(currentId, CONFIG.maxRoll, starNodeId(starSpot));
+  const chain = [getSpace(currentId), ...ahead].filter(s => s !== undefined);
+  const waysFrom = (id: number) => (back ? previousSpaces(id) : getSpace(id)?.next ?? []);
 
   return (
     <div className="flex items-start gap-1 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
@@ -87,7 +90,7 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
             </div>
             <span className="text-xs font-bold whitespace-nowrap" style={{ color: isYou ? '#ffffff' : 'rgba(255,255,255,0.55)', fontSize: isYou ? undefined : 10 }}>
               {/* The row follows one direction at a fork; name the other one so players see the choice */}
-              {isYou ? 'You' : fork(space, chain[i + 1]?.id)}
+              {isYou ? 'You' : fork(waysFrom(space.id), chain[i + 1]?.id)}
             </span>
           </div>
         );
@@ -119,6 +122,7 @@ const ITEM_HOW: Partial<Record<ItemId, string>> = {
   mushroom: 'Use it any time on your turn, also after rolling. Then move and enter your new space.',
   goldenMushroom: 'Throw the dice twice and add both numbers. Move that far, then enter your new space. Use it any time on your turn.',
   customDice: 'Don’t roll: pick a number from 1 to 10, move that far, then enter your new space.',
+  reverseMushroom: 'Pick a player, or yourself. On their next roll they move backwards. At a fork they may turn and go forward down another path instead.',
 };
 
 function ItemSheet({ itemId, state, playerId, token, onClose }: {
@@ -129,7 +133,8 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
   const [targetId, setTargetId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const others = state.turnOrder.filter(id => id !== playerId).map(id => state.players[id]).filter(Boolean);
+  const canSelf = SELF_TARGET_ITEMS.includes(itemId);
+  const others = state.turnOrder.filter(id => canSelf || id !== playerId).map(id => state.players[id]).filter(Boolean);
   const target = targetId ? state.players[targetId] : null;
 
   async function use() {
@@ -156,6 +161,7 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
     : !target ? 'Pick a player'
     : itemId === 'shell' ? `Throw the Shell at ${target.realName}`
     : itemId === 'booBell' ? `Steal from ${target.realName}`
+    : itemId === 'reverseMushroom' ? (target.id === playerId ? 'Reverse yourself' : `Reverse ${target.realName}`)
     : `Swap places with ${target.realName}`;
 
   return (
@@ -188,11 +194,11 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
                     {o.character[0]}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-black truncate">{o.realName}</div>
+                    <div className="font-black truncate">{o.id === playerId ? `${o.realName} (you)` : o.realName}</div>
                     <div className="text-xs font-bold opacity-60">{o.character}</div>
                   </div>
                   <span className="text-sm font-black shrink-0">
-                    {itemId === 'warpCard' ? (o.space === null ? 'Start' : positionName(o.space)) : `🪙 ${o.coins}`}
+                    {itemId === 'warpCard' || itemId === 'reverseMushroom' ? (o.space === null ? 'Start' : positionName(o.space)) : `🪙 ${o.coins}`}
                   </span>
                 </button>
               );
@@ -310,6 +316,7 @@ function changeLines(c: PlayerChange): Array<{ text: string; icon?: React.ReactN
   if (c.stars < 0) lines.push({ text: `You lost ${n(c.stars, 'a Star', 'Stars')}`, icon: '⭐' });
   if (c.coins < 0) lines.push({ text: `You lost ${-c.coins} ${c.coins === -1 ? 'coin' : 'coins'}`, icon: '🪙' });
   for (const i of c.itemsLost) lines.push({ text: `${ITEMS[i].name} left your bag`, icon: ITEM_ICON[i] });
+  if (c.reversed) lines.push({ text: 'Reverse Mushroom! Your next move goes backwards', icon: ITEM_ICON.reverseMushroom });
   if (c.movedTo !== undefined) lines.push({ text: `You were moved to ${positionName(c.movedTo)}. Move your token there`, icon: '🌀' });
   return lines;
 }
@@ -491,6 +498,20 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           </div>
         </div>
       </div>
+
+      {/* Hit by a Reverse Mushroom: the next move goes backwards */}
+      {player.reversed && (
+        <div className="mx-5 mb-4 flex items-center gap-3 px-4 py-3 rounded-xl"
+          style={{ background: 'rgba(63,154,80,0.16)', borderLeft: '4px solid #3f9a50' }}>
+          <span className="text-2xl">{ITEM_ICON.reverseMushroom}</span>
+          <div>
+            <div className="font-black" style={{ color: '#7fd38d' }}>Your next move goes backwards</div>
+            <div className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              Move against the arrows. At a fork you may turn and go forward down another path.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Space + path strip */}
       {player.space !== null && (

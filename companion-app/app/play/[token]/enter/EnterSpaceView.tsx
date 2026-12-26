@@ -47,7 +47,8 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   // The server checks this too; here it explains and offers a Mushroom that would cover it.
   const me = state?.players[playerId];
   const maxSteps = CONFIG.maxRoll + (state?.bonusSteps ?? 0);
-  const steps = spaceData && me ? stepsBetween(me.space ?? 0, spaceData.id) : 0;
+  const backwards = !!me?.reversed && me.space !== null; // Reverse Mushroom
+  const steps = spaceData && me ? stepsBetween(me.space ?? 0, spaceData.id, backwards) : 0;
   const tooFar = !!spaceData && steps > maxSteps;
   const boosts = tooFar && me && steps !== Infinity
     ? MOVE_ITEMS.filter(b => me.items.includes(b.id) && steps <= maxSteps + b.extra)
@@ -149,7 +150,10 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             </span>
           )}
         </div>
-        <div className="font-black text-xl">Where did you land?</div>
+        <div className="font-black text-xl">
+          Where did you land?
+          {backwards && <span className="text-sm font-black ml-2" style={{ color: '#3f9a50' }}>↩ moving backwards</span>}
+        </div>
 
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2">
           <div

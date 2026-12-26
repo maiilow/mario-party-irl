@@ -1,8 +1,8 @@
-import { getSpace as boardSpace, isBoardPosition, stepsBetween, type Space } from './board';
+import { getSpace as boardSpace, isBoardPosition, previousSpaces, stepsBetween, type Space } from './board';
 import type { SpaceType } from './game.types';
 import { CONFIG } from './game.config';
 
-export { positionName, starSpotOf, starNodeId, stepsBetween } from './board';
+export { positionName, previousSpaces, starSpotOf, starNodeId, stepsBetween } from './board';
 
 /** A space or Star spot the player can be on, or undefined (also for start and unknown ids). */
 export function getSpace(id: number): Space | undefined {
@@ -26,6 +26,19 @@ export function getPath(fromId: number, steps: number, towardsId?: number): Spac
     }
     cur = boardSpace(nextId);
     path.push(cur);
+  }
+  return path;
+}
+
+/** Going backwards (Reverse Mushroom): the spaces behind `fromId`, taking the first way back at a merge. */
+export function getPathBack(fromId: number, steps: number): Space[] {
+  const path: Space[] = [];
+  let id = fromId;
+  for (let i = 0; i < steps; i++) {
+    const back = previousSpaces(id);
+    if (!back.length) break;
+    id = back[0];
+    path.push(boardSpace(id));
   }
   return path;
 }

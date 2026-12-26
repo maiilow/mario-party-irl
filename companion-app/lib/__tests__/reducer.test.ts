@@ -1126,8 +1126,56 @@ describe('event and lucky odds come from the config', () => {
 describe('shop stock', () => {
   const stock = (shop: 1 | 2 | 3) => ALL_ITEM_IDS.filter(id => ITEMS[id].shops.includes(shop));
   it('every shop has at least 4 items', () => {
-    expect(stock(1)).toEqual(['mushroom', 'superShield', 'customDice', 'warpCard']);
-    expect(stock(2)).toEqual(['mushroom', 'shell', 'warpCard', 'booBell']);
+    expect(stock(1)).toEqual(['mushroom', 'superShield', 'customDice', 'warpCard', 'reverseMushroom']);
+    expect(stock(2)).toEqual(['mushroom', 'shell', 'warpCard', 'reverseMushroom', 'booBell']);
     expect(stock(3)).toHaveLength(7);
+  });
+});
+
+// ─── Reverse Mushroom ─────────────────────────────────────────────────────────
+
+describe('Reverse Mushroom', () => {
+  it('can be used on another player or on yourself', () => {
+    let s = patch(mk2(), 'p1', { items: ['reverseMushroom', 'reverseMushroom'] });
+    expect(itemProblem(s.current, 'p1', 'reverseMushroom')).toBe('Pick a player');
+    expect(itemProblem(s.current, 'p1', 'reverseMushroom', 'p1')).toBeNull();
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'reverseMushroom', targetId: 'p2' });
+    expect(s.current.players['p2'].reversed).toBe(true);
+    expect((s.current.changes ?? []).find(c => c.playerId === 'p2')).toMatchObject({ reversed: true });
+    s = dispatch(s, { type: 'useItem', id: 'u2', playerId: 'p1', itemId: 'reverseMushroom', targetId: 'p1' });
+    expect(s.current.players['p1'].reversed).toBe(true);
+  });
+
+  it('a Super Shield blocks it', () => {
+    let s = patch(patch(mk2(), 'p1', { items: ['reverseMushroom'] }), 'p2', { items: ['superShield'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'reverseMushroom', targetId: 'p2' });
+    expect(s.current.players['p2'].reversed).toBeFalsy();
+    expect(s.current.players['p2'].items).toEqual([]);
+  });
+
+  it('the next move goes backwards (Star spots count), then the flag is gone', () => {
+    let s = patch(mk2(), 'p1', { space: 12, reversed: true });
+    expect(moveProblem(s.current, 'p1', 13)).not.toBeNull();         // forward is not allowed
+    expect(moveProblem(s.current, 'p1', 5)).toBeNull();              // 12 → ★1 → 11 … 5 = 8 steps
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0));
+    expect(s.current.players['p1'].space).toBe(5);
+    expect(s.current.players['p1'].reversed).toBe(false);
+  });
+
+  it('at a fork they may turn and go forward down the other path', () => {
+    const s = patch(mk2(), 'p1', { space: 5, reversed: true });
+    expect(moveProblem(s.current, 'p1', 29)).toBeNull();             // 5 → 4 → 3, then forward to 29
+    expect(moveProblem(s.current, 'p1', 2)).toBeNull();              // or keep going back
+  });
+
+  it('passing the Star backwards still offers it', () => {
+    let s = patch(withStarSpot(mk2(), 1), 'p1', { space: 13, coins: 30, reversed: true });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 11 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer', starSpot: 1 });
+  });
+
+  it('from the start there is no backwards, so it moves forward', () => {
+    const s = patch(mk2(), 'p1', { reversed: true }); // space null = start
+    expect(moveProblem(s.current, 'p1', 5)).toBeNull();
   });
 });

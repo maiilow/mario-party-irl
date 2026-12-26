@@ -35,6 +35,19 @@ function SwapArrows() {
   );
 }
 
+/** A green mushroom (the Reverse Mushroom). */
+function GreenMushroom() {
+  return (
+    <svg viewBox="0 0 24 24" style={iconStyle} aria-label="Green mushroom" role="img">
+      <rect x="7.5" y="12.5" width="9" height="9" rx="3" fill="#f3e9c6" stroke="#cdbf8f" strokeWidth="0.6" />
+      <path d="M2.5 12.2 C2.5 6.2 6.8 2.8 12 2.8 C17.2 2.8 21.5 6.2 21.5 12.2 Q21.5 14 19.7 14 L4.3 14 Q2.5 14 2.5 12.2 Z" fill="#3f9a50" />
+      <circle cx="12" cy="7" r="2.4" fill="#ffffff" />
+      <circle cx="6.3" cy="10.3" r="1.7" fill="#ffffff" />
+      <circle cx="17.7" cy="10.3" r="1.7" fill="#ffffff" />
+    </svg>
+  );
+}
+
 export const ITEM_ICON: Record<ItemId, React.ReactNode> = {
   mushroom:       '🍄',
   superShield:    '🛡️',
@@ -43,6 +56,7 @@ export const ITEM_ICON: Record<ItemId, React.ReactNode> = {
   customDice:     '🎲',
   warpCard:       <SwapArrows />,
   booBell:        '👻',
+  reverseMushroom: <GreenMushroom />,
 };
 
 export function ItemEffect({ itemId }: { itemId: ItemId }) {

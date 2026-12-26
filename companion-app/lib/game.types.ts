@@ -7,7 +7,8 @@ export type ItemId =
   | 'shell'
   | 'customDice'
   | 'warpCard'
-  | 'booBell';
+  | 'booBell'
+  | 'reverseMushroom';
 
 export type SpaceType =
   | 'coins'
@@ -29,6 +30,7 @@ export interface Player {
   coins: number;
   space: number | null;
   items: ItemId[];
+  reversed?: boolean; // hit by a Reverse Mushroom: the next move goes backwards
 }
 
 // Steps that pause the reducer and wait for player/host input.
@@ -84,6 +86,7 @@ export interface PlayerChange {
   reason: string;         // from this action's log lines
   lucky?: boolean;        // a Lucky space result
   movedTo?: number;       // someone else moved this player (Warp Card, Haunted Mirror)
+  reversed?: boolean;     // hit by a Reverse Mushroom: next move goes backwards
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';

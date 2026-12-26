@@ -457,6 +457,11 @@ function processQueue(state: GameState, rng: () => number): GameState {
 
 // ─── Enter space ──────────────────────────────────────────────────────────────
 
+/** A Reverse Mushroom sends this move backwards (not from the start, where there is no backwards). */
+export function movesBackwards(player: Player): boolean {
+  return !!player.reversed && player.space !== null;
+}
+
 /** Most steps this player may move this turn: the die, plus any Mushroom used. */
 export function maxStepsThisTurn(state: GameState): number {
   return CONFIG.maxRoll + (state.bonusSteps ?? 0);
@@ -469,8 +474,9 @@ export function maxStepsThisTurn(state: GameState): number {
  */
 export function moveProblem(state: GameState, playerId: string, spaceId: number): string | null {
   if (!isBoardPosition(spaceId)) return 'That space is not on the board';
-  const fromId = state.players[playerId]?.space ?? START_ID;
-  const steps = stepsBetween(fromId, spaceId);
+  const player = state.players[playerId];
+  const fromId = player?.space ?? START_ID;
+  const steps = stepsBetween(fromId, spaceId, !!player && movesBackwards(player));
   const max = maxStepsThisTurn(state);
   if (steps > max) {
     return steps === Infinity
@@ -495,9 +501,10 @@ function handleEnterSpace(
   const player = state.players[playerId];
   const fromId = player.space ?? START_ID;
   const maxSteps = maxStepsThisTurn(state); // routes longer than this roll could not have happened
+  const reverse = movesBackwards(player);
 
-  // Move the player; any Mushroom bonus is used up by this move
-  state = setPlayer(state, { ...player, space: spaceId });
+  // Move the player; any Mushroom bonus and Reverse Mushroom are used up by this move
+  state = setPlayer(state, { ...player, space: spaceId, reversed: false });
   state = { ...state, bonusSteps: 0 };
 
   // Build the pending queue
@@ -505,13 +512,13 @@ function handleEnterSpace(
 
   // Check star on route
   const starSpot = getStarSpot(state.starSpot);
-  const starResult = checkStarPass(fromId, spaceId, starSpot, maxSteps);
+  const starResult = checkStarPass(fromId, spaceId, starSpot, maxSteps, reverse);
   if (starResult !== 'none' && player.coins >= CONFIG.starPrice) {
     queue.push({ type: 'starOffer', starSpot: state.starSpot });
   }
 
   // Check shops passed en route (not the landing space)
-  const passedShops = shopsPassedEnRoute(fromId, spaceId, maxSteps);
+  const passedShops = shopsPassedEnRoute(fromId, spaceId, maxSteps, reverse);
   for (const shopId of passedShops) {
     queue.push({ type: 'shop', shopId });
   }
@@ -720,7 +727,9 @@ function handleAnswerPending(
 // ─── Use item ─────────────────────────────────────────────────────────────────
 
 // Items used on another player. A Super Shield held by that player cancels them.
-export const TARGET_ITEMS: readonly ItemId[] = ['shell', 'booBell', 'warpCard'];
+export const TARGET_ITEMS: readonly ItemId[] = ['shell', 'booBell', 'warpCard', 'reverseMushroom'];
+// Target items that may also be used on yourself.
+export const SELF_TARGET_ITEMS: readonly ItemId[] = ['reverseMushroom'];
 
 /**
  * Why this item cannot be used now, or null if it can. Checked before the item
@@ -734,7 +743,7 @@ export function itemProblem(state: GameState, playerId: string, itemId: ItemId, 
   if (state.pendingQueue.length > 0) return 'Finish the current step first';
   if (TARGET_ITEMS.includes(itemId)) {
     if (!targetId || !state.players[targetId]) return 'Pick a player';
-    if (targetId === playerId) return 'Pick another player';
+    if (targetId === playerId && !SELF_TARGET_ITEMS.includes(itemId)) return 'Pick another player';
   }
   return null;
 }
@@ -760,7 +769,7 @@ function handleUseItem(
   state = removeItem(state, playerId, itemId);
 
   // Super Shield: cancels the attack, and is used up too
-  if (targetId && TARGET_ITEMS.includes(itemId) && state.players[targetId].items.includes('superShield')) {
+  if (targetId && targetId !== playerId && TARGET_ITEMS.includes(itemId) && state.players[targetId].items.includes('superShield')) {
     state = removeItem(state, targetId, 'superShield');
     const target = state.players[targetId];
     return addLog(state, logEntry(playerId, `${ITEMS[itemId].name} on ${target.character} blocked by a Super Shield`));
@@ -774,6 +783,13 @@ function handleUseItem(
       state = addCoins(state, targetId, -CONFIG.shellCost);
       state = addLog(state, logEntry(playerId, `Shell: ${target.character} loses ${CONFIG.shellCost} coins`));
       return state;
+    }
+
+    case 'reverseMushroom': {
+      const target = state.players[targetId!];
+      state = setPlayer(state, { ...target, reversed: true });
+      const who = targetId === playerId ? 'themselves' : target.character;
+      return addLog(state, logEntry(playerId, `Reverse Mushroom on ${who}: their next move goes backwards`));
     }
 
     case 'warpCard': {
@@ -1009,7 +1025,8 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
     // Moved by something other than entering your own space (Warp Card, Haunted Mirror)
     const ownMove = action.type === 'enterSpace' && action.playerId === p.id;
     const movedTo = !ownMove && p.space !== before.space && p.space !== null ? p.space : undefined;
-    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined) continue;
+    const reversed = !!p.reversed && !before.reversed;
+    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
     const general = newLog.filter(e => e.playerId === null);
@@ -1021,6 +1038,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
       coins, stars, itemsGained, itemsLost,
       reason: lines.join(' · '),
       ...(movedTo !== undefined ? { movedTo } : {}),
+      ...(reversed ? { reversed } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
     });
   }
