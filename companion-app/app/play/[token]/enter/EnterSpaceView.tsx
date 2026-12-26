@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-utils';
 import { newActionId } from '@/lib/actionId';
@@ -37,6 +37,22 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   const [star, setStar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Next keeps this page alive in the background after you leave it, so clear
+  // it on the way out; otherwise the next turn starts with the old number and
+  // a "Saving…" button.
+  function reset() {
+    setDigits('');
+    setStar(false);
+    setSubmitting(false);
+    setError('');
+  }
+  function leave(go: () => void) {
+    reset();
+    go();
+  }
+  // Any other way out (swipe back, browser back): React runs this when the page is hidden
+  useEffect(() => reset, []);
 
   const typed = digits ? parseInt(digits, 10) : null;
   const spaceNum = typed === null ? null : star ? starNodeId(typed) : typed;
@@ -93,7 +109,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     setError('');
     try {
       if (await send({ type: 'useItem', itemId }) && await send({ type: 'enterSpace', spaceId: spaceNum })) {
-        router.push(`/play/${token}`);
+        leave(() => router.push(`/play/${token}`));
         return;
       }
     } catch {
@@ -121,7 +137,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
         setSubmitting(false);
         return;
       }
-      router.push(`/play/${token}`);
+      leave(() => router.push(`/play/${token}`));
     } catch {
       // Never leave the button stuck on "Saving…"
       setError('No connection. Try again.');
@@ -137,7 +153,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
         style={{ height: '33.333dvh', background: '#f5f0e3', color: '#1b2745' }}>
         <div className="flex items-center justify-between gap-3">
           <button
-            onClick={() => router.back()}
+            onClick={() => leave(() => router.back())}
             className="font-bold text-sm"
             style={{ color: 'rgba(27,39,69,0.5)' }}
           >
