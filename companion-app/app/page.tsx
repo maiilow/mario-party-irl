@@ -568,8 +568,12 @@ function Overview({ state }: { state: GameState }) {
   );
 }
 
+// The TV re-checks the server more often than phones, so a missed live update
+// (a Bowser timer, a reveal) shows within a few seconds at worst.
+const TV_RESYNC_MS = 4000;
+
 export default function OverviewPage() {
-  const { state, loading } = useGameState();
+  const { state, loading } = useGameState(TV_RESYNC_MS);
 
   if (loading || !state) {
     return (

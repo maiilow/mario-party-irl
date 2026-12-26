@@ -4,7 +4,8 @@
 // 2. Subscribes to Supabase Realtime changes on the game_state table
 //    so every browser updates automatically when any action is dispatched.
 // 3. Fetches again when it (re)connects, when the page comes back on screen,
-//    and every RESYNC_MS, so a missed live update never leaves a screen stale.
+//    and every resyncMs, so a missed live update never leaves a screen stale.
+//    A live update that arrives without the state (e.g. cut off) fetches it at once.
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type { GameState } from './game.types';
@@ -12,7 +13,7 @@ import type { GameState } from './game.types';
 // How often to re-check the server in case a live update was missed.
 const RESYNC_MS = 15000;
 
-export function useGameState() {
+export function useGameState(resyncMs: number = RESYNC_MS) {
   const [state, setState] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function useGameState() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'game_state', filter: 'id=eq.1' }, (payload: any) => {
         const incoming = payload.new?.store?.current;
-        if (incoming) { live++; setState(incoming); }
+        if (incoming) { live++; setState(incoming); } else refetch();
       })
       // (Re)connected, e.g. after a phone woke up: catch up on what was missed
       .subscribe(status => { if (status === 'SUBSCRIBED') refetch(); });
@@ -52,7 +53,7 @@ export function useGameState() {
     function onVisible() { if (document.visibilityState === 'visible') refetch(); }
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', refetch);
-    const timer = setInterval(refetch, RESYNC_MS);
+    const timer = setInterval(refetch, resyncMs);
 
     return () => {
       closed = true;
@@ -61,7 +62,7 @@ export function useGameState() {
       window.removeEventListener('focus', refetch);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [resyncMs]);
 
   return { state, loading, error };
 }

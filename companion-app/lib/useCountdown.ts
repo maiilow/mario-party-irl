@@ -11,5 +11,6 @@ export function useCountdown(startedAt: number | undefined, seconds: number): nu
     return () => clearInterval(timer);
   }, [startedAt]);
   if (!startedAt) return null;
-  return Math.max(0, Math.ceil(seconds - (now - startedAt) / 1000));
+  // Clamped, in case this screen's clock is a little behind the server's
+  return Math.min(seconds, Math.max(0, Math.ceil(seconds - (now - startedAt) / 1000)));
 }
