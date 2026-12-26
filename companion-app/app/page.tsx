@@ -135,16 +135,33 @@ function FinishedBanner({ state, ranked }: { state: GameState; ranked: Player[] 
 const STAR_MOVED_MS = 8000;
 
 function StarMovedOverlay({ state }: { state: GameState }) {
+  const latest = (state.changes ?? []).find(c => c.starMovedTo); // newest first
+  const latestId = latest?.id ?? null;
+  // A move from before this page opened is old news; anything newer is shown
+  // for STAR_MOVED_MS from the moment this page is on screen (a TV tab in the
+  // background shows it when it comes back).
+  const [shown, setShown] = useState<{ id: string | null; at: number }>(() => ({
+    id: latest && Date.now() - latest.timestamp > STAR_MOVED_MS ? latest.id : null,
+    at: 0,
+  }));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, []);
-  const latest = (state.changes ?? []).find(c => c.starMovedTo); // newest first
-  if (!latest || now - latest.timestamp > STAR_MOVED_MS || latest.starMovedTo !== state.starSpot) return null;
+    function tick() {
+      const t = Date.now();
+      setNow(t);
+      if (document.visibilityState !== 'visible') return;
+      setShown(prev => (latestId && prev.id !== latestId ? { id: latestId, at: t } : prev));
+    }
+    tick();
+    const timer = setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+  }, [latestId]);
+
+  if (!latest || shown.id !== latest.id || now - shown.at > STAR_MOVED_MS || latest.starMovedTo !== state.starSpot) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-10" style={{ background: 'rgba(10,16,32,0.75)' }}>
-      <div key={latest.timestamp} className="cc-card cc-pop px-16 py-10 text-center"
+      <div key={latest.id} className="cc-card cc-pop px-16 py-10 text-center"
         style={{ background: '#2d3f7a', outline: '4px solid #d4a93e' }}>
         <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>The Star has moved!</div>
         <div className="text-9xl my-4">⭐</div>

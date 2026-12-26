@@ -1228,8 +1228,12 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
   // Undo does not need idempotency — each undo ID is a unique action
   if (action.type === 'undo') {
     if (store.history.length === 0) return store;
+    // Undo snapshots don't carry the popups (that keeps the saved game small):
+    // keep today's popups, minus the ones from the action being undone.
+    const undone = store.current.processedActionIds[store.current.processedActionIds.length - 1];
+    const changes = (store.current.changes ?? []).filter(c => !undone || !(c.id === undone || c.id.startsWith(`${undone}:`)));
     return {
-      current: store.history[0],
+      current: { ...store.history[0], changes },
       history: store.history.slice(1),
     };
   }
@@ -1255,6 +1259,11 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
 
   return {
     current: stateWithId,
-    history: [store.current, ...store.history].slice(0, CONFIG.undoLimit),
+    history: [withoutChanges(store.current), ...store.history].slice(0, CONFIG.undoLimit),
   };
+}
+
+function withoutChanges(state: GameState): GameState {
+  const { changes: _changes, ...rest } = state;
+  return rest;
 }

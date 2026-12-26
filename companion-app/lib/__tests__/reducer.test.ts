@@ -1372,3 +1372,16 @@ describe('Star start spot', () => {
     expect([start(0), start(0.3), start(0.6), start(0.9)]).toEqual([1, 2, 3, 4]);
   });
 });
+
+describe('undo snapshots', () => {
+  it('carry no popups; undo removes only the undone action’s popups', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'hostAdjust', id: 'h1', playerId: 'p1', coinDelta: 2 });
+    s = dispatch(s, { type: 'moveStar', id: 'm1', newSpot: 3 });
+    expect(s.history.every(h => h.changes === undefined)).toBe(true);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.starSpot).toBe(1);
+    const ids = (s.current.changes ?? []).map(c => c.id);
+    expect(ids).toEqual(['h1:p1']);
+  });
+});
