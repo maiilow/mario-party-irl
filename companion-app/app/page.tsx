@@ -309,7 +309,7 @@ function Overview({ state }: { state: GameState }) {
   // The winner reveal: each card's numbers come back, last place first, then
   // the board sorts and the winner is crowned
   const count = ranked.length;
-  const final = usePlayback(state.winnerRevealedAt ? `${state.gameId ?? ''}:winner` : null, state.winnerRevealedAt, finalRevealMs(count));
+  const final = usePlayback(state.winnerRevealedAt ? `${state.gameId ?? ''}:winner:${state.winnerRevealedAt}` : null, state.winnerRevealedAt, finalRevealMs(count));
   const ft = final.status === 'done' ? Infinity : final.status === 'playing' ? final.elapsed : -1;
   const sortAt = FINAL_INTRO_MS + count * FINAL_CARD_MS + FINAL_SORT_PAUSE_MS;
   const lastFirst = [...ranked].reverse();

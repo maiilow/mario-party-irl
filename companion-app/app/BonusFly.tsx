@@ -65,7 +65,7 @@ export function usePlayback(key: string | null, at: number | undefined, totalMs:
 export function useReveal(state: GameState): Reveal {
   const awards = state.bonusAwards ?? [];
   const award = state.phase === 'finished' ? awards[awards.length - 1] ?? null : null;
-  const key = award ? `${state.gameId ?? ''}:${award.id}` : null;
+  const key = award ? `${state.gameId ?? ''}:${award.id}:${award.at ?? 0}` : null; // a redo after an undo is a new reveal
   const play = usePlayback(key, award?.at, TOTAL_MS);
   const elapsed = play.status === 'playing' ? play.elapsed : null;
   return {

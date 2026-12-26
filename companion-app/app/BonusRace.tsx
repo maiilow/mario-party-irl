@@ -27,7 +27,7 @@ function Racer({ player, glow }: { player: Player; glow: boolean }) {
 export default function BonusRace({ state }: { state: GameState }) {
   const awards = state.bonusAwards ?? [];
   const award = awards[awards.length - 1];
-  const key = award ? `${state.gameId ?? ''}:${award.id}` : null;
+  const key = award ? `${state.gameId ?? ''}:${award.id}:${award.at ?? 0}` : null; // a redo after an undo is a new reveal
 
   // A reveal from before this page opened is old news; a new one is raced from
   // the moment this page is on screen.
