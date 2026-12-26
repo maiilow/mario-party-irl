@@ -55,7 +55,7 @@ export const ITEM_ICON: Record<ItemId, React.ReactNode> = {
   shell:          <TurtleShell />,
   customDice:     '🎲',
   warpCard:       <SwapArrows />,
-  booBell:        '👻',
+  booBell:        '🔔',
   reverseMushroom: <GreenMushroom />,
 };
 
