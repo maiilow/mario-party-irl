@@ -9,7 +9,7 @@ import {
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { BONUS_REVEAL_MS, BONUS_RESULT_MS } from '@/lib/bonusRace';
+import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -381,8 +381,8 @@ function BonusStarsPanel({ state, busy, run }: {
 }) {
   const shown = state.bonusAwards ?? [];
   const next = BONUS_STARS[shown.length];
-  // Wait for the TV race (and its result) before the next reveal
-  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS + BONUS_RESULT_MS;
+  // The next reveal unlocks as soon as the Star has landed on the TV
+  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (racingUntil <= now) return;
@@ -418,7 +418,7 @@ function BonusStarsPanel({ state, busy, run }: {
             onClick={() => run({ type: 'revealBonusStar' })}
             className="cc-btn w-full py-3 font-black disabled:opacity-40"
           >
-            {racing ? 'Racing on the TV…' : `Reveal ${next.name}`}
+            {racing ? 'Star on its way…' : `Reveal ${next.name}`}
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
             {next.description}. {shown.length + 1} of {BONUS_STARS.length}.
@@ -431,7 +431,7 @@ function BonusStarsPanel({ state, busy, run }: {
             onClick={() => run({ type: 'revealWinner' })}
             className="cc-btn w-full py-3 font-black disabled:opacity-40"
           >
-            {racing ? 'Racing on the TV…' : '👑 Reveal the winner'}
+            {racing ? 'Star on its way…' : '👑 Reveal the winner'}
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
             The TV shows everyone&apos;s Stars and coins again, card by card, then crowns the winner.
