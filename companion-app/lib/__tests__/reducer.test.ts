@@ -1317,3 +1317,18 @@ describe('board: the 48 branch', () => {
     expect(findPaths(54, 55, 3, false)).toEqual([]);
   });
 });
+
+describe('popups: one per step', () => {
+  it('a shop purchase and then the Event space pop up separately, purchase first', () => {
+    let s = patch(mk2(), 'p1', { space: 48, coins: 30 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 54 });
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } }, seq(0.6, 0)); // Star Shuffle
+    const mine = (s.current.changes ?? []).filter(c => c.playerId === 'p1').reverse(); // oldest first, as the phone shows them
+    expect(mine).toHaveLength(2);
+    expect(mine[0]).toMatchObject({ coins: -ITEMS.mushroom.price, itemsGained: ['mushroom'] });
+    expect(mine[0].event).toBeUndefined();
+    expect(mine[1]).toMatchObject({ event: 'Star Shuffle', coins: 0, itemsGained: [] });
+    expect(mine[0].id).not.toBe(mine[1].id);
+    expect(s.current.marks).toBeUndefined(); // never saved
+  });
+});

@@ -426,7 +426,9 @@ function processQueue(state: GameState, rng: () => number): GameState {
       return state;
     }
 
-    // applySpace is automatic: dequeue first, then apply the effect
+    // applySpace is automatic: dequeue first, then apply the effect.
+    // Mark the step so what happens here pops up apart from what came before.
+    state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length }] };
     state = dequeueFirst(state);
     const { spaceId } = step;
     const playerId = currentPlayerId(state);
@@ -1123,16 +1125,41 @@ function itemsMissing(a: ItemId[], b: ItemId[]): ItemId[] {
 
 /**
  * Compare every player before and after one action and add a PlayerChange for
- * each player whose coins, Stars or items changed. The reason is this action's
- * log lines about that player, or else its general lines (e.g. minigame payouts).
+ * each player whose coins, Stars or items changed. An action that went through
+ * several steps (a shop purchase, then the space's event) gives one change per
+ * step, so each pops up on its own, in order.
  */
 function recordChanges(prev: GameState, next: GameState, action: Action): PlayerChange[] {
-  const actionId = action.id;
-  const newLog = next.log.slice(0, Math.max(0, next.log.length - prev.log.length)).reverse();
+  const points = [
+    { players: prev.players, logLength: prev.log.length },
+    ...(next.marks ?? []),
+    { players: next.players, logLength: next.log.length },
+  ];
+  let changes = next.changes ?? [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i], b = points[i + 1];
+    // The log is newest first: this step's lines sit between the two lengths
+    const end = next.log.length - a.logLength;
+    const start = next.log.length - b.logLength;
+    const stepLog = next.log.slice(Math.max(0, start), Math.max(0, end)).reverse();
+    const id = points.length > 2 ? `${action.id}:${i}` : action.id;
+    // Newest first, so an earlier step pops up before a later one
+    changes = [...stepChanges(a.players, b.players, stepLog, action, id), ...changes];
+  }
+  return changes.slice(0, CONFIG.changesKept);
+}
+
+function stepChanges(
+  prevPlayers: Record<string, Player>,
+  nextPlayers: Record<string, Player>,
+  newLog: GameState['log'],
+  action: Action,
+  actionId: string,
+): PlayerChange[] {
   const found: PlayerChange[] = [];
 
-  for (const p of Object.values(next.players)) {
-    const before = prev.players[p.id];
+  for (const p of Object.values(nextPlayers)) {
+    const before = prevPlayers[p.id];
     if (!before) continue; // just joined
     const coins = p.coins - before.coins;
     const stars = p.stars - before.stars;
@@ -1164,8 +1191,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
     });
   }
-
-  return [...found, ...(next.changes ?? [])].slice(0, CONFIG.changesKept);
+  return found;
 }
 
 export function dispatch(store: GameStore, action: Action, rng = Math.random): GameStore {
@@ -1188,11 +1214,13 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
   // An action the reducer ignored changes nothing, so it adds no undo step.
   if (newState === store.current) return store;
 
-  // Record the action ID and what it changed for each player
+  // Record the action ID and what it changed for each player; step marks are not saved
+  const changes = action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action);
+  const { marks: _marks, ...saved } = newState;
   const stateWithId: GameState = {
-    ...trackMaxCoins(newState),
+    ...trackMaxCoins(saved),
     processedActionIds: [...newState.processedActionIds, action.id],
-    changes: action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action),
+    changes,
   };
 
   return {

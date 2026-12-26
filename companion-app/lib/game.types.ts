@@ -99,6 +99,11 @@ export interface PlayerChange {
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
 
 // Counted during the game for the bonus Stars (§11).
+export interface StepMark {
+  players: Record<string, Player>;
+  logLength: number;
+}
+
 export interface PlayerStats {
   minigameCoins: number;  // coins won in minigame payouts
   maxCoins: number;       // highest coin balance so far
@@ -135,6 +140,9 @@ export interface GameState {
   bonusAwards?: BonusAward[];
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
   changes?: PlayerChange[];
+  // Only while one action runs, never saved: where it moved on to its next step
+  // (e.g. from a shop purchase to the space's effect). Each part gets its own popup.
+  marks?: StepMark[];
 }
 
 export interface GameStore {
