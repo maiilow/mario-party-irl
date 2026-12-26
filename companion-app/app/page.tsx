@@ -8,7 +8,7 @@ import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 import BonusRace from './BonusRace';
 import { StarFlyer, usePlayback, useReveal } from './BonusFly';
-import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_INTRO_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
+import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
 import { finalRanking, finalWinners } from '@/lib/reducer';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
@@ -160,8 +160,8 @@ function FinishedBanner({ state, pending, finalStage }: {
     const crowned = finalStage === 'crowned';
     return (
       <div key="final" className={box} style={style}>
-        <span className="text-6xl shrink-0">{crowned ? '🏆' : '🥁'}</span>
-        <div className="flex-1 min-w-0">
+        <span key={crowned ? 'cup' : 'drum'} className="text-6xl shrink-0 cc-fade-in">{crowned ? '🏆' : '🥁'}</span>
+        <div key={crowned ? 'won' : 'wait'} className="flex-1 min-w-0 cc-fade-in">
           <div className={label} style={{ color: '#d4a93e' }}>
             {crowned ? (winners.length > 1 ? 'The winners' : 'The winner') : 'The final result'}
           </div>
@@ -170,7 +170,7 @@ function FinishedBanner({ state, pending, finalStage }: {
           </div>
           {crowned && top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
         </div>
-        {crowned && <div className="flex -space-x-3">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>}
+        {crowned && <div className="flex -space-x-3 cc-fade-in">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>}
       </div>
     );
   }
@@ -262,9 +262,15 @@ function StarMovedOverlay({ state }: { state: GameState }) {
  * When the leaderboard order changes, cards slide to their new place instead
  * of jumping (measure before and after, then animate the difference).
  */
-function useSlidingCards() {
+function useSlidingCards(layout: string) {
   const last = useRef(new Map<string, DOMRect>());
+  const lastLayout = useRef(layout);
   useLayoutEffect(() => {
+    // A different layout (hidden cards → ranking) fades instead: just remember
+    if (lastLayout.current !== layout) {
+      lastLayout.current = layout;
+      last.current = new Map();
+    }
     const els = document.querySelectorAll<HTMLElement>('[data-player]');
     const next = new Map<string, DOMRect>();
     els.forEach(el => {
@@ -290,7 +296,6 @@ function useSlidingCards() {
 }
 
 function Overview({ state }: { state: GameState }) {
-  useSlidingCards();
   // Bonus Star reveal on the leaderboard: until the Star lands, the winners'
   // count (and order) stays as it was
   const reveal = useReveal(state);
@@ -307,9 +312,18 @@ function Overview({ state }: { state: GameState }) {
   const sortAt = FINAL_INTRO_MS + count * FINAL_CARD_MS + FINAL_SORT_PAUSE_MS;
   const lastFirst = [...ranked].reverse();
   const statsShown = (id: string) => ft >= FINAL_INTRO_MS + lastFirst.findIndex(p => p.id === id) * FINAL_CARD_MS;
+  const crownAt = sortAt + FINAL_SORT_MS;
   const secret = finished && ft < sortAt;   // numbers hidden, cards in turn order
-  const crowned = finished && ft >= sortAt ? finalWinners(state).map(p => p.id) : [];
-  const finalStage: 'none' | 'suspense' | 'crowned' = !state.winnerRevealedAt ? 'none' : ft >= sortAt ? 'crowned' : 'suspense';
+  // the hidden cards fade out just before the ranking rises in
+  const secretOpacity = ft < sortAt - FINAL_FADE_MS ? 1 : Math.max(0, (sortAt - ft) / FINAL_FADE_MS);
+  const rising = final.status === 'playing' && ft >= sortAt && ft < crownAt + 1000;
+  const crowned = finished && ft >= crownAt ? finalWinners(state).map(p => p.id) : [];
+  const finalStage: 'none' | 'suspense' | 'crowned' = !state.winnerRevealedAt ? 'none' : ft >= crownAt ? 'crowned' : 'suspense';
+  useSlidingCards(secret ? 'secret' : 'ranking');
+  // Ranked cards rise in one after another, last place first (the winner last)
+  const riseStyle = (rank: number): React.CSSProperties | undefined => rising
+    ? { animation: `rise-in 0.55s cubic-bezier(0.22,1,0.36,1) ${(ranked.length - rank) * (FINAL_SORT_MS - 600) / Math.max(1, ranked.length - 1)}ms both` }
+    : undefined;
   const turnOrder = state.turnOrder.map(id => state.players[id]).filter(Boolean);
   // The bonus Stars each player has won (the one still flying not yet)
   const badgesOf = (id: string) => (state.bonusAwards ?? [])
@@ -373,7 +387,8 @@ function Overview({ state }: { state: GameState }) {
           {finished && <FinishedBanner state={state} pending={fly && reveal.flying} finalStage={finalStage} />}
 
           {secret ? (
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-4 gap-4"
+              style={{ opacity: secretOpacity, transform: `scale(${0.97 + 0.03 * secretOpacity})`, transformOrigin: 'top center' }}>
               {turnOrder.map(p => (
                 <SecretCard key={p.id} player={p} badges={badgesOf(p.id)} glow={glowing.includes(p.id)} showStats={statsShown(p.id)} />
               ))}
@@ -384,15 +399,19 @@ function Overview({ state }: { state: GameState }) {
               {top3.length > 0 && (
                 <div className="grid grid-cols-3 gap-4 mb-4">
                   {top3.map((p, i) => (
-                    <FeaturedCard key={p.id} player={p} rank={i + 1} glow={glowing.includes(p.id)}
-                      crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
+                    <div key={p.id} style={riseStyle(i + 1)}>
+                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)}
+                        crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
+                    </div>
                   ))}
                 </div>
               )}
               {/* Rest */}
               <div className="grid grid-cols-2 gap-2">
                 {rest.map((p, i) => (
-                  <PlayerRow key={p.id} player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} />
+                  <div key={p.id} style={riseStyle(i + 4)}>
+                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} />
+                  </div>
                 ))}
               </div>
             </>
