@@ -999,7 +999,10 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
 
     case 'startGame': {
       if (state.phase !== 'lobby') return state;
-      return { ...state, phase: 'playing', turnOrder: action.turnOrder, turnIndex: 0 };
+      // The Star starts on a random spot
+      const starSpot = ([1, 2, 3, 4] as const)[Math.floor(rng() * 4)];
+      state = { ...state, phase: 'playing', turnOrder: action.turnOrder, turnIndex: 0, starSpot };
+      return addLog(state, logEntry(null, `The game begins! The Star starts at spot ${starSpot}`));
     }
 
     case 'enterSpace':
@@ -1147,7 +1150,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
     // Newest first, so an earlier step pops up before a later one
     changes = [...stepChanges(a.players, b.players, stepLog, action, id), ...changes];
     // The Star moved in this step: every player gets a popup, after their own change
-    if (a.starSpot !== b.starSpot) changes = [...starMoved(a.players, b.players, b.starSpot, stepLog, id), ...changes];
+    if (a.starSpot !== b.starSpot && action.type !== 'startGame') changes = [...starMoved(a.players, b.players, b.starSpot, stepLog, id), ...changes];
   }
   return changes.slice(0, CONFIG.changesKept);
 }

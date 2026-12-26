@@ -43,7 +43,7 @@ function mk2(): GameStore {
   let s = initialStore();
   s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
   s = dispatch(s, { type: 'join', id: 'j2', playerId: 'p2', character: 'Luigi', realName: 'Bob', color: '#2E9E4F' });
-  s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2'] });
+  s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2'] }, () => 0); // Star starts at spot 1
   return s;
 }
 
@@ -1362,5 +1362,13 @@ describe('popups: the Star moved', () => {
     s = dispatch(s, { type: 'moveStar', id: 'm1', newSpot: 3 });
     expect(forP(s, 'p1')[0]).toMatchObject({ starMovedTo: 3, reason: 'The host moved the Star' });
     expect(forP(s, 'p2')[0]).toMatchObject({ starMovedTo: 3 });
+  });
+});
+
+describe('Star start spot', () => {
+  it('is random when the game starts', () => {
+    const lobby = { ...initialStore(), current: { ...initialStore().current } };
+    const start = (r: number) => dispatch(lobby, { type: 'startGame', id: 's1', turnOrder: [] }, seq(r)).current.starSpot;
+    expect([start(0), start(0.3), start(0.6), start(0.9)]).toEqual([1, 2, 3, 4]);
   });
 });
