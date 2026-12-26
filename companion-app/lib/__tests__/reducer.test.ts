@@ -321,18 +321,38 @@ describe('event space', () => {
   // Event weights 3, 1, 1, 2, 3 (total 10):
   // 0.0 → yoshisEgg, 0.3 → boosBargain, 0.45 → hauntedMirror, 0.6 → starShuffle, 0.9 → shootingStar
 
-  it("yoshisEgg: +5 coins (rng=[0, 0])", () => {
+  const crack = (s: GameStore, rng: number) =>
+    dispatch(s, { type: 'answerPending', id: 'egg', playerId: 'p1', answer: { type: 'yoshisEgg' } }, seq(rng));
+
+  it("yoshisEgg: waits for the tap, then +5 coins (rng 0)", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
-    // rng=0 → yoshisEgg; rng=0 → coins outcome (weight 5 first)
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0, 0));
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0));
+    expect(s.current.pendingQueue[0]).toEqual({ type: 'yoshisEgg' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);   // nothing drawn yet
+    s = crack(s, 0);                                                  // coins (weight 5 first)
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.yoshiEggCoins);
+    expect(s.current.pendingQueue).toEqual([]);
   });
 
-  it("yoshisEgg: nothing (rng=[0, 0.9])", () => {
+  it("yoshisEgg: nothing (rng 0.9)", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
-    // rng=0 → yoshisEgg; rng=0.9 → nothing (last bucket, weight 2)
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0, 0.9));
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0));
+    s = crack(s, 0.9);
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // unchanged
+  });
+
+  it("yoshisEgg: an item into a full bag asks for a swap", () => {
+    let s = patch(mk2(), 'p1', { space: 16, items: ['shell', 'shell', 'shell'] });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0));
+    s = dispatch(s, { type: 'answerPending', id: 'egg', playerId: 'p1', answer: { type: 'yoshisEgg' } }, seq(0.6, 0));
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'giftSwap' });
+  });
+
+  it("yoshisEgg: only the lander can crack it", () => {
+    let s = patch(mk2(), 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0));
+    const after = dispatch(s, { type: 'answerPending', id: 'egg', playerId: 'p2', answer: { type: 'yoshisEgg' } }, seq(0));
+    expect(after).toBe(s);
   });
 
   it("boosBargain: queues pending step (rng=[0.3])", () => {
@@ -1190,12 +1210,17 @@ describe('event popups', () => {
   const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1');
   const land = (rng: number[]) => dispatch(patch(mk2(), 'p1', { space: 16 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(...rng));
 
-  it("Yoshi's Egg coins: titled with the event", () => {
-    expect(mine(land([0, 0]))).toMatchObject({ event: "Yoshi's Egg", coins: CONFIG.yoshiEggCoins });
+  const crackEgg = (s: GameStore, rng: number) =>
+    dispatch(s, { type: 'answerPending', id: 'egg', playerId: 'p1', answer: { type: 'yoshisEgg' } }, seq(rng));
+
+  it("Yoshi's Egg coins: titled with the event, once cracked", () => {
+    const s = land([0]);
+    expect(mine(s)).toBeUndefined(); // the egg is showing, nothing drawn yet
+    expect(mine(crackEgg(s, 0))).toMatchObject({ event: "Yoshi's Egg", coins: CONFIG.yoshiEggCoins });
   });
 
   it("an empty Yoshi's Egg still pops up", () => {
-    expect(mine(land([0, 0.95]))).toMatchObject({ event: "Yoshi's Egg", coins: 0 });
+    expect(mine(crackEgg(land([0]), 0.95))).toMatchObject({ event: "Yoshi's Egg", coins: 0 });
   });
 
   it('Star Shuffle pops up for the lander', () => {

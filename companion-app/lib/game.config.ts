@@ -73,8 +73,8 @@ export const EVENTS = [
   {
     id: 'yoshisEgg'    as const,
     name: "Yoshi's Egg",
-    description: 'Crack the egg: +5 coins (50%), random item (30%) or nothing (20%)',
-    kind: 'auto'       as const,
+    description: 'Tap to crack the egg: +5 coins (50%), random item (30%) or nothing (20%)',
+    kind: 'choice'     as const,
     weight: 3,         // chance out of 10 that an Event space draws this event
   },
   {

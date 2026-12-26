@@ -224,7 +224,7 @@ Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event, with t
 
 | Event | Chance | What happens |
 |---|---|---|
-| Yoshi's Egg | 3 in 10 | App cracks an egg: +5 coins (5/10), a random item (3/10) or nothing (2/10) |
+| Yoshi's Egg | 3 in 10 | The player taps the egg on their phone; it wobbles, cracks and opens to show the prize: +5 coins (5/10), a random item (3/10) or nothing (2/10) |
 | Boo's Bargain | 1 in 10 | Optional: pay 5 coins to steal up to 10 coins from a player you pick |
 | Haunted Mirror | 1 in 10 | Swap board positions with a randomly chosen player |
 | Star Shuffle | 2 in 10 | The active Star moves to a random other spot |

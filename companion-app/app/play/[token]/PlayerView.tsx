@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { BONUS_STARS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, EVENTS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
+import Egg from './Egg';
 import { positionName } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
@@ -295,6 +296,11 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
   const lost = change.coins < 0 || change.stars < 0 || change.itemsLost.length > 0;
   const bg = gained && !lost ? GAIN_GREEN : lost && !gained ? LOSS_RED : '#2d3f7a';
   const [main, ...rest] = changeLines(change);
+  // Yoshi's Egg: the egg breaks open and shows what was inside
+  const egg = change.event === EVENTS.find(e => e.id === 'yoshisEgg')!.name;
+  const prize = change.coins > 0 ? '🪙'
+    : change.itemsGained[0] ? ITEM_ICON[change.itemsGained[0]]
+    : /swap/i.test(change.reason) ? '🎁' : '💨';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
@@ -322,9 +328,10 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
           // Events that change no coins or items (Star Shuffle, an empty Yoshi's Egg): the result is the news
           <div className="text-xl font-black leading-snug">{change.reason}</div>
         )}
+        {egg && <div className="mb-3"><Egg stage="open" prize={prize} size={120} /></div>}
         {main && (
           <>
-            <div className="text-5xl mb-2">{main.icon}</div>
+            {!egg && <div className="text-5xl mb-2">{main.icon}</div>}
             <div className="text-3xl font-black leading-tight">{main.text}</div>
           </>
         )}

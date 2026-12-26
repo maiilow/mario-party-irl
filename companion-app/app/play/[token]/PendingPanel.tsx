@@ -8,6 +8,7 @@ import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
+import Egg from './Egg';
 
 // ── Building blocks ──────────────────────────────────────────────────────────
 
@@ -120,6 +121,28 @@ function ShootingStarSpin({ others, onDone, disabled }: {
         </div>
       </div>
       <Choice primary label={spinning ? 'Spinning…' : '🎰 Spin!'} onClick={spin} disabled={spinning || disabled} />
+    </Panel>
+  );
+}
+
+// ── Yoshi's Egg ──────────────────────────────────────────────────────────────
+// Tap the egg: it wobbles and cracks for CRACK_MS, then the answer is sent and
+// the server draws what's inside. The change popup opens the egg with the prize.
+const CRACK_MS = 1300;
+
+function YoshiEggCrack({ onDone, disabled }: { onDone: () => void; disabled: boolean }) {
+  const [cracking, setCracking] = useState(false);
+  function tap() {
+    if (cracking || disabled) return;
+    setCracking(true);
+    setTimeout(onDone, CRACK_MS);
+  }
+  return (
+    <Panel title="🥚 Yoshi's Egg!" subtitle={cracking ? 'Cracking…' : 'Tap the egg to reveal what’s inside.'} accent="#4ca85c">
+      <button onClick={tap} disabled={cracking || disabled} className="py-2" aria-label="Crack the egg">
+        <Egg stage={cracking ? 'cracking' : 'idle'} size={140} />
+      </button>
+      {!cracking && <Choice primary label="Tap to reveal what’s inside" onClick={tap} disabled={disabled} />}
     </Panel>
   );
 }
@@ -340,6 +363,11 @@ export default function PendingPanel({ state, playerId, token }: {
       body = (
         <ShootingStarSpin others={others} disabled={busy} onDone={() => answer({ type: 'shootingStar' })} />
       );
+      break;
+
+    case 'yoshisEgg':
+      if (!myMove) return null;
+      body = <YoshiEggCrack disabled={busy} onDone={() => answer({ type: 'yoshisEgg' })} />;
       break;
 
     case 'bowserChallenge':

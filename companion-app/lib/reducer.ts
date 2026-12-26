@@ -262,6 +262,17 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
   return addLog(state, logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} coin${CONFIG.shootingStarCoins === 1 ? '' : 's'} each (+${gained})`, gained));
 }
 
+/** Yoshi's Egg, once the player taps it: draw what's inside. */
+function crackEgg(state: GameState, playerId: string, rng: () => number): GameState {
+  const outcome = weightedPick(YOSHI_EGG_OUTCOMES, rng);
+  if (outcome.type === 'coins') {
+    state = addCoins(state, playerId, CONFIG.yoshiEggCoins);
+    return addLog(state, logEntry(playerId, `Yoshi's Egg: +${CONFIG.yoshiEggCoins} coins!`, CONFIG.yoshiEggCoins));
+  }
+  if (outcome.type === 'item') return applyGiftSpace(state, playerId, rng);
+  return addLog(state, logEntry(playerId, "Yoshi's Egg: nothing inside."));
+}
+
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
   const event = weightedPick(EVENTS, rng); // weights from game.config.ts
   const before = state.log.length;
@@ -283,16 +294,9 @@ const eventName = (id: EventId) => EVENTS.find(e => e.id === id)!.name;
 function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: () => number): GameState {
   switch (eventId) {
     case 'yoshisEgg': {
-      const outcome = weightedPick(YOSHI_EGG_OUTCOMES, rng);
-      if (outcome.type === 'coins') {
-        state = addCoins(state, playerId, CONFIG.yoshiEggCoins);
-        state = addLog(state, logEntry(playerId, "Yoshi's Egg: +5 coins!", CONFIG.yoshiEggCoins));
-      } else if (outcome.type === 'item') {
-        state = applyGiftSpace(state, playerId, rng);
-      } else {
-        state = addLog(state, logEntry(playerId, "Yoshi's Egg: nothing."));
-      }
-      return state;
+      // The player taps the egg on their phone; what's inside is drawn when they do
+      state = addLog(state, logEntry(playerId, "Yoshi's Egg: tap to crack it"));
+      return enqueue(state, { type: 'yoshisEgg' });
     }
 
     case 'boosBargain': {
@@ -765,6 +769,14 @@ function handleAnswerPending(
         state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
       }
       state = tagEvent(state, logBefore, eventName('boosBargain'));
+      return processQueue(state, rng);
+    }
+
+    case 'yoshisEgg': {
+      state = dequeueFirst(state);
+      const before = state.log.length;
+      state = crackEgg(state, playerId, rng);
+      state = tagEvent(state, before, eventName('yoshisEgg'));
       return processQueue(state, rng);
     }
 

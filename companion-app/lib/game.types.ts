@@ -49,6 +49,7 @@ export type PendingStep =
   | { type: 'giftSwap'; newItem: ItemId }
   | { type: 'booBargain' }
   | { type: 'shootingStar' } // the player spins to draw who pays
+  | { type: 'yoshisEgg' }    // the player taps to crack the egg
   | { type: 'bowserChallenge' };
 
 export type PendingAnswer =
@@ -60,6 +61,7 @@ export type PendingAnswer =
   | { type: 'giftSwap'; swapOut: ItemId | null }
   | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
   | { type: 'shootingStar' } // the server draws
+  | { type: 'yoshisEgg' }    // the server draws what's inside
   | { type: 'bowserChallenge'; won: boolean };
 
 export interface LogEntry {
