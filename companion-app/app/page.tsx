@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, BOWSER_CHALLENGES, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
@@ -10,6 +10,7 @@ import BonusRace from './BonusRace';
 import { StarFlyer, usePlayback, useReveal } from './BonusFly';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
 import { finalRanking, finalWinners } from '@/lib/reducer';
+import { useCountdown } from '@/lib/useCountdown';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
@@ -255,6 +256,30 @@ function StarMovedOverlay({ state }: { state: GameState }) {
         <div className="text-6xl font-black">Star spot {latest.starMovedTo}</div>
         {latest.reason && <div className="text-2xl font-bold text-white/70 mt-3">{latest.reason}</div>}
       </div>
+    </div>
+  );
+}
+
+/** Bowser's Challenge: the challenge and its countdown fill the TV until the host judges it. */
+function BowserOverlay({ state }: { state: GameState }) {
+  const step = state.pendingQueue[0];
+  const bowser = state.phase === 'playing' && step?.type === 'bowserChallenge' ? step : null;
+  const left = useCountdown(bowser?.startedAt, CONFIG.bowserChallengeSeconds);
+  if (!bowser) return null;
+  const player = state.players[bowser.playerId ?? state.turnOrder[state.turnIndex]];
+  const challenge = BOWSER_CHALLENGES.find(c => c.id === bowser.challengeId);
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-10" style={{ background: 'rgba(20,8,32,0.94)' }}>
+      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#9b4de0' }}>🔥 Bowser&apos;s Challenge</div>
+      {player && <div className="flex items-center gap-4 text-4xl font-black"><Avatar player={player} size={64} /> {player.realName}</div>}
+      <div className="cc-card cc-pop max-w-4xl px-14 py-10 text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+        <div className="text-6xl font-black">{challenge?.name ?? "Bowser's Challenge"}</div>
+        {challenge && <div className="text-3xl font-bold mt-3">{challenge.howItWorks}</div>}
+      </div>
+      <div className="text-9xl font-black tabular-nums" style={{ color: left === 0 ? '#e05252' : left !== null && left <= 10 ? '#d4a93e' : 'white' }}>
+        {left === null ? `${CONFIG.bowserChallengeSeconds}s` : left === 0 ? 'Time’s up!' : left}
+      </div>
+      <div className="text-2xl font-bold text-white/60">Win +{CONFIG.bowserChallengePayout} coins · lose −{CONFIG.bowserChallengePayout}</div>
     </div>
   );
 }
@@ -560,6 +585,7 @@ export default function OverviewPage() {
     <>
       <Overview state={state} />
       <QuizOverlay state={state} />
+      <BowserOverlay state={state} />
       <StarMovedOverlay state={state} />
       {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
     </>

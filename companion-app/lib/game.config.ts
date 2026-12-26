@@ -16,6 +16,7 @@ export const CONFIG = {
   bowserSleepRounds: 4,
   bowserSleepCost: 5,
   bowserChallengePayout: 10,
+  bowserChallengeSeconds: 60, // the TV counts down from this once the host starts the timer
   booBargainCoinCost: 5,
   booBargainCoinMax: 10,
   booBargainStarCost: 35,
@@ -133,6 +134,18 @@ export const BOWSER_WHEEL = [
 
 export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
 
+// Bowser's Challenge (decided 26 Dec): the app draws one at random, never one
+// already played this game (once all are played, any can come again). The TV
+// shows it with a countdown the host starts; the host taps won or lost.
+export const BOWSER_CHALLENGES = [
+  { id: 'cupPyramid', name: 'Cup pyramid', howItWorks: 'Stack 10 cups into a pyramid (4-3-2-1)', materials: [{ item: 'Plastic cups', amount: '10' }] },
+  { id: 'bottleFlip', name: 'Bottle flip', howItWorks: 'Flip a bottle so it lands standing up, 3 times', materials: [{ item: 'Bottles', amount: '1 (partly filled with water)' }] },
+  { id: 'cupWalk',    name: 'Cup walk',    howItWorks: 'Walk once around the room with a cup on your head without dropping it or touching it', materials: [{ item: 'Plastic cups', amount: '1' }] },
+  { id: 'chopsticks', name: 'Chopstick challenge', howItWorks: 'Stack 5 coins into a tower using only chopsticks', materials: [{ item: 'Chopsticks', amount: '1 pair' }, { item: 'Coins (real ones)', amount: '5' }] },
+] as const satisfies ReadonlyArray<{ id: string; name: string; howItWorks: string; materials: readonly Material[] }>;
+
+export type BowserChallengeId = typeof BOWSER_CHALLENGES[number]['id'];
+
 // ─── Bonus Stars (§11) ───────────────────────────────────────────────────────
 // Revealed one by one by the host after the last round. Tied players all get
 // the Star. Nobody gets it if the best score is 0.
@@ -248,5 +261,4 @@ export const PARTY_MATERIALS: readonly Material[] = [
 ];
 
 export const PARTY_TASKS: readonly string[] = [
-  'Decide the 1-minute challenges for Bowser’s Challenge (and what they need)',
 ];

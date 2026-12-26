@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
-  BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
+  BONUS_STARS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
   MINIGAME_LETTERS, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
+import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
@@ -125,6 +126,46 @@ function VsBattleCard({ state, busy, run }: {
             {p.realName}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Bowser's Challenge: start the timer, then tap won or lost ──────────────────
+
+function BowserChallengeCard({ state, busy, run }: {
+  state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const step = state.pendingQueue[0];
+  const bowser = step?.type === 'bowserChallenge' ? step : null;
+  const left = useCountdown(bowser?.startedAt, CONFIG.bowserChallengeSeconds);
+  if (!bowser) return null;
+  const player = state.players[bowser.playerId ?? state.turnOrder[state.turnIndex]];
+  const challenge = BOWSER_CHALLENGES.find(c => c.id === bowser.challengeId);
+
+  return (
+    <div className="cc-card p-4" style={{ outline: '2px solid #9b4de0' }}>
+      <div className="font-black mb-1">🔥 Bowser&apos;s Challenge{challenge ? `: ${challenge.name}` : ''} · {player?.realName}</div>
+      <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
+        {challenge?.howItWorks}. {challenge && `Needs: ${challenge.materials.map(m => `${m.item} (${m.amount})`).join(', ')}. `}
+        Win +{CONFIG.bowserChallengePayout}, lose −{CONFIG.bowserChallengePayout}.
+      </p>
+      {left === null
+        ? <button disabled={busy} onClick={() => run({ type: 'startBowserTimer' })} className="cc-btn w-full py-2.5 mb-3 font-black disabled:opacity-40">
+            ⏱ Start the {CONFIG.bowserChallengeSeconds}-second timer
+          </button>
+        : <div className="mb-3 px-3 py-2 rounded-xl font-black text-center tabular-nums" style={{ background: left === 0 ? '#e05252' : '#2d3f7a' }}>
+            {left === 0 ? 'Time’s up!' : `${left} s left`}
+          </div>}
+      <div className="flex gap-2">
+        <button disabled={busy} onClick={() => run({ type: 'resolveBowserChallenge', won: true })}
+          className="flex-1 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40" style={{ background: '#4ca85c' }}>
+          Won (+{CONFIG.bowserChallengePayout})
+        </button>
+        <button disabled={busy} onClick={() => run({ type: 'resolveBowserChallenge', won: false })}
+          className="flex-1 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40" style={{ background: '#e05252' }}>
+          Lost (−{CONFIG.bowserChallengePayout})
+        </button>
       </div>
     </div>
   );
@@ -710,6 +751,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
         </div>
 
         <VsBattleCard state={state} busy={busy} run={run} />
+        <BowserChallengeCard state={state} busy={busy} run={run} />
 
         {/* Minigame payout */}
         <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} onPaid={() => setAskNextRound(true)} />

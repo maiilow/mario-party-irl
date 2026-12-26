@@ -11,7 +11,7 @@ import type { Action } from '@/lib/game.types';
 
 // Actions only the host may send.
 const HOST_ACTIONS = new Set([
-  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'drawLetter', 'nextRound', 'skipTurn', 'resetGame', 'revealBonusStar', 'revealWinner', 'undo',
+  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'drawLetter', 'startBowserTimer', 'resolveBowserChallenge', 'nextRound', 'skipTurn', 'resetGame', 'revealBonusStar', 'revealWinner', 'undo',
 ]);
 
 export async function POST(req: NextRequest) {

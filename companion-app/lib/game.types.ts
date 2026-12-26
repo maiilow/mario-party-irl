@@ -1,4 +1,4 @@
-import type { BonusStarId, MinigameId, QuizKind, VsBattleId } from './game.config';
+import type { BonusStarId, BowserChallengeId, MinigameId, QuizKind, VsBattleId } from './game.config';
 
 export type ItemId =
   | 'mushroom'
@@ -50,7 +50,8 @@ export type PendingStep =
   | { type: 'booBargain' }
   | { type: 'shootingStar' } // the player spins to draw who pays
   | { type: 'yoshisEgg' }    // the player taps to crack the egg
-  | { type: 'bowserChallenge' };
+  // Drawn when the wheel lands on it; the host starts the timer and taps won or lost.
+  | { type: 'bowserChallenge'; playerId?: string; challengeId?: BowserChallengeId; startedAt?: number };
 
 export type PendingAnswer =
   | { type: 'starOffer'; buy: boolean }
@@ -62,8 +63,7 @@ export type PendingAnswer =
   | { type: 'giftSwap'; swapOut: ItemId | null }
   | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
   | { type: 'shootingStar' } // the server draws
-  | { type: 'yoshisEgg' }    // the server draws what's inside
-  | { type: 'bowserChallenge'; won: boolean };
+  | { type: 'yoshisEgg' };   // the server draws what's inside
 
 // A guest submission from /submit, as the game sees it. The answer (who it is
 // about) stays in the database until the host reveals it; the submitter never
@@ -148,7 +148,8 @@ export interface GameState {
   pendingQueue: PendingStep[];
   minigameId?: MinigameId | null;   // this round's drawn minigame (cleared on nextRound)
   playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
-  minigameLetters?: string[];       // letter games (Stadt Land Fluss): letters drawn so far this minigame
+  minigameLetters?: string[];
+  playedChallenges?: BowserChallengeId[]; // Bowser's Challenges drawn so far this game       // letter games (Stadt Land Fluss): letters drawn so far this minigame
   log: LogEntry[];
   processedActionIds: string[];
   // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
@@ -190,6 +191,8 @@ export type Action =
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
   | { type: 'drawLetter'; id: string }
+  | { type: 'startBowserTimer'; id: string }
+  | { type: 'resolveBowserChallenge'; id: string; won: boolean }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }

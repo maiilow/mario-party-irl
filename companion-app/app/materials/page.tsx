@@ -2,7 +2,7 @@
 // /materials: everything the host has to prepare or buy, gathered from the
 // materials and tasks in game.config.ts. Ticks are kept on this device only.
 import { useEffect, useState } from 'react';
-import { MINIGAMES, PARTY_MATERIALS, PARTY_TASKS, VS_BATTLES, type Material } from '@/lib/game.config';
+import { BOWSER_CHALLENGES, MINIGAMES, PARTY_MATERIALS, PARTY_TASKS, VS_BATTLES, type Material } from '@/lib/game.config';
 
 const TICKS_KEY = 'rtm-materials-ticks';
 
@@ -12,6 +12,7 @@ const SOURCES: Source[] = [
   { name: 'The whole evening', materials: PARTY_MATERIALS, tasks: PARTY_TASKS },
   ...MINIGAMES.map(g => ({ name: g.name, format: g.format, materials: g.materials, tasks: g.tasks })),
   ...VS_BATTLES.map(b => ({ name: `VS: ${b.name}`, materials: b.materials, tasks: b.tasks })),
+  ...BOWSER_CHALLENGES.map(c => ({ name: `Bowser's Challenge: ${c.name}`, materials: c.materials, tasks: [] })),
 ];
 
 // One line per item, with every game that needs it.
@@ -70,7 +71,7 @@ export default function MaterialsPage() {
       <div className="w-full max-w-2xl mx-auto px-5 pt-8 pb-16">
         <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>What to prepare</h1>
         <p className="font-bold text-white/60 mt-1">
-          Every minigame can be drawn, so this covers all {MINIGAMES.length} plus the VS battles. Amounts are for 10 players.
+          Every minigame can be drawn, so this covers all {MINIGAMES.length} plus the VS battles and Bowser’s Challenges. Amounts are for 10 players.
           Ticks are saved on this device.
         </p>
 

@@ -3,7 +3,7 @@
 // part of) and sends the answer to the server. The server decides what happens;
 // this component only offers the choices.
 import { useEffect, useState } from 'react';
-import { CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
+import { BOWSER_CHALLENGES, CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
 import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import type { VsBattleId } from '@/lib/game.config';
@@ -198,6 +198,7 @@ export default function PendingPanel({ state, playerId, token }: {
   const me = state.players[playerId];
   const responder = pendingResponder(state);
   const myMove = responder === playerId;
+  const responderOfTurn = state.turnOrder[state.turnIndex];
   const others = state.turnOrder.filter(id => id !== playerId).map(id => state.players[id]);
   const name = (id: string) => state.players[id]?.realName ?? id;
 
@@ -407,15 +408,16 @@ export default function PendingPanel({ state, playerId, token }: {
       body = <YoshiEggCrack disabled={busy} onDone={() => answer({ type: 'yoshisEgg' })} />;
       break;
 
-    case 'bowserChallenge':
-      if (!myMove) return null;
+    case 'bowserChallenge': {
+      if ((step.playerId ?? responderOfTurn) !== playerId) return null;
+      const challenge = BOWSER_CHALLENGES.find(c => c.id === step.challengeId);
       body = (
-        <Panel title="🔥 Bowser's Challenge" subtitle={`The host gives you a 1-minute challenge. Win +${CONFIG.bowserChallengePayout}, lose −${CONFIG.bowserChallengePayout}.`} accent="#9b4de0">
-          <Choice primary label="I won" onClick={() => answer({ type: 'bowserChallenge', won: true })} disabled={busy} />
-          <Choice label="I lost" onClick={() => answer({ type: 'bowserChallenge', won: false })} disabled={busy} />
-        </Panel>
+        <Panel title={`🔥 Bowser's Challenge${challenge ? `: ${challenge.name}` : ''}`}
+          subtitle={`${challenge ? `${challenge.howItWorks}. ` : ''}${CONFIG.bowserChallengeSeconds} seconds once the host starts the timer (look at the TV). Win +${CONFIG.bowserChallengePayout}, lose −${CONFIG.bowserChallengePayout}. The host judges.`}
+          accent="#9b4de0" />
       );
       break;
+    }
 
     case 'applySpace':
       return null;

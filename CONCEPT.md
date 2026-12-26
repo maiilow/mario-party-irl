@@ -275,8 +275,17 @@ From round 5, every landing spins the Bowser wheel:
 | Star Grab | Lose 1 Star; if no Star, lose 20 coins instead | 1 in 10 |
 | Bowser Tax | Every player loses 5 coins | 2 in 10 |
 | Bowser Revolution | All coins pooled and shared equally (remainders to the bank) | 1 in 10 |
-| Bowser's Challenge | Host picks a 1-minute challenge: win +10 coins, lose −10 coins | 2 in 10 |
+| Bowser's Challenge | A 1-minute challenge (below): win +10 coins, lose −10 coins | 2 in 10 |
 | Fake Gift | Bowser gives you 1 coin and laughs | 2 in 10 |
+
+**Bowser's Challenge (decided 26 Dec):** the app draws one of these at random, never one already played this game (once all four are played, any can come again). The TV shows the player, the challenge and a 60-second countdown that the host starts on `/host`; the host taps Won (+10) or Lost (−10), at any time. The player's phone only shows the challenge.
+
+| Challenge | How it works | Needs |
+|---|---|---|
+| Cup pyramid | Stack 10 cups into a pyramid (4-3-2-1) | 10 plastic cups |
+| Bottle flip | Flip a bottle so it lands standing up, 3 times | 1 bottle, partly filled |
+| Cup walk | Walk once around the room with a cup on your head without dropping or touching it | 1 plastic cup |
+| Chopstick challenge | Stack 5 coins into a tower using only chopsticks | Chopsticks, 5 real coins |
 
 ---
 

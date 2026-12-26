@@ -3,7 +3,7 @@ import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore } from '
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
+  ALL_ITEM_IDS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -696,23 +696,52 @@ describe('bowser space', () => {
     expect(s.current.players['p2'].coins).toBe(15);
   });
 
-  it('round 5+: bowsersChallenge (rng=0.65) queues pending step', () => {
-    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'bowserChallenge' });
+  /** Round 5, p1 lands on Bowser and the wheel stops on Bowser's Challenge; then the challenge is drawn with `draw`. */
+  function challenge(draw = 0): GameStore {
+    const s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
+    return dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65, draw));
+  }
+
+  it('round 5+: bowsersChallenge (rng=0.65) draws a challenge and waits for the host', () => {
+    const s = challenge(0);
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'bowserChallenge', playerId: 'p1', challengeId: BOWSER_CHALLENGES[0].id });
+    expect(s.current.playedChallenges).toEqual([BOWSER_CHALLENGES[0].id]);
+    expect(s.current.log[0].description).toBe(`Bowser's Challenge: ${BOWSER_CHALLENGES[0].name}`);
   });
 
-  it('bowsersChallenge: winning awards coins', () => {
-    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'bowserChallenge', won: true } });
+  it('bowsersChallenge: never draws one already played until all are played', () => {
+    const s0 = challenge(0);
+    const others = BOWSER_CHALLENGES.slice(1).map(c => c.id);
+    let s = withRound(patch({ ...s0, current: { ...s0.current, pendingQueue: [], playedChallenges: [BOWSER_CHALLENGES[0].id] } }, 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e9', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
+    expect(s.current.pendingQueue[0]).toMatchObject({ challengeId: others[0] });
+    const all = BOWSER_CHALLENGES.map(c => c.id);
+    s = withRound(patch({ ...s, current: { ...s.current, pendingQueue: [], playedChallenges: all } }, 'p1', { space: 14 }), 5);
+    s = dispatch(s, { type: 'enterSpace', id: 'e10', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
+    expect(s.current.pendingQueue[0]).toMatchObject({ challengeId: all[0] });
+  });
+
+  it('the player cannot answer it; the host starts the timer once', () => {
+    let s = challenge();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'bowserChallenge', won: true } as any });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    s = dispatch(s, { type: 'startBowserTimer', id: 't1' });
+    const started = (s.current.pendingQueue[0] as { startedAt?: number }).startedAt;
+    expect(started).toBeGreaterThan(0);
+    s = dispatch(s, { type: 'startBowserTimer', id: 't2' });
+    expect((s.current.pendingQueue[0] as { startedAt?: number }).startedAt).toBe(started);
+  });
+
+  it('bowsersChallenge: the host taps won, the player gets the coins and the turn moves on', () => {
+    const s = dispatch(challenge(), { type: 'resolveBowserChallenge', id: 'r1', won: true });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.bowserChallengePayout);
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
   });
 
-  it('bowsersChallenge: losing deducts coins', () => {
-    let s = withRound(patch(mk2(), 'p1', { space: 14 }), 5);
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65));
-    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'bowserChallenge', won: false } });
+  it('bowsersChallenge: the host taps lost, the player loses the coins', () => {
+    const s = dispatch(challenge(), { type: 'resolveBowserChallenge', id: 'r1', won: false });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.bowserChallengePayout);
   });
 
