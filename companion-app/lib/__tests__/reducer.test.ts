@@ -546,6 +546,11 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(0);
   });
 
+  it('a photo with a full version is marked, so the TV can show it at the reveal', () => {
+    const s = inQuiz('zoomedPhoto', { id: 'ph2', kind: 'photo', hasFull: true } as never);
+    expect(s.current.pendingQueue[0]).toMatchObject({ quiz: { id: 'ph2', kind: 'photo', hasFull: true } });
+  });
+
   it('a quiz battle without a submission, or with the wrong kind, is refused', () => {
     let s = dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote' } });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });

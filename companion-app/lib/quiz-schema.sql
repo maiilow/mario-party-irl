@@ -11,9 +11,12 @@ CREATE TABLE IF NOT EXISTS quiz_submissions (
   submitter TEXT NOT NULL,   -- the guest who sent it (a battle never shows it to them)
   answer TEXT NOT NULL,      -- the guest it is about
   quote TEXT,                -- quote submissions
-  photo_path TEXT,           -- photo submissions: path in the quiz-photos bucket
+  photo_path TEXT,           -- photo submissions: the zoomed-in photo (path in the quiz-photos bucket)
+  full_path TEXT,            -- photo submissions: the full photo, shown when the answer is revealed
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS full_path TEXT;
 
 ALTER TABLE quiz_submissions ENABLE ROW LEVEL SECURITY;
 

@@ -43,6 +43,27 @@ function GuestSelect({ value, onChange, placeholder }: { value: string; onChange
   );
 }
 
+type Picked = { file: File; preview: string };
+
+function PhotoPicker({ title, hint, picked, onPick }: {
+  title: string; hint: string; picked: Picked | null; onPick: (f: File | null) => void;
+}) {
+  return (
+    <div>
+      <div className="font-black text-sm mb-1">{title}</div>
+      <label className="block w-full rounded-2xl overflow-hidden cursor-pointer" style={{ background: '#2d3f7a' }}>
+        {picked
+          // eslint-disable-next-line @next/next/no-img-element -- a local preview
+          ? <img src={picked.preview} alt={title} className="w-full max-h-60 object-contain" />
+          : <div className="py-8 text-center font-black text-white/60">Tap to choose</div>}
+        <input type="file" accept="image/*" className="hidden"
+          onChange={e => { onPick(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+      </label>
+      <p className="text-xs font-bold text-white/50 mt-1.5">{hint}</p>
+    </div>
+  );
+}
+
 function Label({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 font-black mb-2">
@@ -56,8 +77,9 @@ export default function SubmitPage() {
   const [me, setMe] = useState('');
   const [kind, setKind] = useState<QuizKind>('quote');
   const [quote, setQuote] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  // Photos: the zoomed-in one players guess from, and the full one for the reveal
+  const [zoomed, setZoomed] = useState<Picked | null>(null);
+  const [full, setFull] = useState<Picked | null>(null);
   const [about, setAbout] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,16 +91,15 @@ export default function SubmitPage() {
     if (saved && (GUESTS as readonly string[]).includes(saved)) setMe(saved);
   }, []);
 
-  function choose(f: File | null) {
-    setFile(f);
-    setPreview(old => {
-      if (old) URL.revokeObjectURL(old);
-      return f ? URL.createObjectURL(f) : null;
+  function pick(set: React.Dispatch<React.SetStateAction<Picked | null>>, f: File | null) {
+    set(old => {
+      if (old) URL.revokeObjectURL(old.preview);
+      return f ? { file: f, preview: URL.createObjectURL(f) } : null;
     });
     setError('');
   }
 
-  const content = kind === 'quote' ? quote.trim().length > 0 : !!file;
+  const content = kind === 'quote' ? quote.trim().length > 0 : !!zoomed && !!full;
   const canSend = !!me && !!about && content && !busy;
 
   async function send() {
@@ -90,14 +111,18 @@ export default function SubmitPage() {
       form.set('answer', about);
       form.set('kind', kind);
       if (kind === 'quote') form.set('quote', quote.trim());
-      else form.set('photo', await shrink(file!), 'photo.jpg');
+      else {
+        form.set('photo', await shrink(zoomed!.file), 'zoomed.jpg');
+        form.set('full', await shrink(full!.file), 'full.jpg');
+      }
       const res = await fetch('/api/submit', { method: 'POST', body: form });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? 'Could not send it. Try again.');
       localStorage.setItem(ME_KEY, me);
       setSent(n => n + 1);
       setQuote('');
-      choose(null);
+      pick(setZoomed, null);
+      pick(setFull, null);
       setAbout('');
     } catch (e) {
       setError((e as Error).message);
@@ -158,19 +183,12 @@ export default function SubmitPage() {
                 <div className="text-right text-xs font-bold text-white/40">{quote.length} / {QUIZ.quoteMaxLength}</div>
               </>
             ) : (
-              <>
-                <label className="block w-full rounded-2xl overflow-hidden cursor-pointer" style={{ background: '#2d3f7a' }}>
-                  {preview
-                    // eslint-disable-next-line @next/next/no-img-element -- a local preview
-                    ? <img src={preview} alt="Your photo" className="w-full max-h-72 object-contain" />
-                    : <div className="py-10 text-center font-black text-white/60">Tap to choose a photo</div>}
-                  <input type="file" accept="image/*" className="hidden"
-                    onChange={e => { choose(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                </label>
-                <p className="text-xs font-bold text-white/50 mt-2">
-                  Crop it close first (an eye, a hand, a bit of hair) so it’s hard to guess. It is shown exactly as you send it.
-                </p>
-              </>
+              <div className="flex flex-col gap-4">
+                <PhotoPicker title="Zoomed-in photo" hint="Shown while the two players guess. Crop it close (an eye, a hand, a bit of hair) so it’s hard to guess. It is shown exactly as you send it."
+                  picked={zoomed} onPick={f => pick(setZoomed, f)} />
+                <PhotoPicker title="Full photo" hint="Shown when the answer is revealed, so everyone sees who it was."
+                  picked={full} onPick={f => pick(setFull, f)} />
+              </div>
             )}
           </div>
 

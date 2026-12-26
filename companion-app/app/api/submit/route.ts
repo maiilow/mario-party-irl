@@ -1,4 +1,4 @@
-// POST /api/submit  (form data: submitter, answer, kind = quote|photo, quote | photo)
+// POST /api/submit  (form data: submitter, answer, kind = quote|photo, quote | photo (zoomed-in) + full)
 // Stores one quiz submission from /submit. Never returns any submission.
 import { NextRequest, NextResponse } from 'next/server';
 import { QUIZ } from '@/lib/game.config';
@@ -26,10 +26,12 @@ export async function POST(req: NextRequest) {
       }
       await addQuote(submitter, answer, quote);
     } else if (kind === 'photo') {
-      const photo = form.get('photo');
-      if (!(photo instanceof Blob) || photo.size === 0) return NextResponse.json({ error: 'Choose a photo' }, { status: 400 });
-      if (!photo.type.startsWith('image/')) return NextResponse.json({ error: 'That file is not a photo' }, { status: 400 });
-      await addPhoto(submitter, answer, photo);
+      const zoomed = form.get('photo');
+      const full = form.get('full');
+      if (!(zoomed instanceof Blob) || zoomed.size === 0) return NextResponse.json({ error: 'Choose the zoomed-in photo' }, { status: 400 });
+      if (!(full instanceof Blob) || full.size === 0) return NextResponse.json({ error: 'Choose the full photo' }, { status: 400 });
+      if (!zoomed.type.startsWith('image/') || !full.type.startsWith('image/')) return NextResponse.json({ error: 'That file is not a photo' }, { status: 400 });
+      await addPhoto(submitter, answer, zoomed, full);
     } else {
       return NextResponse.json({ error: 'Pick quote or photo' }, { status: 400 });
     }

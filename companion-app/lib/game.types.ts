@@ -72,6 +72,7 @@ export interface QuizPick {
   id: string;
   kind: QuizKind;
   quote?: string;     // quote battles; photos are served by /api/quiz/photo/<id>
+  hasFull?: boolean;  // photo battles: a full photo is shown at the reveal (?full=1)
 }
 
 export interface QuizShown extends QuizPick {

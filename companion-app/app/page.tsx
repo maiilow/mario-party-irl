@@ -283,8 +283,11 @@ function QuizOverlay({ state }: { state: GameState }) {
           “{quiz.quote}”
         </div>
       ) : (
+        // After the reveal the full photo (if sent) replaces the zoomed-in one.
         // eslint-disable-next-line @next/next/no-img-element -- served by our own API, only once shown in a battle
-        <img src={`/api/quiz/photo/${quiz.id}`} alt="Who is it?" className="cc-pop rounded-2xl object-contain"
+        <img key={quiz.answer && quiz.hasFull ? 'full' : 'zoomed'}
+          src={quiz.answer && quiz.hasFull ? `/api/quiz/photo/${quiz.id}?full=1` : `/api/quiz/photo/${quiz.id}`}
+          alt="Who is it?" className="cc-pop rounded-2xl object-contain"
           style={{ maxHeight: '58vh', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
       )}
       {quiz.answer

@@ -726,7 +726,7 @@ function handleAnswerPending(
         const wanted: string = battle.quiz;
         if (!pick || pick.kind !== wanted) return state;
         if (QUIZ.noRepeats && (state.usedSubmissions ?? []).includes(pick.id)) return state;
-        const quiz: QuizShown = { id: pick.id, kind: pick.kind, ...(pick.quote !== undefined ? { quote: pick.quote } : {}) };
+        const quiz: QuizShown = { id: pick.id, kind: pick.kind, ...(pick.quote !== undefined ? { quote: pick.quote } : {}), ...(pick.hasFull ? { hasFull: true } : {}) };
         state = { ...state, usedSubmissions: [...(state.usedSubmissions ?? []), pick.id] };
         state = dequeueFirst(state);
         state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));

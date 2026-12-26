@@ -252,6 +252,7 @@ The app plays Deathroll itself. For the quiz battles the host runs the quiz and 
 
 **Quiz submissions (`/submit`, decided 26 Dec):** before the party every guest can send any number of quotes/descriptions and zoomed-in photos, each with who sent it and who it is about (both picked from the guest list), about anyone, themselves too. Nobody can see them, not even the host (who plays): the `quiz_submissions` table and the private `quiz-photos` bucket are closed to the public key; only the server reads them.
 - When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
+- A photo submission has two photos: the zoomed-in one (shown while the players guess) and the full one (shown at the reveal; the server only serves it after the host has revealed the answer). Added 26 Dec; the one photo sent before that has no full photo, so the TV keeps showing the zoomed-in one at its reveal.
 - The TV shows the quote or photo full screen with the two players. The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!"), then taps the winner.
 - Each submission is shown at most once per game (`QUIZ.noRepeats`, decided 26 Dec). Undo puts it back.
 - The two battles are separate: Guess the quote only draws quotes, Zoomed-in photo only draws photos.
@@ -304,17 +305,17 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked |
 | Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfold, 1 plastic cup | Winner only |
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
-| Candle and plate | Teams of 2 (one team of 3) | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
-| Bottle reach | Teams of 3 (one pair) | One player places a bottle as far away as possible while teammates hold them | 1 bottle per team, tape for the start line | Ranked |
+| Candle and plate | 5 pairs | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
+| Bottle reach | 5 pairs | One player places a bottle as far away as possible while their partner holds them | 1 bottle per pair (5), tape for the start line | Ranked |
 | Cup blow | 2 teams | Blow a cup across the table to the other team's side | Table, plastic cups | Two teams |
 | Puzzle relay | 2 teams | Teammates take turns making one move each; fastest team wins | 2 copies of the same puzzle | Two teams |
-| Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | Dice, paper, pens | Ranked |
-| Don't get caught in the picture | 1 vs 10 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
+| Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | 2 dice, paper, pens | Ranked |
+| Don't get caught in the picture | 1 vs 9 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
 | Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity, Ausrede fürs Zuspätkommen. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
 | Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 
-Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 10, so every dodger loses 1 for each person caught.
+Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 9 (10 players), so every dodger loses 1 for each person caught.
 
 ---
 
