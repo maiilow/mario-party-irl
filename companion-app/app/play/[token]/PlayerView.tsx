@@ -587,7 +587,12 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
               style={{ color: active ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
               <span className="text-xl leading-none">{icon}</span>
               <span className="text-xs font-black">{label}</span>
-              {dot && <span className="absolute top-2 rounded-full" style={{ left: 'calc(50% + 12px)', width: 9, height: 9, background: '#e05252' }} />}
+              {dot && (
+                <span className="absolute top-1 cc-pulse rounded-full flex items-center justify-center text-[10px] font-black"
+                  style={{ left: 'calc(50% + 8px)', minWidth: 18, height: 18, padding: '0 5px', background: '#e05252', color: 'white', boxShadow: '0 0 0 2px #0f1830' }}>
+                  !
+                </span>
+              )}
               {active && <span className="absolute top-0 inset-x-10 h-0.5 rounded-full" style={{ background: '#d4a93e' }} />}
             </button>
           );
