@@ -9,13 +9,13 @@ import { useGameState } from '@/lib/useGameState';
 import { CONFIG, ITEMS } from '@/lib/game.config';
 import { positionName, stepsBetween } from '@/lib/board-utils';
 import type { ItemId } from '@/lib/game.types';
+import { ITEM_ICON } from '@/lib/itemDisplay';
 
 // Items that let a player move further than the die this turn.
 const MOVE_ITEMS: Array<{ id: ItemId; extra: number }> = [
   { id: 'mushroom', extra: CONFIG.mushRoll },
   { id: 'goldenMushroom', extra: CONFIG.goldenRoll },
 ];
-const ITEM_EMOJI: Partial<Record<ItemId, string>> = { mushroom: '🍄', goldenMushroom: '✨' };
 
 function NumKey({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   return (
@@ -227,7 +227,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             disabled={submitting}
             className="cc-btn shrink-0 py-3.5 text-lg font-black"
           >
-            {ITEM_EMOJI[b.id]} Use {ITEMS[b.id].name} (+{b.extra}) and confirm
+            {ITEM_ICON[b.id]} Use {ITEMS[b.id].name} (+{b.extra}) and confirm
           </button>
         ))}
 

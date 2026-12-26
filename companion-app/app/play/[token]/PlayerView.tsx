@@ -300,8 +300,8 @@ function useChangePopups(state: GameState | null, playerId: string) {
   return { change: waiting[0] ?? null, more: Math.max(0, waiting.length - 1), dismiss };
 }
 
-function changeLines(c: PlayerChange): Array<{ text: string; icon?: string }> {
-  const lines: Array<{ text: string; icon?: string }> = [];
+function changeLines(c: PlayerChange): Array<{ text: string; icon?: React.ReactNode }> {
+  const lines: Array<{ text: string; icon?: React.ReactNode }> = [];
   const n = (k: number, one: string, many: string) => (Math.abs(k) === 1 ? one : `${Math.abs(k)} ${many}`);
   // Gains first ("You got a Star!"), then what it cost ("You lost 20 coins")
   if (c.stars > 0) lines.push({ text: `You got ${n(c.stars, 'a Star', 'Stars')}!`, icon: '⭐' });

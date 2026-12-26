@@ -12,7 +12,7 @@ import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 // ── Building blocks ──────────────────────────────────────────────────────────
 
 function Panel({ title, subtitle, children, accent = '#d4a93e' }: {
-  title: string; subtitle?: React.ReactNode; children?: React.ReactNode; accent?: string;
+  title: React.ReactNode; subtitle?: React.ReactNode; children?: React.ReactNode; accent?: string;
 }) {
   return (
     <div className="cc-card cc-pop p-5" style={{ outline: `2px solid ${accent}` }}>
@@ -297,7 +297,7 @@ export default function PendingPanel({ state, playerId, token }: {
     case 'giftSwap':
       if (!myMove) return null;
       body = (
-        <Panel title={`🎁 You got ${ITEM_ICON[step.newItem]} ${ITEMS[step.newItem].name}`} subtitle={<><ItemEffect itemId={step.newItem} />. Your bag is full: swap an item or keep your bag.</>} accent="#4ca85c">
+        <Panel title={<>🎁 You got {ITEM_ICON[step.newItem]} {ITEMS[step.newItem].name}</>} subtitle={<><ItemEffect itemId={step.newItem} />. Your bag is full: swap an item or keep your bag.</>} accent="#4ca85c">
           {me.items.map((id: ItemId, i) => (
             <Choice key={`${id}-${i}`} label={<>Swap out {ITEM_ICON[id]} {ITEMS[id].name}</>} detail={<ItemEffect itemId={id} />} onClick={() => answer({ type: 'giftSwap', swapOut: id })} disabled={busy} />
           ))}

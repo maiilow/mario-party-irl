@@ -3,13 +3,45 @@
 import type { ItemId } from './game.types';
 import { ITEMS } from './game.config';
 
-export const ITEM_ICON: Record<ItemId, string> = {
+// Drawn icons, sized like an emoji (1em) so they scale with the text around them.
+const iconStyle = { width: '1em', height: '1em', display: 'inline-block', verticalAlign: '-0.125em' } as const;
+
+/** A turtle shell (side view): green dome with plates and a cream rim. */
+function TurtleShell() {
+  return (
+    <svg viewBox="0 0 24 24" style={iconStyle} aria-label="Turtle shell" role="img">
+      <path d="M2.5 16.5 C2.5 8 6.5 4 12 4 C17.5 4 21.5 8 21.5 16.5 Z" fill="#3f9a50" />
+      <path d="M9 6.2 L15 6.2 L16.6 10.6 L12 13.6 L7.4 10.6 Z" fill="#5cbc6b" stroke="#2a6e37" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M7.4 10.6 L3.6 13 M16.6 10.6 L20.4 13 M12 13.6 L12 16.5 M9 6.2 L7 5.6 M15 6.2 L17 5.6"
+        stroke="#2a6e37" strokeWidth="1" strokeLinecap="round" />
+      <rect x="1.5" y="16" width="21" height="3.6" rx="1.8" fill="#f3e9c6" stroke="#cdbf8f" strokeWidth="0.6" />
+    </svg>
+  );
+}
+
+/** Two curved arrows swapping places. */
+function SwapArrows() {
+  const half = (
+    <>
+      <path d="M12 13 C17.5 13 18.5 4.8 12 4.6 C9.3 4.5 7.2 6 6 8" fill="none" stroke="#2f95ee" strokeWidth="2.6" />
+      <path d="M8.3 9.2 L3.7 6.8 L4.65 10.9 Z" fill="#2f95ee" stroke="#2f95ee" strokeWidth="1" strokeLinejoin="round" />
+    </>
+  );
+  return (
+    <svg viewBox="0 0 24 24" style={iconStyle} aria-label="Swap" role="img">
+      {half}
+      <g transform="rotate(180 12 12)">{half}</g>
+    </svg>
+  );
+}
+
+export const ITEM_ICON: Record<ItemId, React.ReactNode> = {
   mushroom:       '🍄',
   superShield:    '🛡️',
   goldenMushroom: '✨',
-  shell:          '🐚',
+  shell:          <TurtleShell />,
   customDice:     '🎲',
-  warpCard:       '🃏',
+  warpCard:       <SwapArrows />,
   booBell:        '👻',
 };
 
