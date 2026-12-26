@@ -9,7 +9,7 @@ import {
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { BONUS_REVEAL_MS, RACE_RESULT_MS } from '@/lib/bonusRace';
+import { BONUS_REVEAL_MS, BONUS_RESULT_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -382,7 +382,7 @@ function BonusStarsPanel({ state, busy, run }: {
   const shown = state.bonusAwards ?? [];
   const next = BONUS_STARS[shown.length];
   // Wait for the TV race (and its result) before the next reveal
-  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS + RACE_RESULT_MS;
+  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS + BONUS_RESULT_MS;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (racingUntil <= now) return;

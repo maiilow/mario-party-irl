@@ -134,3 +134,18 @@ body {
 .cc-egg-crack  { stroke-dasharray: 130; animation: egg-crack 2.8s ease-in forwards; }
 .cc-egg-top    { animation: egg-top-off 0.7s ease-out 0.1s forwards; }
 .cc-egg-prize  { animation: egg-prize 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both; }
+
+/* Bonus Star landed: "+1 ⭐" floats up from the winner's Star count */
+@keyframes plus-one {
+  0%   { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+  20%  { transform: translate(-50%, -18px) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -70px) scale(1); opacity: 0; }
+}
+.cc-plus-one { animation: plus-one 1.6s ease-out forwards; }
+
+/* A bonus Star winner's card on the TV */
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 6px #d4a93e, 0 0 40px 12px rgba(212,169,62,0.55); }
+  50%      { box-shadow: 0 0 0 6px #f3cf6a, 0 0 70px 24px rgba(243,207,106,0.85); }
+}
+.cc-glow { animation: glow-pulse 1.1s ease-in-out infinite; position: relative; z-index: 1; }

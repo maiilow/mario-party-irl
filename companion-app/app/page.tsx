@@ -7,6 +7,8 @@ import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 import BonusRace from './BonusRace';
+import { StarFlyer, useReveal } from './BonusFly';
+import { BONUS_REVEAL_STYLE } from '@/lib/bonusRace';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
@@ -19,14 +21,16 @@ function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   );
 }
 
-function StatBadge({ icon, value }: { icon: string; value: number }) {
+function StatBadge({ icon, value, starFor }: { icon: string; value: number; starFor?: string }) {
   return (
-    <span className="flex items-center gap-1 text-sm font-bold">
+    <span className="flex items-center gap-1 text-sm font-bold" data-star-for={starFor}>
       <span>{icon}</span>
-      <span>{value}</span>
+      {/* keyed by value, so a new Star count pops in */}
+      <span key={value} className={starFor ? 'cc-pop inline-block' : undefined}>{value}</span>
     </span>
   );
 }
+
 
 function ItemIcons({ player }: { player: Player }) {
   if (player.items.length === 0) return null;
@@ -38,14 +42,14 @@ function ItemIcons({ player }: { player: Player }) {
   );
 }
 
-function PlayerRow({ player, rank }: { player: Player; rank: number }) {
+function PlayerRow({ player, rank, glow }: { player: Player; rank: number; glow?: boolean }) {
   return (
-    <div className="cc-card flex items-center gap-3 px-4 py-3">
+    <div className={`cc-card flex items-center gap-3 px-4 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Avatar player={player} size={36} />
       <span className="flex-1 font-bold truncate">{player.realName}</span>
       <div className="flex gap-3 text-sm font-bold text-white/80">
-        <StatBadge icon="⭐" value={player.stars} />
+        <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
         <ItemIcons player={player} />
       </div>
@@ -53,15 +57,16 @@ function PlayerRow({ player, rank }: { player: Player; rank: number }) {
   );
 }
 
-function FeaturedCard({ player, rank }: { player: Player; rank: number }) {
+function FeaturedCard({ player, rank, glow }: { player: Player; rank: number; glow?: boolean }) {
   return (
-    <div className="cc-card flex flex-col items-center gap-3 p-5 relative" style={{ background: '#2d3f7a' }}>
+    <div className={`cc-card flex flex-col items-center gap-3 p-5 relative ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+      style={{ background: '#2d3f7a' }}>
       <span className="absolute top-3 right-4 font-black text-3xl text-white/20">{rank}</span>
       <Avatar player={player} size={56} />
       <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
       <div className="text-xs text-white/50 font-bold">{player.character}</div>
       <div className="flex gap-4 mt-1">
-        <StatBadge icon="⭐" value={player.stars} />
+        <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
         <ItemIcons player={player} />
       </div>
@@ -79,11 +84,11 @@ function Dot({ active }: { active: boolean }) {
 }
 
 /** Game over: shows the latest bonus Star reveal, then the winner once all are revealed. */
-function FinishedBanner({ state, ranked }: { state: GameState; ranked: Player[] }) {
+function FinishedBanner({ state, ranked, pending }: { state: GameState; ranked: Player[]; pending: boolean }) {
   const shown = state.bonusAwards ?? [];
   const latest = shown[shown.length - 1];
   const def = latest && BONUS_STARS.find(b => b.id === latest.id);
-  const done = shown.length >= BONUS_STARS.length;
+  const done = shown.length >= BONUS_STARS.length && !pending;
   const top = ranked[0];
   const winners = done && top ? ranked.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
 
@@ -101,6 +106,19 @@ function FinishedBanner({ state, ranked }: { state: GameState; ranked: Player[] 
           {top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
         </div>
         <div className="flex -space-x-3">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>
+      </div>
+    );
+  }
+  if (latest && def && pending) {
+    // The Star is on its way: name it, keep who gets it a secret
+    return (
+      <div key={`${latest.id}-pending`} className={box} style={style}>
+        <span className="text-5xl shrink-0">⭐</span>
+        <div className="flex-1 min-w-0">
+          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
+          <div className="text-3xl font-black leading-tight">{def.name}</div>
+          <div className="text-xl font-bold text-white/60 mt-1">Who gets it…?</div>
+        </div>
       </div>
     );
   }
@@ -174,9 +192,15 @@ function StarMovedOverlay({ state }: { state: GameState }) {
 }
 
 function Overview({ state }: { state: GameState }) {
-  const ranked = Object.values(state.players).sort(
-    (a, b) => b.stars - a.stars || b.coins - a.coins,
-  );
+  // Bonus Star reveal on the leaderboard: until the Star lands, the winners'
+  // count (and order) stays as it was
+  const reveal = useReveal(state);
+  const fly = BONUS_REVEAL_STYLE === 'fly';
+  const hiding = fly && reveal.flying && reveal.award ? reveal.award.winners : [];
+  const glowing = fly && reveal.glowing && reveal.award ? reveal.award.winners : [];
+  const ranked = Object.values(state.players)
+    .map(p => (hiding.includes(p.id) ? { ...p, stars: p.stars - 1 } : p))
+    .sort((a, b) => b.stars - a.stars || b.coins - a.coins);
   const top3 = ranked.slice(0, 3);
   const rest = ranked.slice(3);
 
@@ -184,7 +208,8 @@ function Overview({ state }: { state: GameState }) {
   const currentPlayer = currentPlayerId ? state.players[currentPlayerId] : null;
   const nextIds = [1, 2].map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
 
-  const recentLog = state.log.slice(0, 5); // newest first
+  // While a bonus Star is on its way, its log line would give the winner away
+  const recentLog = state.log.filter(e => !(fly && reveal.flying && e.bonusStar)).slice(0, 5); // newest first
 
   return (
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
@@ -228,20 +253,20 @@ function Overview({ state }: { state: GameState }) {
             );
           })()}
 
-          {state.phase === 'finished' && <FinishedBanner state={state} ranked={ranked} />}
+          {state.phase === 'finished' && <FinishedBanner state={state} ranked={ranked} pending={fly && reveal.flying} />}
 
           {/* Top 3 */}
           {top3.length > 0 && (
             <div className="grid grid-cols-3 gap-4 mb-4">
               {top3.map((p, i) => (
-                <FeaturedCard key={p.id} player={p} rank={i + 1} />
+                <FeaturedCard key={p.id} player={p} rank={i + 1} glow={glowing.includes(p.id)} />
               ))}
             </div>
           )}
           {/* Rest */}
           <div className="grid grid-cols-2 gap-2">
             {rest.map((p, i) => (
-              <PlayerRow key={p.id} player={p} rank={i + 4} />
+              <PlayerRow key={p.id} player={p} rank={i + 4} glow={glowing.includes(p.id)} />
             ))}
           </div>
         </div>
@@ -299,6 +324,7 @@ function Overview({ state }: { state: GameState }) {
           )}
         </div>
       </div>
+      {fly && <StarFlyer state={state} reveal={reveal} />}
     </div>
   );
 }
@@ -320,7 +346,7 @@ export default function OverviewPage() {
     <>
       <Overview state={state} />
       <StarMovedOverlay state={state} />
-      {state.phase === 'finished' && <BonusRace state={state} />}
+      {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
     </>
   );
 }
