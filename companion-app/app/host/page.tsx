@@ -89,7 +89,7 @@ function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
 // ── VS battle (quiz battles wait for the host) ────────────────────────────────
 
 function VsBattleCard({ state, busy, run }: {
-  state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
+  state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown>;
 }) {
   const step = state.pendingQueue[0];
   if (!step || step.type !== 'vsBattle') return null;
@@ -177,8 +177,8 @@ function PlayerChip({ player, onPointerDown, ghost }: {
   );
 }
 
-function MinigamePanel({ state, players, busy, run }: {
-  state: GameState; players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<void>;
+function MinigamePanel({ state, players, busy, run, onPaid }: {
+  state: GameState; players: Player[]; busy: boolean; run: (a: Record<string, unknown>) => Promise<boolean>; onPaid: () => void;
 }) {
   const drawn = getMinigame(state.minigameId);
   const left = MINIGAMES.length - (state.playedMinigames?.length ?? 0);
@@ -247,17 +247,19 @@ function MinigamePanel({ state, players, busy, run }: {
   const ready = game.payout === 'catcher' ? catcherId !== null : placed > 0;
 
   async function pay() {
+    let ok: boolean;
     if (game.payout === 'catcher') {
-      await run({ type: 'payMinigame', gameId, rankings: [], catcherId, caught });
+      ok = await run({ type: 'payMinigame', gameId, rankings: [], catcherId, caught });
     } else {
       const rankings = players.map(p => {
         const k = zoneOf[p.id];
         const rank = game.payout === 'ranked' ? (k ? Number(k) : 4) : (k === 'win' ? 1 : 2);
         return { playerId: p.id, rank };
       });
-      await run({ type: 'payMinigame', gameId, rankings });
+      ok = await run({ type: 'payMinigame', gameId, rankings });
     }
     reset();
+    if (ok) onPaid();
   }
 
   const dragged = drag ? players.find(p => p.id === drag.id) : null;
@@ -372,7 +374,7 @@ const RESET_WARNING =
   'All players, coins, Stars and items are wiped, and everyone has to join again with a new link. ' +
   'Undo brings the old game back.';
 
-function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unknown>) => Promise<void> }) {
+function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown> }) {
   return (
     <button
       disabled={busy}
@@ -470,11 +472,17 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
     (a, b) => b.stars - a.stars || b.coins - a.coins,
   );
 
-  async function run(action: Record<string, unknown>) {
+  async function run(action: Record<string, unknown>): Promise<boolean> {
     setBusy(true);
-    try { await post(pin, action); } catch (e) { alert((e as Error).message); }
+    let ok = true;
+    try { await post(pin, action); } catch (e) { ok = false; alert((e as Error).message); }
     setBusy(false);
+    return ok;
   }
+
+  // After the minigame is paid out: ask whether to start the next round
+  const [askNextRound, setAskNextRound] = useState(false);
+  const lastRound = state.round >= CONFIG.rounds;
 
   async function adjust(playerId: string, coinDelta?: number, starDelta?: number) {
     await run({ type: 'hostAdjust', playerId, ...(coinDelta ? { coinDelta } : {}), ...(starDelta ? { starDelta } : {}) });
@@ -591,7 +599,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
         <VsBattleCard state={state} busy={busy} run={run} />
 
         {/* Minigame payout */}
-        <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} />
+        <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} onPaid={() => setAskNextRound(true)} />
 
         {/* Latest changes */}
         {recentLog.length > 0 && (
@@ -608,6 +616,27 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           </div>
         )}
       </div>
+      {askNextRound && state.phase === 'minigame' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
+          <div className="cc-card cc-pop w-full max-w-sm p-6 text-center" style={{ outline: '2px solid #d4a93e' }}>
+            <div className="text-4xl mb-2">🪙</div>
+            <div className="text-xl font-black">Coins paid out</div>
+            <p className="text-sm font-semibold mt-1 mb-5" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              {lastRound ? 'That was the last round. Finish the game?' : `Start round ${state.round + 1}?`}
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => setAskNextRound(false)} className="cc-btn-outline flex-1 py-3 font-black">Not yet</button>
+              <button
+                disabled={busy}
+                onClick={async () => { if (await run({ type: 'nextRound' })) setAskNextRound(false); }}
+                className="cc-btn flex-1 py-3 font-black disabled:opacity-40"
+              >
+                {lastRound ? 'Finish the game' : `Start round ${state.round + 1}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

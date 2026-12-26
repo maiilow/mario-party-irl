@@ -125,7 +125,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
 - Star location selector (buttons 1–4; dispatches `moveStar`)
 - Draw minigame — once the round is over, the host taps "Draw minigame" and the app picks a random game not drawn before. It is shown on `/host`, `/` and every phone. Undo puts it back
-- Minigame payout — pick the game (the drawn game is preselected), mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`)
+- Minigame payout — pick the game (the drawn game is preselected), mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`). After paying out, a popup asks "Start round N?" (or "Finish the game?" after the last round)
 - VS battle winner — when a quiz battle is running, tap the winner (dispatches `resolveVsBattle`)
 - Undo and "Start next round" buttons
 - "Reset game" (after a confirm) wipes everything back to an empty lobby. Everyone joins again with a new link; old links lead to the join screen. Undo brings the old game and its links back
