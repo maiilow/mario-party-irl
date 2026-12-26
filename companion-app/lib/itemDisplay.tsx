@@ -48,10 +48,27 @@ function GreenMushroom() {
   );
 }
 
+/** A golden mushroom with a little crown (the Golden Mushroom). */
+function GoldenMushroom() {
+  return (
+    <svg viewBox="0 0 24 24" style={iconStyle} aria-label="Golden mushroom" role="img">
+      <rect x="8" y="14.5" width="8" height="8" rx="2.8" fill="#f3e9c6" stroke="#cdbf8f" strokeWidth="0.6" />
+      <path d="M3 14 C3 9.2 7 6.6 12 6.6 C17 6.6 21 9.2 21 14 Q21 15.8 19.3 15.8 L4.7 15.8 Q3 15.8 3 14 Z"
+        fill="#f2c230" stroke="#c48a12" strokeWidth="0.8" />
+      <circle cx="12" cy="10.4" r="1.9" fill="#fff6d0" />
+      <circle cx="6.6" cy="12.6" r="1.4" fill="#fff6d0" />
+      <circle cx="17.4" cy="12.6" r="1.4" fill="#fff6d0" />
+      <path d="M8.2 6.4 L7.6 1.8 L10 3.9 L12 1 L14 3.9 L16.4 1.8 L15.8 6.4 Z"
+        fill="#ffd84a" stroke="#c48a12" strokeWidth="0.8" strokeLinejoin="round" />
+      <circle cx="12" cy="4.8" r="0.8" fill="#e5484d" />
+    </svg>
+  );
+}
+
 export const ITEM_ICON: Record<ItemId, React.ReactNode> = {
   mushroom:       '🍄',
   superShield:    '🛡️',
-  goldenMushroom: '✨',
+  goldenMushroom: <GoldenMushroom />,
   shell:          <TurtleShell />,
   customDice:     '🎲',
   warpCard:       <SwapArrows />,
