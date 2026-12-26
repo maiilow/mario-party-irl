@@ -411,7 +411,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6 text-center">
         <p className="font-black text-xl">You’re not in this game</p>
-        <p className="font-bold text-white/60">The host may have reset the game. Join again to get a new link.</p>
+        <p className="font-bold text-white/60">The host may have reset the game or removed you. Join again to get a new link.</p>
         <Link href="/" className="cc-btn px-6 py-3 text-base">Join the game</Link>
       </div>
     );

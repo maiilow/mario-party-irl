@@ -4,14 +4,14 @@
 // Player actions require a valid session token matching action.playerId.
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatch, itemProblem, moveProblem } from '@/lib/reducer';
-import { loadStore, saveStore, getSession } from '@/lib/db';
+import { loadStore, saveStore, getSession, deleteSessions } from '@/lib/db';
 import { VS_BATTLES } from '@/lib/game.config';
 import { pickSubmission, quizAnswer } from '@/lib/quiz';
 import type { Action } from '@/lib/game.types';
 
 // Actions only the host may send.
 const HOST_ACTIONS = new Set([
-  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'drawLetter', 'startBowserTimer', 'resolveBowserChallenge', 'nextRound', 'skipTurn', 'resetGame', 'revealBonusStar', 'revealWinner', 'undo',
+  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'drawLetter', 'startBowserTimer', 'resolveBowserChallenge', 'nextRound', 'skipTurn', 'resetGame', 'removePlayer', 'revealBonusStar', 'revealWinner', 'undo',
 ]);
 
 export async function POST(req: NextRequest) {
@@ -91,6 +91,11 @@ export async function POST(req: NextRequest) {
 
   const newStore = dispatch(store, action);
   await saveStore(newStore);
+
+  // A removed player's old links must not open the page of whoever takes the character next.
+  if (action.type === 'removePlayer' && store.current.players[action.playerId] && !newStore.current.players[action.playerId]) {
+    await deleteSessions(action.playerId, newStore.current.gameId);
+  }
 
   return NextResponse.json({ ok: true, state: newStore.current });
 }

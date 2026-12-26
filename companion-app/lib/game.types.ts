@@ -196,6 +196,7 @@ export type Action =
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }
+  | { type: 'removePlayer'; id: string; playerId: string }
   | { type: 'revealBonusStar'; id: string }
   | { type: 'revealWinner'; id: string }
   | { type: 'undo'; id: string };

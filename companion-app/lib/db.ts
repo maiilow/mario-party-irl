@@ -52,6 +52,14 @@ export async function createSession(token: string, playerId: string, gameId: str
     .upsert({ token, player_id: sessionKey(gameId, playerId) });
 }
 
+/** Ends every link of this player in this game (after the host removes them). */
+export async function deleteSessions(playerId: string, gameId: string | undefined): Promise<void> {
+  await serverClient()
+    .from('player_sessions')
+    .delete()
+    .eq('player_id', sessionKey(gameId, playerId));
+}
+
 /** The player this token belongs to in the current game, or null. */
 export async function getSession(token: string, gameId: string | undefined): Promise<string | null> {
   const { data } = await serverClient()

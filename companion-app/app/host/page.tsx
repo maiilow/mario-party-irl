@@ -566,6 +566,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
         </div>
         <p className="text-sm font-bold mb-5" style={{ color: 'rgba(255,255,255,0.5)' }}>
           Waiting for players · {ids.length} of {CHARACTERS.length} joined. Players join on the start page.
+          A guest who lost their link taps their photo there (during the game: /rejoin).
         </p>
 
         <div className="font-black mb-2">Turn order</div>
@@ -585,6 +586,15 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
                 </div>
                 <AdjustButton label="↑" onClick={() => i > 0 && move(i, -1)} />
                 <AdjustButton label="↓" onClick={() => i < ids.length - 1 && move(i, 1)} />
+                <button
+                  disabled={busy}
+                  onClick={() => confirm(`Remove ${p.realName} (${p.character})? Their link stops working; ${p.realName} and ${p.character} are free again. Undo brings them back.`)
+                    && run({ type: 'removePlayer', playerId: id })}
+                  className="px-3 h-7 rounded-full text-xs font-black disabled:opacity-40"
+                  style={{ background: 'rgba(224,82,82,0.15)', color: '#e05252' }}
+                >
+                  Remove
+                </button>
               </div>
             );
           })}

@@ -186,6 +186,38 @@ describe('shopsPassedEnRoute', () => {
 
 // ─── Join and start ───────────────────────────────────────────────────────────
 
+describe('removePlayer', () => {
+  function lobby2(): GameStore {
+    let s = initialStore();
+    s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
+    s = dispatch(s, { type: 'join', id: 'j2', playerId: 'p2', character: 'Luigi', realName: 'Bob', color: '#2E9E4F' });
+    return s;
+  }
+
+  it('removes a player in the lobby, logs it, and undo brings them back', () => {
+    let s = dispatch(lobby2(), { type: 'removePlayer', id: 'r1', playerId: 'p1' });
+    expect(s.current.players['p1']).toBeUndefined();
+    expect(s.current.players['p2']).toBeDefined();
+    expect(s.current.log.some(l => l.description.includes('removed'))).toBe(true);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.players['p1'].realName).toBe('Mia');
+  });
+
+  it('the character can be taken again after a removal', () => {
+    let s = dispatch(lobby2(), { type: 'removePlayer', id: 'r1', playerId: 'p1' });
+    s = dispatch(s, { type: 'join', id: 'j3', playerId: 'p1', character: 'Mario', realName: 'Zoe', color: '#E63946' });
+    expect(s.current.players['p1'].realName).toBe('Zoe');
+  });
+
+  it('is ignored once the game has started', () => {
+    let s = dispatch(lobby2(), { type: 'startGame', id: 's1', turnOrder: ['p1', 'p2'] });
+    const before = s.history.length;
+    s = dispatch(s, { type: 'removePlayer', id: 'r1', playerId: 'p1' });
+    expect(s.current.players['p1']).toBeDefined();
+    expect(s.history.length).toBe(before);
+  });
+});
+
 describe('join and startGame', () => {
   it('players start with the configured coin amount', () => {
     const s = mk2();

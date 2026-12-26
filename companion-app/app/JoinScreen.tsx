@@ -6,21 +6,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CHARACTERS, GUESTS } from '@/lib/game.config';
 import { Avatar, PlayerAvatar } from './PlayerAvatar';
+import { STORAGE_KEY, readSavedPlayer, rejoinAs, rejoinQuestion, savePlayer, type SavedPlayer } from '@/lib/playerLink';
 import type { GameState } from '@/lib/game.types';
-
-// This browser's own player, remembered after joining.
-const STORAGE_KEY = 'rtm-player';
-type Saved = { token: string; playerId: string; gameId?: string | null };
-
-function readSaved(): Saved | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Saved) : null;
-  } catch {
-    return null;
-  }
-}
 
 export default function JoinScreen({ state }: { state: GameState }) {
   const router = useRouter();
@@ -29,7 +16,7 @@ export default function JoinScreen({ state }: { state: GameState }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Only mounted in the browser, after the game state has loaded, so localStorage is there.
-  const [saved, setSaved] = useState<Saved | null>(readSaved);
+  const [saved, setSaved] = useState<SavedPlayer | null>(readSavedPlayer);
 
   // Ignore a saved player from another game (e.g. after the host reset it).
   const me = saved && state.players[saved.playerId] && (saved.gameId ?? null) === (state.gameId ?? null) ? saved : null;
@@ -56,9 +43,21 @@ export default function JoinScreen({ state }: { state: GameState }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Could not join');
-      const mine: Saved = { token: data.token, playerId: data.playerId, gameId: data.gameId };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(mine));
+      savePlayer({ token: data.token, playerId: data.playerId, gameId: data.gameId });
       router.push(`/play/${data.token}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  // A guest who already joined (lost link, other phone) taps their own photo.
+  async function rejoin(realName: string) {
+    if (!confirm(rejoinQuestion(realName))) return;
+    setBusy(true);
+    setError('');
+    try {
+      router.push(`/play/${await rejoinAs(realName)}`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -108,12 +107,12 @@ export default function JoinScreen({ state }: { state: GameState }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {GUESTS.map(g => {
               const player = Object.values(state.players).find(p => p.realName === g);
-              const selectable = !player && !mePlayer;
+              const selectable = !mePlayer && !busy;
               return (
                 <button
                   key={g}
                   disabled={!selectable}
-                  onClick={() => { setName(g); setPicked(null); setError(''); }}
+                  onClick={() => player ? rejoin(g) : (setName(g), setPicked(null), setError(''))}
                   className="cc-card flex flex-col items-center gap-2 p-4 transition-transform active:scale-[0.98]"
                   style={{ background: player ? '#18223f' : '#223060', color: 'white', cursor: selectable ? 'pointer' : 'default' }}
                 >
@@ -124,13 +123,15 @@ export default function JoinScreen({ state }: { state: GameState }) {
                   </div>
                   <div className="font-black text-lg leading-tight truncate max-w-full" style={{ opacity: player ? 0.55 : 1 }}>{g}</div>
                   <div className="text-xs font-bold truncate max-w-full" style={{ opacity: player ? 0.9 : 0.5 }}>
-                    {player ? player.character : 'Tap to pick'}
+                    {player ? (mePlayer ? player.character : `${player.character} · tap if it’s you`) : 'Tap to pick'}
                   </div>
                 </button>
               );
             })}
           </div>
         )}
+
+        {step === 'who' && error && <p className="text-center font-bold mt-4" style={{ color: '#e05252' }}>{error}</p>}
 
         {/* Step 2: pick a character */}
         {step === 'character' && !mePlayer && (

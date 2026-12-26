@@ -1023,6 +1023,18 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return state;
     }
 
+    case 'removePlayer': {
+      // Host only, in the lobby: frees the guest and the character again.
+      if (state.phase !== 'lobby') return state;
+      const gone = state.players[action.playerId];
+      if (!gone) return state;
+      const players = { ...state.players };
+      delete players[action.playerId];
+      state = { ...state, players };
+      state = addLog(state, logEntry(null, `${gone.character} (${gone.realName}) was removed by the host`));
+      return state;
+    }
+
     case 'resetGame': {
       // Back to an empty lobby. Undo brings the old game back (dispatch keeps it in history).
       const fresh: GameState = { ...emptyState(), gameId: action.gameId };
