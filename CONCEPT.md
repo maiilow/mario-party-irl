@@ -107,7 +107,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Readable from ~4 m; designed for 1920 × 1080. Updates live via Supabase Realtime.
 
 ### `/play/[token]` — Player home
-- Two tabs at the bottom: **Me** (everything below) and **Board** (the printed board, zoom 1×/2×/3×, drag to move). A red dot on Me when it's your turn or a choice is waiting
+- Two tabs at the bottom: **Me** (everything below) and **Board** (the printed board, zoom 1× or 2×, drag to move). A red dot on Me when it's your turn or a choice is waiting
 - Header: avatar, real name, rank ("3rd of 11"), round pill
 - Stats card: Stars and coins (coins animate up/down)
 - Path strip: current space circle + next 5 spaces with type colours + Star marker if on the route

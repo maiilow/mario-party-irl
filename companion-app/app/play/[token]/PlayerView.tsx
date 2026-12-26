@@ -224,7 +224,7 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
 // ── Board tab ─────────────────────────────────────────────────────────────────
 // The printed board (public/board.jpg, from design/board.png). Landscape, so on
 // a phone it can be zoomed: the image gets wider and the box scrolls both ways.
-const ZOOMS = [1, 2, 3] as const;
+const ZOOMS = [1, 2] as const;
 
 function BoardTab({ player, starSpot }: { player: Player; starSpot: number }) {
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(1);
