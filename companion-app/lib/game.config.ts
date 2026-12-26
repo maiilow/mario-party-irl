@@ -102,7 +102,7 @@ export const EVENTS = [
     id: 'shootingStar' as const,
     name: 'Shooting Star',
     description: 'Spin: a random number of random players each give you 1 coin',
-    kind: 'auto'       as const,
+    kind: 'choice'       as const,
     weight: 3,
   },
 ];

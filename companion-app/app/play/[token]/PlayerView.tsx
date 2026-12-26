@@ -306,6 +306,16 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
             Lucky space!
           </div>
         )}
+        {change.event && (
+          <div className="mb-4">
+            <div className="text-xs font-black uppercase tracking-widest" style={{ opacity: 0.75 }}>Your event:</div>
+            <div className="text-2xl font-black leading-tight">{change.event}</div>
+          </div>
+        )}
+        {!main && change.event && change.reason && (
+          // Events that change no coins or items (Star Shuffle, an empty Yoshi's Egg): the result is the news
+          <div className="text-xl font-black leading-snug">{change.reason}</div>
+        )}
         {main && (
           <>
             <div className="text-5xl mb-2">{main.icon}</div>
@@ -319,7 +329,10 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
             ))}
           </div>
         )}
-        {change.reason && (
+        {change.reason && main && (
+          <div className="text-sm font-semibold mt-3" style={{ opacity: 0.8 }}>{change.reason}</div>
+        )}
+        {change.reason && !main && !change.event && (
           <div className="text-sm font-semibold mt-3" style={{ opacity: 0.8 }}>{change.reason}</div>
         )}
         <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: '#1b2745' }}>

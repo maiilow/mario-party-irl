@@ -484,7 +484,7 @@ Phase 5 is done:
 
 After Phase 5 (26 Dec):
 - `/host` has "Reset game" (`resetGame` action, undoable). Each game has a `gameId`; sessions are stored as `<gameId>:<playerId>`, so links only work in their own game.
-- Change popups: `dispatch` compares every player before and after each action and stores a `PlayerChange` (coins, Stars, items gained/lost, reason from the log) in `state.changes`. The phone pops up each new change for that player once ("You won 7 coins!"), green for gains, red for losses, "Lucky space!" badge for Lucky results. Undo removes them.
+- Change popups: `dispatch` compares every player before and after each action and stores a `PlayerChange` (coins, Stars, items gained/lost, reason from the log) in `state.changes`. The phone pops up each new change for that player once ("You won 7 coins!"), green for gains, red for losses, "Lucky space!" badge for Lucky results. Undo removes them. An Event space result always pops up for the lander, titled "Your event: <name>", even when nothing was won or lost (Star Shuffle, an empty Yoshi's Egg, Haunted Mirror with the new space).
 - Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
 - Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
 - Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". The Me tab no longer shows the position and path strip; the Board tab has the map, your position and the Star.

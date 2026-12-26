@@ -1183,3 +1183,37 @@ describe('Reverse Mushroom', () => {
     expect(moveProblem(s.current, 'p1', 5)).toBeNull();
   });
 });
+
+// ─── "Your event" popups ──────────────────────────────────────────────────────
+
+describe('event popups', () => {
+  const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1');
+  const land = (rng: number[]) => dispatch(patch(mk2(), 'p1', { space: 16 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(...rng));
+
+  it("Yoshi's Egg coins: titled with the event", () => {
+    expect(mine(land([0, 0]))).toMatchObject({ event: "Yoshi's Egg", coins: CONFIG.yoshiEggCoins });
+  });
+
+  it("an empty Yoshi's Egg still pops up", () => {
+    expect(mine(land([0, 0.95]))).toMatchObject({ event: "Yoshi's Egg", coins: 0 });
+  });
+
+  it('Star Shuffle pops up for the lander', () => {
+    const c = mine(land([0.6, 0]));
+    expect(c).toMatchObject({ event: 'Star Shuffle' });
+    expect(c?.reason).toContain('Star moved to spot');
+  });
+
+  it('Haunted Mirror tells the lander where they ended up', () => {
+    let s = patch(patch(mk2(), 'p1', { space: 16 }), 'p2', { space: 40 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.45, 0));
+    expect(mine(s)).toMatchObject({ event: 'Haunted Mirror', movedTo: 40 });
+  });
+
+  it('Shooting Star: the result after the spin is titled', () => {
+    let s = land([0.9]);
+    expect(mine(s)).toBeUndefined(); // nothing yet: the spin panel is showing
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
+    expect(mine(s)).toMatchObject({ event: 'Shooting Star', coins: 1 });
+  });
+});

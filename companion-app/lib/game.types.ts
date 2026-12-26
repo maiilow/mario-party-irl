@@ -71,6 +71,8 @@ export interface LogEntry {
   starDelta?: number;
   // Set on Lucky space results so the player's phone can show a popup.
   lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
+  // Set on the result of an Event space, so the phone can title the popup "Your event: …".
+  event?: string;
 }
 
 // What one action did to one player's coins, Stars and items. Recorded by
@@ -87,6 +89,7 @@ export interface PlayerChange {
   lucky?: boolean;        // a Lucky space result
   movedTo?: number;       // someone else moved this player (Warp Card, Haunted Mirror)
   reversed?: boolean;     // hit by a Reverse Mushroom: next move goes backwards
+  event?: string;         // the result of this player's Event space (its name)
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';

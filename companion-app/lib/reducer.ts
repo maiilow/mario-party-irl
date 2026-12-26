@@ -259,8 +259,21 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
 
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
   const event = weightedPick(EVENTS, rng); // weights from game.config.ts
-  return applyEvent(state, playerId, event.id, rng);
+  const before = state.log.length;
+  state = applyEvent(state, playerId, event.id, rng);
+  // Events that finish straight away: tag their result for the "Your event" popup.
+  // Events with a choice (Boo's Bargain, Shooting Star) tag their result when answered.
+  return event.kind === 'auto' ? tagEvent(state, before, event.name) : state;
 }
+
+/** Mark the log lines added since `before` as the result of an Event space. */
+function tagEvent(state: GameState, before: number, eventName: string): GameState {
+  const added = state.log.length - before;
+  if (added <= 0) return state;
+  return { ...state, log: [...state.log.slice(0, added).map(e => ({ ...e, event: eventName })), ...state.log.slice(added)] };
+}
+
+const eventName = (id: EventId) => EVENTS.find(e => e.id === id)!.name;
 
 function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: () => number): GameState {
   switch (eventId) {
@@ -295,7 +308,7 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
     case 'starShuffle': {
       const newSpot = pickOtherStarSpot(state.starSpot, rng);
       state = { ...state, starSpot: newSpot };
-      state = addLog(state, logEntry(null, `Star Shuffle: Star moved to spot ${newSpot}`));
+      state = addLog(state, logEntry(playerId, `Star Shuffle: Star moved to spot ${newSpot}`)); // the lander's event
       return state;
     }
 
@@ -668,6 +681,7 @@ function handleAnswerPending(
     case 'booBargain': {
       const ans = answer as { type: 'booBargain'; choice: string; targetId?: string };
       state = dequeueFirst(state);
+      const logBefore = state.log.length;
 
       if (ans.choice === 'stealCoins' && ans.targetId) {
         const p = state.players[playerId];
@@ -691,12 +705,15 @@ function handleAnswerPending(
       } else {
         state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
       }
+      state = tagEvent(state, logBefore, eventName('boosBargain'));
       return processQueue(state, rng);
     }
 
     case 'shootingStar': {
       state = dequeueFirst(state);
+      const before = state.log.length;
       state = drawShootingStar(state, playerId, rng);
+      state = tagEvent(state, before, eventName('shootingStar'));
       return processQueue(state, rng);
     }
 
@@ -1024,9 +1041,12 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
     const itemsLost = itemsMissing(before.items, p.items);
     // Moved by something other than entering your own space (Warp Card, Haunted Mirror)
     const ownMove = action.type === 'enterSpace' && action.playerId === p.id;
-    const movedTo = !ownMove && p.space !== before.space && p.space !== null ? p.space : undefined;
+    // Moved by someone else, or moved again after landing (Haunted Mirror on your own Event space)
+    const movedAfterLanding = ownMove && action.type === 'enterSpace' && p.space !== action.spaceId;
+    const movedTo = (!ownMove || movedAfterLanding) && p.space !== before.space && p.space !== null ? p.space : undefined;
     const reversed = !!p.reversed && !before.reversed;
-    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed) continue;
+    const event = newLog.find(e => e.playerId === p.id && e.event)?.event;
+    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
     const general = newLog.filter(e => e.playerId === null);
@@ -1039,6 +1059,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
       reason: lines.join(' · '),
       ...(movedTo !== undefined ? { movedTo } : {}),
       ...(reversed ? { reversed } : {}),
+      ...(event ? { event } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
     });
   }
