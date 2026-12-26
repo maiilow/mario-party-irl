@@ -20,8 +20,8 @@ export const CONFIG = {
   booBargainCoinMax: 10,
   booBargainStarCost: 35,
   yoshiEggCoins: 5,
-  shellCost: 5,
-  booBellMax: 8,
+  shellCost: 8,         // Shell: what the target loses
+  booBellMax: 15,       // Boo Bell: the most it steals
   shootingStarCoins: 1, // Shooting Star: what each drawn player pays
   starGrabFallback: 20, // coins lost if no star for Star Grab
   maxNameLength: 16,    // join screen: longest real name a player can type
@@ -56,13 +56,13 @@ interface ItemDef {
 //     Shop 2 = Shell, Boo Bell, Warp Card
 //     Shop 3 = all items
 export const ITEMS: Record<ItemId, ItemDef> = {
-  mushroom:       { name: 'Mushroom',        price: 3, effect: 'Move 3 extra spaces this turn',                     shops: [1, 3],       giftWeight: 6 },
+  mushroom:       { name: 'Mushroom',        price: 3, effect: `Move ${CONFIG.mushRoll} extra spaces this turn`,                     shops: [1, 3],       giftWeight: 6 },
   superShield:    { name: 'Super Shield',    price: 4, effect: 'Cancel one Shell, Boo Bell or Warp Card used on you', shops: [1, 3],      giftWeight: 4 },
-  goldenMushroom: { name: 'Golden Mushroom', price: 5, effect: 'Move 6 extra spaces this turn',                     shops: [3],          giftWeight: 3 },
-  shell:          { name: 'Shell',           price: 5, effect: 'Target player loses 5 coins',                       shops: [2, 3],       giftWeight: 5 },
+  goldenMushroom: { name: 'Golden Mushroom', price: 5, effect: `Move ${CONFIG.goldenRoll} extra spaces this turn`,                     shops: [3],          giftWeight: 3 },
+  shell:          { name: 'Shell',           price: 5, effect: `The player you pick loses ${CONFIG.shellCost} coins`,                       shops: [2, 3],       giftWeight: 5 },
   customDice:     { name: 'Custom Dice',     price: 6, effect: 'Choose your roll from 1–10',                        shops: [1, 3],       giftWeight: 3 },
   warpCard:       { name: 'Warp Card',       price: 6, effect: 'Swap board positions with a player',                shops: [2, 3],       giftWeight: 3 },
-  booBell:        { name: 'Boo Bell',        price: 8, effect: 'Steal up to 8 coins from a player',                 shops: [2, 3],       giftWeight: 2 },
+  booBell:        { name: 'Boo Bell',        price: 8, effect: `Steal up to ${CONFIG.booBellMax} coins from a player`,                 shops: [2, 3],       giftWeight: 2 },
 };
 
 export const ALL_ITEM_IDS: ItemId[] = Object.keys(ITEMS) as ItemId[];

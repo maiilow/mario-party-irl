@@ -902,7 +902,8 @@ describe('hostAdjust', () => {
 // ─── Use item ─────────────────────────────────────────────────────────────────
 
 describe('useItem', () => {
-  it('shell: target loses 5 coins, item is consumed', () => {
+  it('shell: target loses 8 coins, item is consumed', () => {
+    expect(CONFIG.shellCost).toBe(8);
     let s = patch(mk2(), 'p1', { items: ['shell'] });
     s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
     expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins - CONFIG.shellCost);
@@ -917,19 +918,21 @@ describe('useItem', () => {
     expect(s.current.players['p2'].space).toBe(10);
   });
 
-  it('booBell: steals up to 8 coins', () => {
+  it('booBell: steals everything when the target has less than the cap', () => {
     let s = patch(mk2(), 'p1', { items: ['booBell'] });
-    s = patch(s, 'p2', { coins: 5 }); // has less than 8 coins
+    s = patch(s, 'p2', { coins: 5 }); // has less than booBellMax
     s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'booBell', targetId: 'p2' });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5); // stole all 5
     expect(s.current.players['p2'].coins).toBe(0);
   });
 
-  it('booBell: capped at 8 when target has more', () => {
-    let s = patch(mk2(), 'p1', { items: ['booBell'] }); // p2 has 15
+  it('booBell: capped at booBellMax (15) when the target has more', () => {
+    let s = patch(mk2(), 'p1', { items: ['booBell'] });
+    s = patch(s, 'p2', { coins: 40 });
     s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'booBell', targetId: 'p2' });
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.booBellMax); // 15+8=23
-    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins - CONFIG.booBellMax); // 15-8=7
+    expect(CONFIG.booBellMax).toBe(15);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 15);
+    expect(s.current.players['p2'].coins).toBe(40 - 15);
   });
 
   it('cannot use an item you do not have', () => {

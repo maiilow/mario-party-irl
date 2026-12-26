@@ -8,18 +8,10 @@ import { getPath, getSpace, positionName, starNodeId, starSpotOf, SPACE_COLOR } 
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
+import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import { newActionId } from '@/lib/actionId';
 import { pendingResponder, TARGET_ITEMS } from '@/lib/reducer';
 
-const ITEM_ICON: Record<ItemId, string> = {
-  mushroom:       '🍄',
-  superShield:    '🛡️',
-  goldenMushroom: '✨',
-  shell:          '🐚',
-  customDice:     '🎲',
-  warpCard:       '🃏',
-  booBell:        '👻',
-};
 
 function useCountUp(value: number, duration = 400) {
   const [display, setDisplay] = useState(value);
@@ -111,7 +103,7 @@ function ItemCard({ itemId, onUse }: { itemId: ItemId; onUse?: () => void }) {
     <div className="cc-card flex flex-col items-center gap-2 p-3 flex-1 min-w-0">
       <div className="text-3xl">{ITEM_ICON[itemId]}</div>
       <div className="font-black text-sm text-center leading-tight">{def.name}</div>
-      <div className="text-xs text-center font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>{def.effect}</div>
+      <div className="text-xs text-center font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}><ItemEffect itemId={itemId} /></div>
       {passive ? (
         <div className="mt-auto text-[11px] font-bold text-center" style={{ color: 'rgba(255,255,255,0.45)' }}>Works by itself</div>
       ) : onUse ? (
@@ -175,7 +167,7 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
           <span className="text-4xl">{ITEM_ICON[itemId]}</span>
           <div className="min-w-0">
             <div className="font-black text-xl leading-tight">{def.name}</div>
-            <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>{def.effect}</div>
+            <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}><ItemEffect itemId={itemId} /></div>
           </div>
         </div>
 

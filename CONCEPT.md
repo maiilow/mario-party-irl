@@ -209,10 +209,10 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Mushroom | 3 | Move 3 extra spaces this turn | Shops 1 and 3 | 6 |
 | Super Shield | 4 | Cancel one Shell, Boo Bell or Warp Card used on you, then it is used up | Shops 1 and 3 | 4 |
 | Golden Mushroom | 5 | Move 6 extra spaces this turn | Shop 3 only | 3 |
-| Shell | 5 | One player of your choice loses 5 coins | Shops 2 and 3 | 5 |
+| Shell | 5 | One player of your choice loses 8 coins | Shops 2 and 3 | 5 |
 | Custom Dice | 6 | Choose your roll from 1–10 | Shops 1 and 3 | 3 |
 | Warp Card | 6 | Swap board positions with a player of your choice | Shops 2 and 3 | 3 |
-| Boo Bell | 8 | Steal up to 8 coins from a player of your choice | Shops 2 and 3 | 2 |
+| Boo Bell | 8 | Steal **up to** 15 coins from a player of your choice | Shops 2 and 3 | 2 |
 
 Shop 1 sells movement and defence. Shop 2 sells attacks. Shop 3 (deep on the board) carries both. Gift spaces give a random item, weighted by the gift weight column.
 

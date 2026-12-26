@@ -7,11 +7,12 @@ import { CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
 import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
+import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 
 // ── Building blocks ──────────────────────────────────────────────────────────
 
 function Panel({ title, subtitle, children, accent = '#d4a93e' }: {
-  title: string; subtitle?: string; children?: React.ReactNode; accent?: string;
+  title: string; subtitle?: React.ReactNode; children?: React.ReactNode; accent?: string;
 }) {
   return (
     <div className="cc-card cc-pop p-5" style={{ outline: `2px solid ${accent}` }}>
@@ -25,7 +26,7 @@ function Panel({ title, subtitle, children, accent = '#d4a93e' }: {
 }
 
 function Choice({ label, detail, onClick, disabled, primary }: {
-  label: string; detail?: string; onClick: () => void; disabled?: boolean; primary?: boolean;
+  label: React.ReactNode; detail?: React.ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean;
 }) {
   return (
     <button
@@ -192,8 +193,8 @@ export default function PendingPanel({ state, playerId, token }: {
           {stock.map(id => (
             <Choice
               key={id}
-              label={`${ITEMS[id].name} · ${ITEMS[id].price} coins`}
-              detail={ITEMS[id].effect}
+              label={<>{ITEM_ICON[id]} {ITEMS[id].name} · {ITEMS[id].price} coins</>}
+              detail={<ItemEffect itemId={id} />}
               onClick={() => answer({ type: 'shop', itemId: id })}
               disabled={busy || full || me.coins < ITEMS[id].price}
             />
@@ -296,9 +297,9 @@ export default function PendingPanel({ state, playerId, token }: {
     case 'giftSwap':
       if (!myMove) return null;
       body = (
-        <Panel title={`🎁 You got ${ITEMS[step.newItem].name}`} subtitle={`${ITEMS[step.newItem].effect}. Your bag is full: swap an item or keep your bag.`} accent="#4ca85c">
+        <Panel title={`🎁 You got ${ITEM_ICON[step.newItem]} ${ITEMS[step.newItem].name}`} subtitle={<><ItemEffect itemId={step.newItem} />. Your bag is full: swap an item or keep your bag.</>} accent="#4ca85c">
           {me.items.map((id: ItemId, i) => (
-            <Choice key={`${id}-${i}`} label={`Swap out ${ITEMS[id].name}`} detail={ITEMS[id].effect} onClick={() => answer({ type: 'giftSwap', swapOut: id })} disabled={busy} />
+            <Choice key={`${id}-${i}`} label={<>Swap out {ITEM_ICON[id]} {ITEMS[id].name}</>} detail={<ItemEffect itemId={id} />} onClick={() => answer({ type: 'giftSwap', swapOut: id })} disabled={busy} />
           ))}
           <Choice primary label="Keep my bag" onClick={() => answer({ type: 'giftSwap', swapOut: null })} disabled={busy} />
         </Panel>
