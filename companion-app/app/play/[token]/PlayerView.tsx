@@ -37,16 +37,50 @@ function useCountUp(value: number, duration = 400) {
 function ItemCard({ itemId, onUse }: { itemId: ItemId; onUse?: () => void }) {
   const def = ITEMS[itemId];
   const passive = itemId === 'superShield';
+  const [info, setInfo] = useState(false);
   return (
-    <div className="cc-card flex flex-col items-center gap-2 p-3 flex-1 min-w-0">
+    <div className="cc-card relative flex flex-col items-center gap-2 p-3 pt-4 flex-1 min-w-0">
+      {/* Just the name on the card; ⓘ explains what it does */}
+      <button onClick={() => setInfo(true)} aria-label={`What does the ${def.name} do?`}
+        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-xs font-black"
+        style={{ background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.75)' }}>
+        i
+      </button>
       <div className="text-3xl">{ITEM_ICON[itemId]}</div>
       <div className="font-black text-sm text-center leading-tight">{def.name}</div>
-      <div className="text-xs text-center font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}><ItemEffect itemId={itemId} /></div>
       {passive ? (
         <div className="mt-auto text-[11px] font-bold text-center" style={{ color: 'rgba(255,255,255,0.45)' }}>Works by itself</div>
       ) : onUse ? (
         <button onClick={onUse} className="cc-btn mt-auto w-full py-1.5 text-sm">Use</button>
       ) : null}
+      {info && <ItemInfo itemId={itemId} onClose={() => setInfo(false)} />}
+    </div>
+  );
+}
+
+/** What an item does, opened from the ⓘ on its card. */
+function ItemInfo({ itemId, onClose }: { itemId: ItemId; onClose: () => void }) {
+  const def = ITEMS[itemId];
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center" style={{ background: 'rgba(10,16,32,0.75)' }} onClick={onClose}>
+      <div className="cc-pop w-full max-w-md rounded-t-3xl p-5"
+        style={{ background: '#223060', paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+        onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3 mb-3">
+          <span className="text-4xl">{ITEM_ICON[itemId]}</span>
+          <div className="font-black text-xl leading-tight">{def.name}</div>
+        </div>
+        <p className="font-semibold mb-2"><ItemEffect itemId={itemId} /></p>
+        {ITEM_HOW[itemId] && (
+          <p className="text-sm font-semibold mb-4" style={{ color: 'rgba(255,255,255,0.65)' }}>{ITEM_HOW[itemId]}</p>
+        )}
+        {itemId === 'superShield' && (
+          <p className="text-sm font-semibold mb-4" style={{ color: 'rgba(255,255,255,0.65)' }}>
+            You don’t need to do anything: it blocks the next attack on you by itself.
+          </p>
+        )}
+        <button onClick={onClose} className="cc-btn w-full py-3.5 text-base">Got it</button>
+      </div>
     </div>
   );
 }
