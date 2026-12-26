@@ -1,7 +1,8 @@
 'use client';
 
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, CONFIG, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, CONFIG, ITEMS, getMinigame } from '@/lib/game.config';
+import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 
@@ -25,6 +26,15 @@ function StatBadge({ icon, value }: { icon: string; value: number }) {
   );
 }
 
+function ItemIcons({ player }: { player: Player }) {
+  if (player.items.length === 0) return null;
+  return (
+    <span className="flex items-center gap-1 text-sm">
+      {player.items.map((item, i) => <span key={i} title={ITEMS[item].name}>{ITEM_ICON[item]}</span>)}
+    </span>
+  );
+}
+
 function PlayerRow({ player, rank }: { player: Player; rank: number }) {
   return (
     <div className="cc-card flex items-center gap-3 px-4 py-3">
@@ -34,7 +44,7 @@ function PlayerRow({ player, rank }: { player: Player; rank: number }) {
       <div className="flex gap-3 text-sm font-bold text-white/80">
         <StatBadge icon="⭐" value={player.stars} />
         <StatBadge icon="🪙" value={player.coins} />
-        <StatBadge icon="🎒" value={player.items.length} />
+        <ItemIcons player={player} />
       </div>
     </div>
   );
@@ -50,7 +60,7 @@ function FeaturedCard({ player, rank }: { player: Player; rank: number }) {
       <div className="flex gap-4 mt-1">
         <StatBadge icon="⭐" value={player.stars} />
         <StatBadge icon="🪙" value={player.coins} />
-        <StatBadge icon="🎒" value={player.items.length} />
+        <ItemIcons player={player} />
       </div>
     </div>
   );

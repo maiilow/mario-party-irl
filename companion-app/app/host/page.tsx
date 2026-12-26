@@ -620,14 +620,12 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
               </div>
               {/* Items */}
               <div className="flex justify-center items-center gap-1 text-xl leading-none">
-                {p.items.length === 0
-                  ? <span className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>
-                  : p.items.map((item, i) => (
+                {p.items.map((item, i) => (
                     <span key={i} title={ITEMS[item].name} className="flex items-center justify-center w-7 h-7 rounded-lg"
                       style={{ background: 'rgba(255,255,255,0.1)' }}>
                       {ITEM_ICON[item]}
                     </span>
-                  ))}
+                ))}
               </div>
               {/* Space */}
               <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
