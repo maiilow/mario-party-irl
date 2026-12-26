@@ -107,6 +107,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Readable from ~4 m; designed for 1920 × 1080. Updates live via Supabase Realtime.
 
 ### `/play/[token]` — Player home
+- Two tabs at the bottom: **Me** (everything below) and **Board** (the printed board, zoom 1×/2×/3×, drag to move). A red dot on Me when it's your turn or a choice is waiting
 - Header: avatar, real name, rank ("3rd of 11"), round pill
 - Stats card: Stars and coins (coins animate up/down)
 - Path strip: current space circle + next 5 spaces with type colours + Star marker if on the route
@@ -149,6 +150,8 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 ## 5. Board data
 
 `board.json` is the only source for spaces, routes, shops and Star spots. Never retype or edit it by hand. There is a copy at `companion-app/lib/board.json` (used by the app) and at the repo root.
+
+**The printed board** is `design/board.png` ("Race to Midnight", updated 26 Dec 2026, 6250×4419). It matches `board.json` exactly (all space types, forks, Star spots, 60 → 46 loop). Phones show a 3000 px copy, `companion-app/public/board.jpg`, on the Board tab. If the board picture changes, replace both and re-check it against `board.json`. On the print, Lucky spaces are blue with a clover, and the key calls space 15 "Count Down" (the app says "Bowser").
 
 - `spaces[]`: `id`, `type`, `next` (one or two ids)
 - `type`: `coins`, `loseCoins`, `event`, `lucky`, `gift`, `vs`, `shop`, `bowser`
