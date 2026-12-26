@@ -1,7 +1,7 @@
 // Timing of the bonus Star race on the TV. Phones hold back their "Bonus Star!"
 // popup until the race is over, so nobody's phone spoils it.
-export const RACE_INTRO_MS = 2000;   // the Star's name, racers at the start
-export const RACE_RUN_MS = 7000;     // the climb
+export const RACE_INTRO_MS = 1500;   // the Star's name, racers at the start
+export const RACE_RUN_MS = 4700;     // the climb
 export const RACE_RESULT_MS = 8000;  // the winner shown, then back to the board
 export const BONUS_REVEAL_MS = RACE_INTRO_MS + RACE_RUN_MS;
 
