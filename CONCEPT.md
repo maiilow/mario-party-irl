@@ -487,7 +487,7 @@ After Phase 5 (26 Dec):
 - Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". Path strip shows the next 10 steps; at forks it follows the way to the active Star and names the other way ("or 7").
 - Numpad page: cream preview is a third of the screen; keys and Confirm centred below.
 - Move limit: `moveProblem` in the reducer refuses a move longer than 10 steps (Star spots count), plus 3 / 6 after a Mushroom / Golden Mushroom used this turn (`state.bonusSteps`, cleared when the player moves or the turn ends). `/api/action` returns the reason. On the numpad, a too-far space shows "Too far", and if the player holds a Mushroom that covers it, "Use Mushroom (+3) and confirm". Star and shop detection now only consider routes within that limit.
-- Still missing: there is no general way to use items from the phone (Shell, Boo Bell, Warp Card, Custom Dice, Super Shield). Only Mushrooms, through the numpad.
+- Items from the phone: each item card has "Use" on your turn (before entering your space). Shell, Boo Bell and Warp Card ask for a player. `itemProblem` refuses wrong uses before the item is used up. Super Shield is passive: it cancels the next Shell, Boo Bell or Warp Card aimed at its holder, and both items are used up. A player moved by someone else (Warp Card, Haunted Mirror) gets a popup with their new space.
 
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 

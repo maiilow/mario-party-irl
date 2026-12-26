@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dispatch, moveProblem, initialStore } from '../reducer';
+import { dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -1042,5 +1042,43 @@ describe('move limit (die goes to 10)', () => {
     const s = mk2();
     expect(moveProblem(s.current, 'p1', 10)).toBeNull();
     expect(moveProblem(s.current, 'p1', 11)).toContain('11 steps');
+  });
+});
+
+// ─── Using items from the phone ───────────────────────────────────────────────
+
+describe('item use rules', () => {
+  it('a Shell without a target (or at yourself) is refused and not used up', () => {
+    let s = patch(mk2(), 'p1', { items: ['shell'] });
+    expect(itemProblem(s.current, 'p1', 'shell')).toBe('Pick a player');
+    expect(itemProblem(s.current, 'p1', 'shell', 'p1')).toBe('Pick another player');
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'shell' });
+    expect(s.current.players['p1'].items).toEqual(['shell']);
+  });
+
+  it('only on your own turn', () => {
+    const s = patch(mk2(), 'p2', { items: ['shell'] }); // p1's turn
+    expect(itemProblem(s.current, 'p2', 'shell', 'p1')).toContain('your turn');
+  });
+
+  it('a Super Shield blocks a Shell; both are used up', () => {
+    let s = patch(patch(mk2(), 'p1', { items: ['shell'] }), 'p2', { items: ['superShield'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.players['p2'].items).toEqual([]);
+    expect(s.current.players['p1'].items).toEqual([]);
+    expect(s.current.log[0].description).toContain('blocked');
+  });
+
+  it('the Super Shield cannot be used directly', () => {
+    const s = patch(mk2(), 'p1', { items: ['superShield'] });
+    expect(itemProblem(s.current, 'p1', 'superShield')).toContain('works by itself');
+  });
+
+  it('a Warp Card tells the other player where they were moved', () => {
+    let s = patch(patch(mk2(), 'p1', { space: 10, items: ['warpCard'] }), 'p2', { space: 30 });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'warpCard', targetId: 'p2' });
+    const forP2 = (s.current.changes ?? []).find(c => c.playerId === 'p2');
+    expect(forP2).toMatchObject({ movedTo: 10 });
   });
 });

@@ -81,6 +81,7 @@ export interface PlayerChange {
   itemsLost: ItemId[];
   reason: string;         // from this action's log lines
   lucky?: boolean;        // a Lucky space result
+  movedTo?: number;       // someone else moved this player (Warp Card, Haunted Mirror)
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';

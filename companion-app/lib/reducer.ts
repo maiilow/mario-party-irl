@@ -698,6 +698,33 @@ function handleAnswerPending(
 
 // ─── Use item ─────────────────────────────────────────────────────────────────
 
+// Items used on another player. A Super Shield held by that player cancels them.
+export const TARGET_ITEMS: readonly ItemId[] = ['shell', 'booBell', 'warpCard'];
+
+/**
+ * Why this item cannot be used now, or null if it can. Checked before the item
+ * is used up, so a mistake never costs the item. Also gives /api/action its message.
+ */
+export function itemProblem(state: GameState, playerId: string, itemId: ItemId, targetId?: string): string | null {
+  const p = state.players[playerId];
+  if (!p || !p.items.includes(itemId)) return 'You don’t have that item';
+  if (itemId === 'superShield') return 'The Super Shield works by itself when someone attacks you';
+  if (state.phase !== 'playing' || currentPlayerId(state) !== playerId) return 'Items can only be used on your turn';
+  if (state.pendingQueue.length > 0) return 'Finish the current step first';
+  if (TARGET_ITEMS.includes(itemId)) {
+    if (!targetId || !state.players[targetId]) return 'Pick a player';
+    if (targetId === playerId) return 'Pick another player';
+  }
+  return null;
+}
+
+function removeItem(state: GameState, playerId: string, itemId: ItemId): GameState {
+  const p = state.players[playerId];
+  const items = [...p.items];
+  items.splice(items.indexOf(itemId), 1);
+  return setPlayer(state, { ...p, items });
+}
+
 function handleUseItem(
   state: GameState,
   playerId: string,
@@ -705,16 +732,18 @@ function handleUseItem(
   targetId: string | undefined,
   _rng: () => number,
 ): GameState {
+  if (itemProblem(state, playerId, itemId, targetId)) return state;
   const p = state.players[playerId];
-  if (!p.items.includes(itemId)) return state;
-  if (state.phase !== 'playing') return state;
-  if (currentPlayerId(state) !== playerId) return state;
-  if (state.pendingQueue.length > 0) return state;
 
-  // Remove item first
-  const newItems = [...p.items];
-  newItems.splice(newItems.indexOf(itemId), 1);
-  state = setPlayer(state, { ...p, items: newItems });
+  // Use the item up
+  state = removeItem(state, playerId, itemId);
+
+  // Super Shield: cancels the attack, and is used up too
+  if (targetId && TARGET_ITEMS.includes(itemId) && state.players[targetId].items.includes('superShield')) {
+    state = removeItem(state, targetId, 'superShield');
+    const target = state.players[targetId];
+    return addLog(state, logEntry(playerId, `${ITEMS[itemId].name} on ${target.character} blocked by a Super Shield`));
+  }
 
   switch (itemId) {
     case 'shell': {
@@ -766,8 +795,7 @@ function handleUseItem(
       return state;
 
     case 'superShield':
-      state = addLog(state, logEntry(playerId, 'Super Shield activated (cancels next attack on you)'));
-      return state;
+      return state; // passive, never used directly (itemProblem refuses it)
 
     default: {
       const _: never = itemId;
@@ -945,7 +973,8 @@ function itemsMissing(a: ItemId[], b: ItemId[]): ItemId[] {
  * each player whose coins, Stars or items changed. The reason is this action's
  * log lines about that player, or else its general lines (e.g. minigame payouts).
  */
-function recordChanges(prev: GameState, next: GameState, actionId: string): PlayerChange[] {
+function recordChanges(prev: GameState, next: GameState, action: Action): PlayerChange[] {
+  const actionId = action.id;
   const newLog = next.log.slice(0, Math.max(0, next.log.length - prev.log.length)).reverse();
   const found: PlayerChange[] = [];
 
@@ -956,7 +985,10 @@ function recordChanges(prev: GameState, next: GameState, actionId: string): Play
     const stars = p.stars - before.stars;
     const itemsGained = itemsMissing(p.items, before.items);
     const itemsLost = itemsMissing(before.items, p.items);
-    if (!coins && !stars && !itemsGained.length && !itemsLost.length) continue;
+    // Moved by something other than entering your own space (Warp Card, Haunted Mirror)
+    const ownMove = action.type === 'enterSpace' && action.playerId === p.id;
+    const movedTo = !ownMove && p.space !== before.space && p.space !== null ? p.space : undefined;
+    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
     const general = newLog.filter(e => e.playerId === null);
@@ -967,6 +999,7 @@ function recordChanges(prev: GameState, next: GameState, actionId: string): Play
       playerId: p.id,
       coins, stars, itemsGained, itemsLost,
       reason: lines.join(' · '),
+      ...(movedTo !== undefined ? { movedTo } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
     });
   }
@@ -998,7 +1031,7 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
   const stateWithId: GameState = {
     ...newState,
     processedActionIds: [...newState.processedActionIds, action.id],
-    changes: action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action.id),
+    changes: action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action),
   };
 
   return {

@@ -8,6 +8,8 @@ import { getPath, getSpace, positionName, starNodeId, starSpotOf, SPACE_COLOR } 
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
+import { newActionId } from '@/lib/actionId';
+import { TARGET_ITEMS } from '@/lib/reducer';
 
 const ITEM_ICON: Record<ItemId, string> = {
   mushroom:       '🍄',
@@ -102,13 +104,119 @@ function PathStrip({ player, starSpot }: { player: Player; starSpot: number }) {
   );
 }
 
-function ItemCard({ itemId }: { itemId: ItemId }) {
+function ItemCard({ itemId, onUse }: { itemId: ItemId; onUse?: () => void }) {
   const def = ITEMS[itemId];
+  const passive = itemId === 'superShield';
   return (
-    <div className="cc-card flex flex-col items-center gap-2 p-4 flex-1">
+    <div className="cc-card flex flex-col items-center gap-2 p-3 flex-1 min-w-0">
       <div className="text-3xl">{ITEM_ICON[itemId]}</div>
       <div className="font-black text-sm text-center leading-tight">{def.name}</div>
       <div className="text-xs text-center font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>{def.effect}</div>
+      {passive ? (
+        <div className="mt-auto text-[11px] font-bold text-center" style={{ color: 'rgba(255,255,255,0.45)' }}>Works by itself</div>
+      ) : onUse ? (
+        <button onClick={onUse} className="cc-btn mt-auto w-full py-1.5 text-sm">Use</button>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Using an item ─────────────────────────────────────────────────────────────
+
+const ITEM_HOW: Partial<Record<ItemId, string>> = {
+  mushroom: 'Use it before you move. Then move and enter your new space.',
+  goldenMushroom: 'Use it before you move. Then move and enter your new space.',
+  customDice: 'Don’t roll: pick a number from 1 to 10, move that far, then enter your new space.',
+};
+
+function ItemSheet({ itemId, state, playerId, token, onClose }: {
+  itemId: ItemId; state: GameState; playerId: string; token: string; onClose: () => void;
+}) {
+  const def = ITEMS[itemId];
+  const needsTarget = TARGET_ITEMS.includes(itemId);
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const others = state.turnOrder.filter(id => id !== playerId).map(id => state.players[id]).filter(Boolean);
+  const target = targetId ? state.players[targetId] : null;
+
+  async function use() {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: { type: 'useItem', id: newActionId(), playerId, itemId, ...(targetId ? { targetId } : {}) },
+          token,
+        }),
+      });
+      if (res.ok) { onClose(); return; }
+      setError((await res.json()).error ?? 'Something went wrong');
+    } catch {
+      setError('No connection. Try again.');
+    }
+    setBusy(false);
+  }
+
+  const label = !needsTarget ? `Use ${def.name}`
+    : !target ? 'Pick a player'
+    : itemId === 'shell' ? `Throw the Shell at ${target.realName}`
+    : itemId === 'booBell' ? `Steal from ${target.realName}`
+    : `Swap places with ${target.realName}`;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center" style={{ background: 'rgba(10,16,32,0.75)' }} onClick={onClose}>
+      <div className="cc-pop w-full max-w-md rounded-t-3xl p-5 max-h-[85dvh] flex flex-col"
+        style={{ background: '#223060', paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+        onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3 mb-3">
+          <span className="text-4xl">{ITEM_ICON[itemId]}</span>
+          <div className="min-w-0">
+            <div className="font-black text-xl leading-tight">{def.name}</div>
+            <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>{def.effect}</div>
+          </div>
+        </div>
+
+        {ITEM_HOW[itemId] && (
+          <p className="text-sm font-semibold mb-4" style={{ color: 'rgba(255,255,255,0.75)' }}>{ITEM_HOW[itemId]}</p>
+        )}
+
+        {needsTarget && (
+          <div className="flex-1 min-h-0 overflow-y-auto grid gap-2 mb-4">
+            {others.map(o => {
+              const picked = o.id === targetId;
+              return (
+                <button key={o.id} onClick={() => setTargetId(o.id)}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left"
+                  style={{ background: picked ? '#fbf1dc' : '#2d3f7a', color: picked ? '#1b2745' : 'white' }}>
+                  <div className="cc-avatar font-black shrink-0 text-white"
+                    style={{ width: 32, height: 32, fontSize: 13, background: o.color }}>
+                    {o.character[0]}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-black truncate">{o.realName}</div>
+                    <div className="text-xs font-bold opacity-60">{o.character}</div>
+                  </div>
+                  <span className="text-sm font-black shrink-0">
+                    {itemId === 'warpCard' ? (o.space === null ? 'Start' : positionName(o.space)) : `🪙 ${o.coins}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {error && <p className="text-center text-sm font-bold mb-3" style={{ color: '#e05252' }}>{error}</p>}
+
+        <div className="flex gap-2">
+          <button onClick={onClose} className="cc-btn-outline px-5 py-3.5 font-black">Cancel</button>
+          <button onClick={use} disabled={busy || (needsTarget && !target)} className="cc-btn flex-1 py-3.5 text-base">
+            {busy ? 'Using…' : label}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -171,6 +279,7 @@ function changeLines(c: PlayerChange): Array<{ text: string; icon?: string }> {
   if (c.stars < 0) lines.push({ text: `You lost ${n(c.stars, 'a Star', 'Stars')}`, icon: '⭐' });
   if (c.coins < 0) lines.push({ text: `You lost ${-c.coins} ${c.coins === -1 ? 'coin' : 'coins'}`, icon: '🪙' });
   for (const i of c.itemsLost) lines.push({ text: `${ITEMS[i].name} left your bag`, icon: ITEM_ICON[i] });
+  if (c.movedTo !== undefined) lines.push({ text: `You were moved to ${positionName(c.movedTo)}. Move your token there`, icon: '🌀' });
   return lines;
 }
 
@@ -218,6 +327,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   const { state, player, isMyTurn, loading, error } = usePlayer(token, playerId);
   const coins = useCountUp(player?.coins ?? 0);
   const popups = useChangePopups(state, playerId);
+  const [using, setUsing] = useState<ItemId | null>(null);
 
   if (loading) {
     return (
@@ -251,6 +361,8 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
     .filter(e => e.playerId === playerId)
     .slice(0, 4);
 
+  // Items can be used on your own turn, before you enter your new space
+  const canUseItems = isMyTurn && state.phase === 'playing' && state.pendingQueue.length === 0;
   const itemSlots = Array.from({ length: CONFIG.itemLimit }, (_, i) => player.items[i] ?? null);
 
   return (
@@ -379,7 +491,9 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         <div className="font-black mb-3">Your items</div>
         <div className="flex gap-3">
           {itemSlots.map((itemId, i) =>
-            itemId ? <ItemCard key={i} itemId={itemId as ItemId} /> : <EmptyItemSlot key={i} />
+            itemId
+              ? <ItemCard key={i} itemId={itemId as ItemId} onUse={canUseItems ? () => setUsing(itemId as ItemId) : undefined} />
+              : <EmptyItemSlot key={i} />
           )}
         </div>
       </div>
@@ -416,6 +530,9 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         </div>
       )}
 
+      {using && canUseItems && player.items.includes(using) && (
+        <ItemSheet itemId={using} state={state} playerId={playerId} token={token} onClose={() => setUsing(null)} />
+      )}
       {popups.change && <ChangePopup change={popups.change} more={popups.more} onClose={popups.dismiss} />}
 
     </div>
