@@ -502,7 +502,7 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 | 5. Join screen | Players can join from `/` without a curl command | ✅ Done |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
 
-### Where we left off (26 Dec 2026, end of the second session)
+### Where we left off (26 Dec 2026, end of the fourth session)
 
 Phase 5 is done:
 - `/` in the lobby is the join screen (pick a character, type a name, get your player link). Taken characters show who has them. A phone that has joined sees "Open my page".
@@ -542,9 +542,17 @@ Third session (26 Dec), all committed and pushed:
 - **TV refresh:** live pushes measured at 0.3–0.7 s even with a 550 KB row; the TV also re-checks every 4 s.
 - The build (`npm run build`) passes again: the two player pages export `instant = false`.
 
+Fourth session (26 Dec), all committed and pushed (last commit `8aaa6ac`):
+- **Guest photos and a two-step join (To do 3):** step 1 "who are you?" with photos, step 2 the character. All 10 photos are in `public/guests/` (`GUEST_PHOTOS`); every screen shows the photo with a slim 2 px ring in the character's colour (`app/PlayerAvatar.tsx`).
+- **Rejoin:** tap your photo on `/` (lobby) or `/rejoin` (during the game).
+- **Remove:** lobby "Remove" deletes the player; mid-game "Went home" freezes them (To do 6).
+- Not yet clicked through in a browser by me: the two-step join, `/rejoin`, Remove and Went home (checked through the API and tests only; 193 tests pass). `npm run build` not run locally this session (Vercel builds on push); check the deploy succeeded.
+- Open for the user to confirm: a player who goes home is out at once (not from the next round), and stays in the final ranking with frozen totals (no bonus Stars).
+
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
-**Next:** Phase 6, the full 8-round party test. 
+**Next:** Phase 6, the full 8-round party test (due 28 Dec): play a whole game through the API with test players checking every total, then give the user player links to click through on phones and the TV.
+
 **Testing:** the Supabase database only holds test data and may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
 
 ### To do (next)
@@ -557,7 +565,7 @@ Third session (26 Dec), all committed and pushed:
 6. ~~Known gaps~~ ✅ built 26 Dec. **Rejoin:** a guest who lost their link taps their own photo (on `/` in the lobby, on `/rejoin` during the game), confirms "Are you X?" and gets a fresh link (`/api/rejoin`, any phase; older links keep working). Anyone can tap anyone's photo: the user chose speed over a lock. **Remove:** in the lobby `/host` has "Remove" per player (`removePlayer`, host only, lobby only, undoable); the server deletes that player's links so they can't open the page of whoever takes the character next. **Went home (mid-game, decided 26 Dec):** the host taps "Went home" under a player on `/host` (refused while a step is waiting; undoable). The player gets `left: true` and leaves `turnOrder`: Stars, coins and items stay frozen; no more turns (if it was their turn, the next player is up, or the minigame if they were last); no minigame coins, no Bowser Tax/Revolution, no bonus Stars; nobody can pick them (VS, items, Boo's Bargain, random picks). They stay in the final ranking and get a card in the reveal, marked "🏠 went home" on the TV, host and their phone.
 7. Realtime sends the whole saved row (current state plus 30 undo snapshots) to every screen on every action. Measured 26 Dec: under 1 s even at 550 KB. Only worth splitting the undo history into its own row if phones feel slow.
 
-**State of the test game (26 Dec, end of third session):** 2 players (Joe as Mario, Kevin as Luigi), round 5, Joe on Bowser with the Cup pyramid challenge waiting (undo history cleared). Reset it whenever. `quiz_submissions` was empty at the end of the session (all test entries deleted); anything in it now was sent by guests. The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**
+**State of the test game (26 Dec, end of fourth session):** empty lobby, 0 players. Reset it whenever. `quiz_submissions` was empty at the end of the session (all test entries deleted); anything in it now was sent by guests. The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**
 
 ---
 
