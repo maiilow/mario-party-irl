@@ -262,14 +262,16 @@ function StarMovedOverlay({ state }: { state: GameState }) {
  * When the leaderboard order changes, cards slide to their new place instead
  * of jumping (measure before and after, then animate the difference).
  */
-function useSlidingCards(layout: string) {
+function useSlidingCards(layout: string, paused: boolean) {
   const last = useRef(new Map<string, DOMRect>());
   const lastLayout = useRef(layout);
   useLayoutEffect(() => {
-    // A different layout (hidden cards → ranking) fades instead: just remember
-    if (lastLayout.current !== layout) {
+    // A different layout (hidden cards → ranking) fades instead, and while the
+    // cards rise in they move by themselves: measure afresh afterwards
+    if (lastLayout.current !== layout || paused) {
       lastLayout.current = layout;
       last.current = new Map();
+      return;
     }
     const els = document.querySelectorAll<HTMLElement>('[data-player]');
     const next = new Map<string, DOMRect>();
@@ -319,7 +321,7 @@ function Overview({ state }: { state: GameState }) {
   const rising = final.status === 'playing' && ft >= sortAt && ft < crownAt + 1000;
   const crowned = finished && ft >= crownAt ? finalWinners(state).map(p => p.id) : [];
   const finalStage: 'none' | 'suspense' | 'crowned' = !state.winnerRevealedAt ? 'none' : ft >= crownAt ? 'crowned' : 'suspense';
-  useSlidingCards(secret ? 'secret' : 'ranking');
+  useSlidingCards(secret ? 'secret' : 'ranking', rising);
   // Ranked cards rise in one after another, last place first (the winner last)
   const riseStyle = (rank: number): React.CSSProperties | undefined => rising
     ? { animation: `rise-in 0.55s cubic-bezier(0.22,1,0.36,1) ${(ranked.length - rank) * (FINAL_SORT_MS - 600) / Math.max(1, ranked.length - 1)}ms both` }
