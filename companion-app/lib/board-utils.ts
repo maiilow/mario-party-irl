@@ -80,6 +80,6 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   gift:      'Receive a random item.',
   vs:        'Challenge another player in a 1v1.',
   shop:      'Spend coins on items.',
-  bowser:    `Bowser sleeps until round ${CONFIG.bowserSleepRounds} (−${CONFIG.bowserSleepCost} coins), then spins the Bowser wheel.`,
+  bowser:    `Rounds 1–${CONFIG.bowserSleepRounds}: Bowser sleeps, −${CONFIG.bowserSleepCost} coins. From round ${CONFIG.bowserSleepRounds + 1}: spin the Bowser wheel.`,
   star:      'Buy the Star if it is here.',
 };
