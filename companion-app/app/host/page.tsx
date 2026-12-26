@@ -7,6 +7,7 @@ import {
   TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
+import { newActionId } from '@/lib/actionId';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -39,7 +40,7 @@ async function post(pin: string, action: Record<string, unknown>) {
   const res = await fetch('/api/action', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: { id: crypto.randomUUID(), ...action }, pin }),
+    body: JSON.stringify({ action: { id: newActionId(), ...action }, pin }),
   });
   if (!res.ok) {
     const d = await res.json();
@@ -58,7 +59,7 @@ function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
     const res = await fetch('/api/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: { id: crypto.randomUUID(), type: 'undo' }, pin }),
+      body: JSON.stringify({ action: { id: newActionId(), type: 'undo' }, pin }),
     });
     if (res.status === 403) { setErr('Wrong PIN'); return; }
     onUnlock(pin);

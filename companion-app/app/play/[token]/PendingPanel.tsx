@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
 import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
+import { newActionId } from '@/lib/actionId';
 
 // ── Building blocks ──────────────────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ export default function PendingPanel({ state, playerId, token }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: { type: 'answerPending', id: crypto.randomUUID(), playerId, answer: a },
+          action: { type: 'answerPending', id: newActionId(), playerId, answer: a },
           token,
         }),
       });

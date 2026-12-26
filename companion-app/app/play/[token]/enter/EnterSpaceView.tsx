@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-utils';
+import { newActionId } from '@/lib/actionId';
 
 function NumKey({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -38,20 +39,26 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     if (!spaceNum || !spaceData) return;
     setSubmitting(true);
     setError('');
-    const res = await fetch('/api/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: { type: 'enterSpace', id: crypto.randomUUID(), playerId, spaceId: spaceNum },
-        token,
-      }),
-    });
-    const data = await res.json();
-    setSubmitting(false);
-    if (!res.ok) {
-      setError(data.error ?? 'Something went wrong');
-    } else {
+    try {
+      const res = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: { type: 'enterSpace', id: newActionId(), playerId, spaceId: spaceNum },
+          token,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? 'Something went wrong');
+        setSubmitting(false);
+        return;
+      }
       router.push(`/play/${token}`);
+    } catch {
+      // Never leave the button stuck on "Saving…"
+      setError('No connection. Try again.');
+      setSubmitting(false);
     }
   }
 
