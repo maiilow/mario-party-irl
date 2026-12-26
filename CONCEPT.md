@@ -110,7 +110,6 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Two tabs at the bottom: **Me** (everything below) and **Board** (the printed board, zoom 1× or 2×, drag to move). A red dot on Me when it's your turn or a choice is waiting
 - Header: avatar, real name, rank ("3rd of 11"), round pill
 - Stats card: Stars and coins (coins animate up/down)
-- Path strip: current space circle + next 5 spaces with type colours + Star marker if on the route
 - Three item slots (name, effect, icon); empty slots shown as dashed outlines
 - Recent personal log entries with coin deltas
 - "Enter my new space" CTA — only shown when it is this player's turn and no pending step is waiting
@@ -488,7 +487,7 @@ After Phase 5 (26 Dec):
 - Change popups: `dispatch` compares every player before and after each action and stores a `PlayerChange` (coins, Stars, items gained/lost, reason from the log) in `state.changes`. The phone pops up each new change for that player once ("You won 7 coins!"), green for gains, red for losses, "Lucky space!" badge for Lucky results. Undo removes them.
 - Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
 - Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
-- Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". Path strip shows the next 10 steps; at forks it follows the way to the active Star and names the other way ("or 7").
+- Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". The Me tab no longer shows the position and path strip; the Board tab has the map, your position and the Star.
 - Numpad page: cream preview is a third of the screen; keys and Confirm centred below.
 - Move limit: `moveProblem` in the reducer refuses a move longer than 10 steps (Star spots count), plus 3 after a Mushroom or 10 after a Golden Mushroom (2 throws) used this turn (`state.bonusSteps`, cleared when the player moves or the turn ends). `/api/action` returns the reason. On the numpad, a too-far space shows "Too far", and if the player holds a Mushroom that covers it, "Use Mushroom (+3) and confirm". Star and shop detection now only consider routes within that limit.
 - Items from the phone: each item card has "Use" on your turn (before entering your space). Shell, Boo Bell and Warp Card ask for a player. `itemProblem` refuses wrong uses before the item is used up. Super Shield is passive: it cancels the next Shell, Boo Bell or Warp Card aimed at its holder, and both items are used up. A player moved by someone else (Warp Card, Haunted Mirror) gets a popup with their new space.
