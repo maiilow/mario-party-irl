@@ -52,16 +52,16 @@ interface ItemDef {
   giftWeight: number;
 }
 
-// §4: Shop 1 = Mushroom, Super Shield, Custom Dice
-//     Shop 2 = Shell, Boo Bell, Warp Card
+// §6: Shop 1 = Mushroom, Super Shield, Custom Dice, Warp Card
+//     Shop 2 = Mushroom, Shell, Boo Bell, Warp Card
 //     Shop 3 = all items
 export const ITEMS: Record<ItemId, ItemDef> = {
-  mushroom:       { name: 'Mushroom',        price: 3, effect: `Move ${CONFIG.mushRoll} extra spaces this turn`,                     shops: [1, 3],       giftWeight: 6 },
+  mushroom:       { name: 'Mushroom',        price: 3, effect: `Move ${CONFIG.mushRoll} extra spaces this turn`,                     shops: [1, 2, 3],       giftWeight: 6 },
   superShield:    { name: 'Super Shield',    price: 4, effect: 'Cancel one Shell, Boo Bell or Warp Card used on you', shops: [1, 3],      giftWeight: 4 },
   goldenMushroom: { name: 'Golden Mushroom', price: 6, effect: `Move ${CONFIG.goldenRoll} extra spaces this turn`,                     shops: [3],          giftWeight: 3 },
   shell:          { name: 'Shell',           price: 5, effect: `The player you pick loses ${CONFIG.shellCost} coins`,                       shops: [2, 3],       giftWeight: 5 },
   customDice:     { name: 'Custom Dice',     price: 3, effect: 'Choose your roll from 1–10',                        shops: [1, 3],       giftWeight: 3 },
-  warpCard:       { name: 'Warp Card',       price: 10, effect: 'Swap board positions with a player',                shops: [2, 3],       giftWeight: 3 },
+  warpCard:       { name: 'Warp Card',       price: 10, effect: 'Swap board positions with a player',                shops: [1, 2, 3],       giftWeight: 3 },
   booBell:        { name: 'Boo Bell',        price: 10, effect: `Steal up to ${CONFIG.booBellMax} coins from a player`,                 shops: [2, 3],       giftWeight: 2 },
 };
 

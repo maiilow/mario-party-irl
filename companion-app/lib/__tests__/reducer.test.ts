@@ -3,7 +3,7 @@ import { dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  CATCHER_PAYOUTS, CONFIG, EVENTS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
+  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1120,5 +1120,14 @@ describe('event and lucky odds come from the config', () => {
   });
   it('lucky: +5 is 5, +10 is 3, item is 2 out of 10', () => {
     expect(LUCKY_OUTCOMES.map(o => o.weight)).toEqual([5, 3, 2]);
+  });
+});
+
+describe('shop stock', () => {
+  const stock = (shop: 1 | 2 | 3) => ALL_ITEM_IDS.filter(id => ITEMS[id].shops.includes(shop));
+  it('every shop has at least 4 items', () => {
+    expect(stock(1)).toEqual(['mushroom', 'superShield', 'customDice', 'warpCard']);
+    expect(stock(2)).toEqual(['mushroom', 'shell', 'warpCard', 'booBell']);
+    expect(stock(3)).toHaveLength(7);
   });
 });
