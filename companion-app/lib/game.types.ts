@@ -99,6 +99,8 @@ export interface GameState {
   processedActionIds: string[];
   // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
   gameId?: string;
+  // Extra steps allowed this turn from a Mushroom / Golden Mushroom. Cleared when the turn moves on.
+  bonusSteps?: number;
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
   changes?: PlayerChange[];
 }

@@ -1,30 +1,12 @@
-import { getSpace as boardSpace, isBoardPosition, type Space } from './board';
+import { getSpace as boardSpace, isBoardPosition, stepsBetween, type Space } from './board';
 import type { SpaceType } from './game.types';
 import { CONFIG } from './game.config';
 
-export { positionName, starSpotOf, starNodeId } from './board';
+export { positionName, starSpotOf, starNodeId, stepsBetween } from './board';
 
 /** A space or Star spot the player can be on, or undefined (also for start and unknown ids). */
 export function getSpace(id: number): Space | undefined {
   return isBoardPosition(id) ? boardSpace(id) : undefined;
-}
-
-/** Fewest steps from `fromId` to `toId` along the board (Infinity if it can't be reached). */
-export function stepsBetween(fromId: number, toId: number): number {
-  if (fromId === toId) return 0;
-  const seen = new Set([fromId]);
-  let frontier = [fromId];
-  for (let steps = 1; frontier.length; steps++) {
-    const nextFrontier: number[] = [];
-    for (const id of frontier) {
-      for (const n of boardSpace(id).next) {
-        if (n === toId) return steps;
-        if (!seen.has(n)) { seen.add(n); nextFrontier.push(n); }
-      }
-    }
-    frontier = nextFrontier;
-  }
-  return Infinity;
 }
 
 /**

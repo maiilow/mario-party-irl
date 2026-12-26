@@ -29,6 +29,7 @@ import {
 import {
   START_ID,
   isBoardPosition,
+  stepsBetween,
   starSpotOf,
   checkStarPass,
   getSpace,
@@ -142,6 +143,7 @@ export function initialStore(): GameStore {
 // ─── Turn management ─────────────────────────────────────────────────────────
 
 function advanceTurn(state: GameState): GameState {
+  state = { ...state, bonusSteps: 0 };
   const next = (state.turnIndex + 1) % state.turnOrder.length;
   const isLastPlayerInRound = state.turnIndex === state.turnOrder.length - 1;
 
@@ -440,9 +442,29 @@ function processQueue(state: GameState, rng: () => number): GameState {
 
 // ─── Enter space ──────────────────────────────────────────────────────────────
 
-// Longest move to search when finding the route: 20 (Golden Mushroom or Custom
-// Dice) plus up to 4 Star spots, which count as steps.
-const MAX_ROUTE_STEPS = 24;
+/** Most steps this player may move this turn: the die, plus any Mushroom used. */
+export function maxStepsThisTurn(state: GameState): number {
+  return CONFIG.maxRoll + (state.bonusSteps ?? 0);
+}
+
+/**
+ * Why this move is not allowed, or null if it is. A move may be at most the
+ * die's 10 steps (Star spots count), plus 3 / 6 for a Mushroom / Golden Mushroom
+ * used this turn. Used by the reducer and by /api/action for a clear message.
+ */
+export function moveProblem(state: GameState, playerId: string, spaceId: number): string | null {
+  if (!isBoardPosition(spaceId)) return 'That space is not on the board';
+  const fromId = state.players[playerId]?.space ?? START_ID;
+  const steps = stepsBetween(fromId, spaceId);
+  const max = maxStepsThisTurn(state);
+  if (steps > max) {
+    return steps === Infinity
+      ? 'You cannot reach that space from where you are'
+      : `That is ${steps} steps away. You can move at most ${max} this turn`;
+  }
+  return null;
+}
+
 
 function handleEnterSpace(
   state: GameState,
@@ -453,26 +475,28 @@ function handleEnterSpace(
   if (state.phase !== 'playing') return state;
   if (currentPlayerId(state) !== playerId) return state;
   if (state.pendingQueue.length > 0) return state;
-  if (!isBoardPosition(spaceId)) return state; // not a space or Star spot on the board
+  if (moveProblem(state, playerId, spaceId)) return state;
 
   const player = state.players[playerId];
   const fromId = player.space ?? START_ID;
+  const maxSteps = maxStepsThisTurn(state); // routes longer than this roll could not have happened
 
-  // Move the player
+  // Move the player; any Mushroom bonus is used up by this move
   state = setPlayer(state, { ...player, space: spaceId });
+  state = { ...state, bonusSteps: 0 };
 
   // Build the pending queue
   const queue: PendingStep[] = [];
 
   // Check star on route
   const starSpot = getStarSpot(state.starSpot);
-  const starResult = checkStarPass(fromId, spaceId, starSpot, MAX_ROUTE_STEPS);
+  const starResult = checkStarPass(fromId, spaceId, starSpot, maxSteps);
   if (starResult !== 'none' && player.coins >= CONFIG.starPrice) {
     queue.push({ type: 'starOffer', starSpot: state.starSpot });
   }
 
   // Check shops passed en route (not the landing space)
-  const passedShops = shopsPassedEnRoute(fromId, spaceId, MAX_ROUTE_STEPS);
+  const passedShops = shopsPassedEnRoute(fromId, spaceId, maxSteps);
   for (const shopId of passedShops) {
     queue.push({ type: 'shop', shopId });
   }
@@ -728,10 +752,12 @@ function handleUseItem(
     // Mushroom, Golden Mushroom, Custom Dice — movement bonuses noted in the log;
     // the actual extra movement is handled when the player enters their new space.
     case 'mushroom':
+      state = { ...state, bonusSteps: (state.bonusSteps ?? 0) + CONFIG.mushRoll };
       state = addLog(state, logEntry(playerId, `Mushroom: +${CONFIG.mushRoll} extra spaces this turn`));
       return state;
 
     case 'goldenMushroom':
+      state = { ...state, bonusSteps: (state.bonusSteps ?? 0) + CONFIG.goldenRoll };
       state = addLog(state, logEntry(playerId, `Golden Mushroom: +${CONFIG.goldenRoll} extra spaces this turn`));
       return state;
 

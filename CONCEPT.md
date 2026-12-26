@@ -486,6 +486,8 @@ After Phase 5 (26 Dec):
 - Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
 - Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". Path strip shows the next 10 steps; at forks it follows the way to the active Star and names the other way ("or 7").
 - Numpad page: cream preview is a third of the screen; keys and Confirm centred below.
+- Move limit: `moveProblem` in the reducer refuses a move longer than 10 steps (Star spots count), plus 3 / 6 after a Mushroom / Golden Mushroom used this turn (`state.bonusSteps`, cleared when the player moves or the turn ends). `/api/action` returns the reason. On the numpad, a too-far space shows "Too far", and if the player holds a Mushroom that covers it, "Use Mushroom (+3) and confirm". Star and shop detection now only consider routes within that limit.
+- Still missing: there is no general way to use items from the phone (Shell, Boo Bell, Warp Card, Custom Dice, Super Shield). Only Mushrooms, through the numpad.
 
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 

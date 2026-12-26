@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dispatch, initialStore } from '../reducer';
+import { dispatch, moveProblem, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -640,8 +640,8 @@ describe('bowser space', () => {
 
 describe('star offer', () => {
   it('shows star offer when guaranteed route crosses the star (all)', () => {
-    // Star 1 (between 11→12). From 1 to 12, only path crosses star 1.
-    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    // Star 1 (between 11→12). From 3 to 12 (10 steps), only path crosses star 1.
+    let s = patch(mk2(), 'p1', { space: 3, coins: 25 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer', starSpot: 1 });
   });
@@ -662,13 +662,14 @@ describe('star offer', () => {
 
   it('no star offer when player cannot afford it', () => {
     // Player has 15 coins, starPrice is 20 → no offer shown
-    let s = patch(mk2(), 'p1', { space: 1 }); // 15 coins < 20
+    let s = patch(mk2(), 'p1', { space: 3 }); // 15 coins < 20
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 }, seq(0));
+    expect(s.current.players['p1'].space).toBe(12); // moved, just no offer
     expect(s.current.pendingQueue.some(p => p.type === 'starOffer')).toBe(false);
   });
 
   it('buying the star deducts price, increments stars, moves star', () => {
-    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    let s = patch(mk2(), 'p1', { space: 3, coins: 25 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
     // rng=0 for pickOtherStarSpot: others=[2,3,4] → index 0 → spot 2
     // Then space 12 is 'lucky', rng=0 again → coins +5
@@ -679,8 +680,9 @@ describe('star offer', () => {
   });
 
   it('skipping the star does not deduct coins', () => {
-    let s = patch(mk2(), 'p1', { space: 1, coins: 25 });
+    let s = patch(mk2(), 'p1', { space: 3, coins: 25 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 12 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer' });
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: false } }, seq(0));
     expect(s.current.players['p1'].stars).toBe(0);
     expect(s.current.starSpot).toBe(1); // unchanged
@@ -1006,5 +1008,39 @@ describe('changes for popups', () => {
     expect(changesOf(s, 'p2')).toHaveLength(1);
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(changesOf(s, 'p2')).toHaveLength(0);
+  });
+});
+
+// ─── Move limit ───────────────────────────────────────────────────────────────
+
+describe('move limit (die goes to 10)', () => {
+  it('allows 10 steps, refuses 11 (Star spots count)', () => {
+    const s0 = patch(mk2(), 'p1', { space: 3 });
+    expect(moveProblem(s0.current, 'p1', 12)).toBeNull();          // 3 → 12 via Star spot 1 = 10
+    expect(moveProblem(s0.current, 'p1', 13)).toContain('11 steps');
+    const s = dispatch(s0, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 13 });
+    expect(s).toBe(s0); // refused: nothing changed
+  });
+
+  it('a Mushroom adds 3 steps for this move only', () => {
+    let s = patch(mk2(), 'p1', { space: 3, items: ['mushroom'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'mushroom' });
+    expect(moveProblem(s.current, 'p1', 15)).toBeNull();           // 13 steps
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 13 }, seq(0));
+    expect(s.current.players['p1'].space).toBe(13);
+    expect(s.current.bonusSteps).toBe(0);
+  });
+
+  it('a Golden Mushroom adds 6', () => {
+    let s = patch(mk2(), 'p1', { space: 3, items: ['goldenMushroom'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'goldenMushroom' });
+    expect(moveProblem(s.current, 'p1', 18)).toBeNull();           // 16 steps
+    expect(moveProblem(s.current, 'p1', 19)).toContain('at most 16');
+  });
+
+  it('the first move from the start counts from before space 1', () => {
+    const s = mk2();
+    expect(moveProblem(s.current, 'p1', 10)).toBeNull();
+    expect(moveProblem(s.current, 'p1', 11)).toContain('11 steps');
   });
 });

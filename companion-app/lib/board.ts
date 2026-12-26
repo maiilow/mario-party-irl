@@ -73,6 +73,25 @@ export const starSpots: StarSpot[] = boardJson.starSpots as StarSpot[];
 
 // ─── Path finding ────────────────────────────────────────────────────────────
 
+/** Fewest steps from `fromId` to `toId` along the board (Infinity if it can't be reached). */
+export function stepsBetween(fromId: number, toId: number): number {
+  if (fromId === toId) return 0;
+  const seen = new Set([fromId]);
+  let frontier = [fromId];
+  for (let steps = 1; frontier.length; steps++) {
+    const nextFrontier: number[] = [];
+    for (const id of frontier) {
+      for (const n of getSpace(id).next) {
+        if (n === toId) return steps;
+        if (!seen.has(n)) { seen.add(n); nextFrontier.push(n); }
+      }
+    }
+    frontier = nextFrontier;
+  }
+  return Infinity;
+}
+
+
 /**
  * DFS: find all simple paths from fromId to toId within maxSteps.
  * Prevents cycles by not revisiting spaces already in the current path

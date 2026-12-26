@@ -6,7 +6,16 @@ import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-util
 import { newActionId } from '@/lib/actionId';
 import { starNodeId, starSpotOf } from '@/lib/board-utils';
 import { useGameState } from '@/lib/useGameState';
-import { CONFIG } from '@/lib/game.config';
+import { CONFIG, ITEMS } from '@/lib/game.config';
+import { stepsBetween } from '@/lib/board-utils';
+import type { ItemId } from '@/lib/game.types';
+
+// Items that let a player move further than the die this turn.
+const MOVE_ITEMS: Array<{ id: ItemId; extra: number }> = [
+  { id: 'mushroom', extra: CONFIG.mushRoll },
+  { id: 'goldenMushroom', extra: CONFIG.goldenRoll },
+];
+const ITEM_EMOJI: Partial<Record<ItemId, string>> = { mushroom: '🍄', goldenMushroom: '✨' };
 
 function NumKey({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   return (
@@ -34,6 +43,16 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   const spaceData = spaceNum !== null && (!star || starSpotOf(spaceNum) !== null) ? getSpace(spaceNum) : null;
   const starIsHere = star && typed !== null && state?.starSpot === typed;
 
+  // Move limit: the die goes to 10 (Star spots count as steps), plus any Mushroom used.
+  // The server checks this too; here it explains and offers a Mushroom that would cover it.
+  const me = state?.players[playerId];
+  const maxSteps = CONFIG.maxRoll + (state?.bonusSteps ?? 0);
+  const steps = spaceData && me ? stepsBetween(me.space ?? 0, spaceData.id) : 0;
+  const tooFar = !!spaceData && steps > maxSteps;
+  const boosts = tooFar && me && steps !== Infinity
+    ? MOVE_ITEMS.filter(b => me.items.includes(b.id) && steps <= maxSteps + b.extra)
+    : [];
+
   function press(d: string) {
     setError('');
     setDigits(prev => {
@@ -55,8 +74,35 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     setError('');
   }
 
+  async function send(action: Record<string, unknown>): Promise<boolean> {
+    const res = await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: { id: newActionId(), playerId, ...action }, token }),
+    });
+    if (res.ok) return true;
+    setError((await res.json()).error ?? 'Something went wrong');
+    return false;
+  }
+
+  // Use a Mushroom / Golden Mushroom for the extra steps, then enter the space.
+  async function boostAndConfirm(itemId: ItemId) {
+    if (!spaceNum) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      if (await send({ type: 'useItem', itemId }) && await send({ type: 'enterSpace', spaceId: spaceNum })) {
+        router.push(`/play/${token}`);
+        return;
+      }
+    } catch {
+      setError('No connection. Try again.');
+    }
+    setSubmitting(false);
+  }
+
   async function confirm() {
-    if (!spaceNum || !spaceData) return;
+    if (!spaceNum || !spaceData || tooFar) return;
     setSubmitting(true);
     setError('');
     try {
@@ -109,7 +155,16 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
           </div>
 
           <div className="text-center">
-          {spaceData && star ? (
+          {tooFar ? (
+            <div>
+              <div className="text-lg font-black leading-tight">Too far</div>
+              <div className="text-sm font-bold" style={{ color: '#c24848' }}>
+                {steps === Infinity
+                  ? 'You can’t reach that from where you are.'
+                  : `That’s ${steps} steps away. You can move at most ${maxSteps}.`}
+              </div>
+            </div>
+          ) : spaceData && star ? (
             <div>
               <div className="text-lg font-black leading-tight">Star spot {digits}</div>
               <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.5)' }}>
@@ -157,9 +212,20 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
           <p className="text-center text-sm font-bold" style={{ color: '#e05252' }}>{error}</p>
         )}
 
+        {boosts.map(b => (
+          <button
+            key={b.id}
+            onClick={() => boostAndConfirm(b.id)}
+            disabled={submitting}
+            className="cc-btn shrink-0 py-3.5 text-lg font-black"
+          >
+            {ITEM_EMOJI[b.id]} Use {ITEMS[b.id].name} (+{b.extra}) and confirm
+          </button>
+        ))}
+
         <button
           onClick={confirm}
-          disabled={!spaceData || submitting}
+          disabled={!spaceData || tooFar || submitting}
           className="cc-btn shrink-0 py-3.5 text-lg font-black"
         >
           {submitting ? 'Saving…' : 'Confirm'}
