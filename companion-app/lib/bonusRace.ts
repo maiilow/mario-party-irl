@@ -9,7 +9,7 @@ export const RACE_RESULT_MS = 8000;  // the winner shown, then back to the board
 export const FLY_INTRO_MS = 1500;    // the Star's name; the Star appears
 export const FLY_HOP_MS = 900;       // each hop over a candidate (up to 2)
 export const FLY_FINAL_MS = 1100;    // the flight to the winner
-export const FLY_RESULT_MS = 4000;   // the winner's card glows
+export const FLY_RESULT_MS = 3000;   // the winner's card glows; then the host can reveal the next
 export const FLY_HOPS = 2;
 
 /** Which reveal the TV shows: 'fly' (on the leaderboard) or 'race' (full screen). */
