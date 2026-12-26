@@ -141,8 +141,8 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
       </div>
 
       {/* Bottom — numpad */}
-      {/* Bottom two thirds: keys at the top, Confirm right under them */}
-      <div className="flex-1 min-h-0 flex flex-col justify-start gap-3 px-6 pt-4"
+      {/* Bottom two thirds: keys with Confirm right under them, centred */}
+      <div className="flex-1 min-h-0 flex flex-col justify-center gap-3 px-6 pt-4"
         style={{ background: '#1b2745', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         <div className="grid grid-cols-3" style={{ gap: 12 }}>
           {['1','2','3','4','5','6','7','8','9'].map(d => (
