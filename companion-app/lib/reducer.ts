@@ -524,7 +524,7 @@ function loseCoinsUnlucky(state: GameState, playerId: string, amount: number): {
   return { state, lost };
 }
 
-/** After every action: remember each player's highest coin balance (Rich Star). */
+/** After every action: remember each player's highest coin balance (Coin Star). */
 function trackMaxCoins(state: GameState): GameState {
   let changed = false;
   const stats = { ...(state.stats ?? {}) };
@@ -544,7 +544,7 @@ export function bonusWinners(state: GameState, id: BonusStarId): { winners: stri
     const s = statsOf(state, pid);
     switch (id) {
       case 'minigame': return s.minigameCoins;
-      case 'rich':     return s.maxCoins;
+      case 'coin':     return s.maxCoins;
       case 'event':    return s.eventLandings;
       case 'lucky':    return s.luckyLandings ?? 0;
       case 'unlucky':  return (s.coinsLost ?? 0) + (s.starsLost ?? 0) * UNLUCKY_STAR_VALUE;

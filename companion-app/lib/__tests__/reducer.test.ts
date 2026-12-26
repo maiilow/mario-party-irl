@@ -1244,11 +1244,11 @@ describe('bonus Stars', () => {
     expect(s.current.players['p1'].stars).toBe(1);
     expect((s.current.changes ?? []).find(c => c.playerId === 'p1')).toMatchObject({ stars: 1, bonusStar: 'Minigame Star' });
 
-    s = dispatch(s, { type: 'revealBonusStar', id: 'b2' });               // Rich Star → p1 (highest balance)
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b2' });               // Coin Star → p1 (highest balance)
     s = dispatch(s, { type: 'revealBonusStar', id: 'b3' });               // Event Star → nobody landed: nobody
     s = dispatch(s, { type: 'revealBonusStar', id: 'b4' });               // Lucky Star
     s = dispatch(s, { type: 'revealBonusStar', id: 'b5' });               // Unlucky Star
-    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'rich', 'event', 'lucky', 'unlucky']);
+    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'coin', 'event', 'lucky', 'unlucky']);
     expect(s.current.bonusAwards?.[2].winners).toEqual([]);
     const after = dispatch(s, { type: 'revealBonusStar', id: 'b6' });     // no sixth
     expect(after).toBe(s);

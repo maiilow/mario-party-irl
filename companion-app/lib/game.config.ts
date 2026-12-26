@@ -139,7 +139,7 @@ export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
 // the Star. Nobody gets it if the best score is 0.
 export const BONUS_STARS = [
   { id: 'minigame' as const, name: 'Minigame Star', description: 'Most coins won in minigames', unit: 'coins won' },
-  { id: 'rich'     as const, name: 'Rich Star',     description: 'Highest coin balance at any point in the game', unit: 'coins at most' },
+  { id: 'coin'     as const, name: 'Coin Star',     description: 'Highest coin balance at any point in the game', unit: 'coins at most' },
   { id: 'event'    as const, name: 'Event Star',    description: 'Most landings on Event, VS and Bowser spaces', unit: 'landings' },
   { id: 'lucky'    as const, name: 'Lucky Star',    description: 'Most landings on Lucky spaces', unit: 'landings' },
   { id: 'unlucky'  as const, name: 'Unlucky Star',  description: 'Most coins and Stars lost to red spaces or other players', unit: 'coins lost' },

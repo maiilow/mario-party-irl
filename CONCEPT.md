@@ -314,7 +314,7 @@ After round 8:
 
 1. App reveals five **bonus Stars** one by one (around 00:30):
    - **Minigame Star** — most coins won in minigames
-   - **Rich Star** — highest coin balance at any point in the game
+   - **Coin Star** — highest coin balance at any point in the game
    - **Event Star** — most landings on event, VS and Bowser spaces
    - **Lucky Star** — most landings on Lucky spaces
    - **Unlucky Star** — most coins and Stars lost to red spaces or other players (Shell, Boo Bell, Boo's Bargain, Shooting Star). Coins spent by choice (shops, Stars, items) and losses to Bowser or VS battles don't count. A lost Star counts as 20 coins (`UNLUCKY_STAR_VALUE`). Decided 26 Dec.
