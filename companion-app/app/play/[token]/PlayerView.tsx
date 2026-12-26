@@ -129,6 +129,8 @@ function rankOf(state: GameState, playerId: string): number {
 // phone, so it shows once, also if the phone was locked when it happened.
 // Results older than LUCKY_POPUP_MAX_AGE when the page opened are not shown.
 const LUCKY_POPUP_MAX_AGE = 15 * 60 * 1000;
+// Green like the Lucky spaces on the printed board.
+const LUCKY_GREEN = '#3f9a50';
 
 function useLuckyPopup(state: GameState | null, playerId: string) {
   const key = `rtm-lucky-seen-${playerId}`;
@@ -151,9 +153,10 @@ function LuckyPopup({ entry, onClose }: { entry: LogEntry; onClose: () => void }
   const { coins, item, bagFull } = entry.lucky!;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
-      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center"
+        style={{ background: LUCKY_GREEN, color: '#ffffff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15)' }}>
         <div className="inline-block px-4 py-1 rounded-full text-sm font-black uppercase tracking-wide mb-4"
-          style={{ background: '#d4a93e', color: '#1b2745' }}>
+          style={{ background: '#ffffff', color: LUCKY_GREEN }}>
           Lucky space!
         </div>
         {coins !== undefined && (
@@ -165,15 +168,17 @@ function LuckyPopup({ entry, onClose }: { entry: LogEntry; onClose: () => void }
         {item && (
           <>
             <div className="text-6xl mb-2">{ITEM_ICON[item]}</div>
-            <div className="text-sm font-black opacity-60">You found a</div>
+            <div className="text-sm font-black opacity-75">You found a</div>
             <div className="text-4xl font-black leading-tight mt-1">{ITEMS[item].name}</div>
-            <div className="font-bold opacity-70 mt-2">{ITEMS[item].effect}</div>
+            <div className="font-bold opacity-85 mt-2">{ITEMS[item].effect}</div>
             {bagFull && (
               <div className="font-bold mt-3">Your bag is full. Choose which item to swap out next.</div>
             )}
           </>
         )}
-        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6">Nice!</button>
+        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: LUCKY_GREEN }}>
+          Nice!
+        </button>
       </div>
     </div>
   );
