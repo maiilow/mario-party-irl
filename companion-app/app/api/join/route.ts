@@ -1,11 +1,12 @@
-// POST /api/join  { character: <id from CHARACTERS>, realName }
+// POST /api/join  { character: <id from CHARACTERS>, realName: <a name from GUESTS> }
 // Registers a player for the game and returns a session token.
 // The character's id, name and colour come from CHARACTERS in game.config.ts.
-// Refused once the game has started, or if someone already has the character.
+// Refused once the game has started, or if someone already has the character or the name.
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatch } from '@/lib/reducer';
 import { loadStore, saveStore, createSession } from '@/lib/db';
-import { CHARACTERS, CONFIG } from '@/lib/game.config';
+import { CHARACTERS } from '@/lib/game.config';
+import { isGuest } from '@/lib/quiz';
 
 export async function POST(req: NextRequest) {
   let body: { character?: string; realName?: string };
@@ -23,11 +24,8 @@ export async function POST(req: NextRequest) {
   if (!character) {
     return NextResponse.json({ error: 'Pick a character' }, { status: 400 });
   }
-  if (!realName) {
-    return NextResponse.json({ error: 'Type your name' }, { status: 400 });
-  }
-  if (realName.length > CONFIG.maxNameLength) {
-    return NextResponse.json({ error: `Names can be up to ${CONFIG.maxNameLength} letters` }, { status: 400 });
+  if (!isGuest(realName)) {
+    return NextResponse.json({ error: 'Pick your name from the list' }, { status: 400 });
   }
 
   const store = await loadStore();
@@ -37,6 +35,10 @@ export async function POST(req: NextRequest) {
   const holder = store.current.players[character.id];
   if (holder) {
     return NextResponse.json({ error: `${character.name} is taken by ${holder.realName}` }, { status: 409 });
+  }
+  const sameName = Object.values(store.current.players).find(p => p.realName === realName);
+  if (sameName) {
+    return NextResponse.json({ error: `${realName} has already joined as ${sameName.character}` }, { status: 409 });
   }
 
   const newStore = dispatch(store, {

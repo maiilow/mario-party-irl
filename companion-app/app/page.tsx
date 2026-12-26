@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, CONFIG, ITEMS, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, CONFIG, ITEMS, VS_BATTLES, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
@@ -259,6 +259,41 @@ function StarMovedOverlay({ state }: { state: GameState }) {
   );
 }
 
+/** A quiz VS battle: the quote or photo fills the TV until the host taps the winner. */
+function QuizOverlay({ state }: { state: GameState }) {
+  const step = state.pendingQueue[0];
+  if (state.phase !== 'playing' || step?.type !== 'vsBattle' || !step.quiz) return null;
+  const quiz = step.quiz;
+  const battle = VS_BATTLES.find(b => b.id === step.battleId);
+  const a = state.players[step.attackerId];
+  const d = state.players[step.defenderId];
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-10" style={{ background: 'rgba(10,16,32,0.92)' }}>
+      <div className="flex items-center gap-4 text-3xl font-black">
+        <Avatar player={a} size={56} /> {a.realName}
+        <span style={{ color: '#c94dab' }}>VS</span>
+        {d.realName} <Avatar player={d} size={56} />
+      </div>
+      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>
+        {battle?.name} · {step.stake} coins
+      </div>
+      {quiz.kind === 'quote' ? (
+        <div className="cc-card cc-pop max-w-5xl px-14 py-12 text-center text-5xl font-black leading-tight"
+          style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          “{quiz.quote}”
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- served by our own API, only once shown in a battle
+        <img src={`/api/quiz/photo/${quiz.id}`} alt="Who is it?" className="cc-pop rounded-2xl object-contain"
+          style={{ maxHeight: '58vh', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
+      )}
+      {quiz.answer
+        ? <div key="answer" className="cc-pop text-6xl font-black" style={{ color: '#d4a93e' }}>It’s {quiz.answer}!</div>
+        : <div className="text-4xl font-black text-white/70">{quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is it about?'}</div>}
+    </div>
+  );
+}
+
 /**
  * When the leaderboard order changes, cards slide to their new place instead
  * of jumping (measure before and after, then animate the difference).
@@ -496,6 +531,7 @@ export default function OverviewPage() {
   return (
     <>
       <Overview state={state} />
+      <QuizOverlay state={state} />
       <StarMovedOverlay state={state} />
       {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
     </>

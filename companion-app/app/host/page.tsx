@@ -97,18 +97,26 @@ function VsBattleCard({ state, busy, run }: {
   if (!step || step.type !== 'vsBattle') return null;
   const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
   const duelists = [state.players[step.attackerId], state.players[step.defenderId]];
+  const quiz = step.quiz;
 
   return (
     <div className="cc-card p-4" style={{ outline: '2px solid #c94dab' }}>
       <div className="font-black mb-1">VS battle: {battle.name}</div>
       <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
-        {battle.howItWorks}. Stake {step.stake} coins. Tap the winner.
+        {quiz && !quiz.answer
+          ? `The TV shows the ${quiz.kind}. When both have guessed, reveal the answer. Stake ${step.stake} coins.`
+          : `${battle.howItWorks}. Stake ${step.stake} coins. Tap the winner.`}
       </p>
+      {quiz && (quiz.answer
+        ? <div className="mb-3 px-3 py-2 rounded-xl font-black text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>Answer: {quiz.answer}</div>
+        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 mb-3 font-black disabled:opacity-40">
+            Reveal the answer
+          </button>)}
       <div className="flex gap-2">
         {duelists.map(p => (
           <button
             key={p.id}
-            disabled={busy}
+            disabled={busy || (!!quiz && !quiz.answer)}
             onClick={() => run({ type: 'resolveVsBattle', winnerId: p.id })}
             className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40"
             style={{ background: '#2d3f7a', color: 'white' }}

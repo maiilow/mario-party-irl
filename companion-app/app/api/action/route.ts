@@ -5,11 +5,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatch, itemProblem, moveProblem } from '@/lib/reducer';
 import { loadStore, saveStore, getSession } from '@/lib/db';
+import { VS_BATTLES } from '@/lib/game.config';
+import { pickSubmission, quizAnswer } from '@/lib/quiz';
 import type { Action } from '@/lib/game.types';
 
 // Actions only the host may send.
 const HOST_ACTIONS = new Set([
-  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'drawMinigame', 'nextRound', 'skipTurn', 'resetGame', 'revealBonusStar', 'revealWinner', 'undo',
+  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'nextRound', 'skipTurn', 'resetGame', 'revealBonusStar', 'revealWinner', 'undo',
 ]);
 
 export async function POST(req: NextRequest) {
@@ -60,6 +62,31 @@ export async function POST(req: NextRequest) {
   if (action.type === 'useItem') {
     const problem = itemProblem(store.current, action.playerId, action.itemId, action.targetId);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
+
+  // Quiz battles: the server picks a submission that neither player sent, and
+  // looks up who it is about only when the host reveals it. Phones and the
+  // host's screen never send these themselves.
+  if (action.type === 'answerPending' && action.answer.type === 'chooseVsBattle') {
+    const step = store.current.pendingQueue[0];
+    const battle = VS_BATTLES.find(b => b.id === (action.answer as { battleId?: string }).battleId);
+    delete (action.answer as { submission?: unknown }).submission;
+    if (battle?.quiz && step?.type === 'chooseVsBattle' && step.defenderId === action.playerId) {
+      const pick = await pickSubmission(store.current, battle.quiz, step.attackerId, step.defenderId);
+      if (!pick) {
+        return NextResponse.json({ error: `No ${battle.quiz === 'photo' ? 'photos' : 'quotes'} left that neither of you sent. Pick another battle.` }, { status: 400 });
+      }
+      action.answer.submission = pick;
+    }
+  }
+  if (action.type === 'revealQuizAnswer') {
+    const step = store.current.pendingQueue[0];
+    delete action.answer;
+    if (step?.type === 'vsBattle' && step.quiz) {
+      const answer = await quizAnswer(step.quiz.id);
+      if (!answer) return NextResponse.json({ error: 'That submission is gone from the database' }, { status: 404 });
+      action.answer = answer;
+    }
   }
 
   const newStore = dispatch(store, action);

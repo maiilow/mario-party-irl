@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { getSession, loadStore } from '@/lib/db';
 import PlayerView from './PlayerView';
 
+// Looks the player up in the database on every visit, so the page can't be prerendered.
+export const instant = false;
+
 export default async function PlayerPage({
   params,
 }: {

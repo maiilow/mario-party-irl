@@ -24,7 +24,6 @@ export const CONFIG = {
   booBellMax: 15,       // Boo Bell: the most it steals
   shootingStarCoins: 1, // Shooting Star: what each drawn player pays
   starGrabFallback: 20, // coins lost if no star for Star Grab
-  maxNameLength: 16,    // join screen: longest real name a player can type
   changesKept: 150,     // change popups: how many recent changes the state keeps
 } as const;
 
@@ -197,10 +196,33 @@ export function getMinigame(id: string | null | undefined) {
 // ─── VS 1 vs 1 battles (§8) ──────────────────────────────────────────────────
 // The challenged player picks one. 'app' battles are played in the app;
 // 'host' battles are run by the host, who taps the winner on /host.
+// 'quiz' battles show a guest submission from /submit on the TV (see QUIZ below).
 export const VS_BATTLES = [
-  { id: 'guessTheQuote', name: 'Guess the quote',  runBy: 'host', howItWorks: 'Guess which guest a quote or description is about', prep: 'Collect a quote or description per guest beforehand' },
-  { id: 'zoomedPhoto',   name: 'Zoomed-in photo',  runBy: 'host', howItWorks: 'Guess which guest is in a zoomed-in photo', prep: 'One zoomed photo per guest' },
-  { id: 'deathroll',     name: 'Deathroll',        runBy: 'app',  howItWorks: 'Take turns rolling. First roll 1–100, then 1–(last result). Roll a 1 and you lose', prep: '' },
+  { id: 'guessTheQuote', name: 'Guess the quote',  runBy: 'host', quiz: 'quote', howItWorks: 'Guess which guest a quote or description is about', prep: 'Guests send quotes beforehand at /submit' },
+  { id: 'zoomedPhoto',   name: 'Zoomed-in photo',  runBy: 'host', quiz: 'photo', howItWorks: 'Guess which guest is in a zoomed-in photo', prep: 'Guests send zoomed-in photos beforehand at /submit' },
+  { id: 'deathroll',     name: 'Deathroll',        runBy: 'app',  quiz: null,    howItWorks: 'Take turns rolling. First roll 1–100, then 1–(last result). Roll a 1 and you lose', prep: '' },
 ] as const;
 
 export type VsBattleId = typeof VS_BATTLES[number]['id'];
+
+export type QuizKind = 'quote' | 'photo';
+
+// ─── Guests (§1) ─────────────────────────────────────────────────────────────
+// The real people at the party. Players pick their name from this list when they
+// join, and /submit uses it for "who are you" and "who is it about".
+export const GUESTS = [
+  'Joe', 'Kevin', 'Khoa', 'Kidus', 'Lukas', 'Manu', 'Phuong', 'Sandrine', 'Khanh', 'Quynh',
+] as const;
+
+// ─── Quiz submissions for the VS battles (§8) ────────────────────────────────
+// Guests send quotes and photos at /submit before the party. Anyone can send
+// any number, about anyone. Nobody can see them (the host neither) until a
+// battle shows one on the TV. A battle only uses submissions that neither of
+// its two players sent, and each submission is shown once per game.
+export const QUIZ = {
+  quoteMaxLength: 300,
+  photoMaxSide: 1600,        // the phone shrinks photos to this many pixels before sending
+  photoQuality: 0.85,        // JPEG quality of the shrunk photo
+  photoBucket: 'quiz-photos', // private Supabase Storage bucket
+  noRepeats: true,           // OPEN: a submission is shown at most once per game
+} as const;

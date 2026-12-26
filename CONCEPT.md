@@ -32,7 +32,8 @@ The player with the most Stars wins. Coins break ties.
 
 | Setting | Value |
 |---|---|
-| Players | 11, with Mario-universe character names and real name in brackets (e.g. "Mario (Mia)") |
+| Players | 10, with Mario-universe character names and real name in brackets (e.g. "Mario (Mia)") |
+| Guests | Joe, Kevin, Khoa, Kidus, Lukas, Manu, Phuong, Sandrine, Khanh, Quynh (`GUESTS` in config). Players pick their name from this list when they join |
 | Rounds | 8 |
 | Starting coins | 15 |
 | Die | 1–10, physical. The app does not roll the die |
@@ -249,6 +250,11 @@ VS spaces (10 and 36) trigger:
 
 The app plays Deathroll itself. For the quiz battles the host runs the quiz and taps the winner on `/host`.
 
+**Quiz submissions (`/submit`, decided 26 Dec):** before the party every guest can send any number of quotes/descriptions and zoomed-in photos, each with who sent it and who it is about (both picked from the guest list), about anyone, themselves too. Nobody can see them, not even the host (who plays): the `quiz_submissions` table and the private `quiz-photos` bucket are closed to the public key; only the server reads them.
+- When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
+- The TV shows the quote or photo full screen with the two players. The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!"), then taps the winner.
+- OPEN: a submission is shown at most once per game (`QUIZ.noRepeats`). Undo puts it back.
+
 **OPEN:**
 - Who records the winner of a quiz battle. Default: the host.
 - What happens when one of the two players has 0 coins. Default: the battle is still played, for 0 coins.
@@ -381,6 +387,11 @@ mario-party-irl/
       action/route.ts      ← POST: dispatch any action
       state/route.ts       ← GET: return current state
       join/route.ts        ← POST: register a player
+      submit/route.ts      ← POST: store one quiz submission (form at app/submit)
+      quiz/available/      ← GET: how many submissions each quiz battle has left for two players
+      quiz/photo/[id]/     ← GET: a quiz photo, only once a battle has shown it
+    lib/quiz.ts            ← quiz submissions (server only)
+    lib/quiz-schema.sql    ← quiz table + photo bucket (scripts/add-quiz.cjs, already run)
     scripts/
       migrate.cjs          ← run once to set up DB (already done)
 ```
@@ -507,7 +518,9 @@ After Phase 5 (26 Dec):
 
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 
-**Next: item 1 of the To do list below** (then the materials list, the two-step join with profile pictures, and Phase 6, the full 8-round party test). Not built, may be needed:
+Third session (26 Dec): the quiz submission form (§8) is built: `/submit`, the server's draw (neither player's own), the TV card and the host's "Reveal the answer". Join now picks the name from the guest list (one player per guest). Only 10 players. The build (`npm run build`) passes again: the two player pages export `instant = false`.
+
+**Next: deploy to Vercel and send `/submit` to the guests, then item 2 of the To do list below** (then the materials list, the two-step join with profile pictures, and Phase 6, the full 8-round party test). Not built, may be needed:
 - A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
 - The host cannot remove a single player who joined by mistake (only reset everything).
 
@@ -515,15 +528,15 @@ Earlier, beyond the original plan: the landing player picks the VS opponent and 
 
 ### To do (next)
 
-1. **Submission form for the VS battles "Guess the quote" and "Zoomed-in photo"** (asked 26 Dec): a form to send to the players before the party where each one submits a picture and a quote/description anonymously. The host needs them, matched to who sent them, to run the two battles. Not designed yet.
+1. ~~Submission form for the quiz VS battles~~ ✅ built 26 Dec (§8). Still to do: deploy to Vercel so guests can open `/submit` from home.
 2. **Materials list for all minigames and VS battles** (asked 26 Dec, after the form): everything the host has to prepare or buy, gathered from the `prep` fields in `game.config.ts`.
-3. **Profile pictures and a two-step join** (asked 26 Dec): the user will supply their own photo of each guest. Joining becomes two steps: first pick who you are in real life (from the guest list, with their photo), then pick a character. The photo should then be used as the player's icon (TV, host, phones, bonus Star reveal, crown) instead of the coloured letter circle. Needs: the guest list and photos (ask the user where they are), where to keep them (e.g. `public/guests/` plus a list in `game.config.ts`), and a decision on whether a guest who is already taken is greyed out like a taken character. Not designed yet.
+3. **Profile pictures and a two-step join** (asked 26 Dec): the user will supply their own photo of each guest. The guest list is in `GUESTS` and join already picks the name from it (a dropdown; a joined guest is greyed out). Still to do: make it two steps, first pick who you are in real life (with their photo), then pick a character. The photo should then be used as the player's icon (TV, host, phones, bonus Star reveal, crown) instead of the coloured letter circle. Needs: the guest list and photos (ask the user where they are), where to keep them (e.g. `public/guests/` plus a list in `game.config.ts`), and a decision on whether a guest who is already taken is greyed out like a taken character. Not designed yet.
 4. Phase 6: full party test (due 28 Dec).
 5. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
 6. Known gaps: a player who loses their link can't rejoin; the host can't remove one player.
 7. Realtime sends the whole saved row (current state plus 30 undo snapshots, about 300 KB) to every screen on every action. Fine on a home network, but worth splitting the undo history into its own row if phones feel slow.
 
-**State of the test game (26 Dec, end of session):** 3 players (Carol, Jordan, Max), phase `finished`, all 5 bonus Stars revealed, winner not yet revealed (the host shows "👑 Reveal the winner"). The database is test data and may be reset freely.
+**State of the test game (26 Dec, third session):** reset to an empty lobby. `quiz_submissions` is empty (test submissions deleted). The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**
 
 ---
 

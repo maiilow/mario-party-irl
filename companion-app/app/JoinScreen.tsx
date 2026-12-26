@@ -1,9 +1,9 @@
 'use client';
-// Lobby screen at `/`: players pick a character, type their name and get their
+// Lobby screen at `/`: players pick a character, pick their name and get their
 // own player link. On the TV the same screen shows who has joined so far.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CHARACTERS, CONFIG } from '@/lib/game.config';
+import { CHARACTERS, GUESTS } from '@/lib/game.config';
 import type { GameState } from '@/lib/game.types';
 
 // This browser's own player, remembered after joining.
@@ -58,7 +58,10 @@ export default function JoinScreen({ state }: { state: GameState }) {
   const pickedChar = CHARACTERS.find(c => c.id === picked && !state.players[c.id]) ?? null;
 
   const joinedCount = Object.keys(state.players).length;
-  const canJoin = !!pickedChar && name.trim().length > 0 && !busy;
+  const joinedNames = new Set(Object.values(state.players).map(p => p.realName));
+  // Drop the picked name if someone else joins with it first.
+  const pickedName = name && !joinedNames.has(name) ? name : '';
+  const canJoin = !!pickedChar && !!pickedName && !busy;
 
   async function join() {
     if (!pickedChar) return;
@@ -68,7 +71,7 @@ export default function JoinScreen({ state }: { state: GameState }) {
       const res = await fetch('/api/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ character: pickedChar.id, realName: name }),
+        body: JSON.stringify({ character: pickedChar.id, realName: pickedName }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Could not join');
@@ -94,11 +97,11 @@ export default function JoinScreen({ state }: { state: GameState }) {
           <div>
             <h1 className="text-3xl sm:text-5xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
             <p className="font-bold text-white/60 mt-1 sm:text-lg">
-              {mePlayer ? 'You’re in. The game starts soon.' : 'Pick your character and type your name.'}
+              {mePlayer ? 'You’re in. The game starts soon.' : 'Pick your character and your name.'}
             </p>
           </div>
           <span className="px-4 py-1.5 rounded-full font-black text-sm sm:text-base" style={{ background: '#0f1830' }}>
-            {joinedCount} of {CHARACTERS.length} joined
+            {joinedCount} of {GUESTS.length} joined
           </span>
         </div>
 
@@ -155,17 +158,19 @@ export default function JoinScreen({ state }: { state: GameState }) {
         <div className="fixed sm:static bottom-0 inset-x-0 px-5 pt-4 pb-6 sm:pb-12"
           style={{ background: 'linear-gradient(to top, #1b2745 75%, rgba(27,39,69,0))' }}>
           <div className="w-full max-w-md mx-auto flex flex-col gap-3">
-            <input
-              type="text"
-              placeholder="Your name"
-              value={name}
-              maxLength={CONFIG.maxNameLength}
-              autoComplete="given-name"
+            <select
+              value={pickedName}
               onChange={e => { setName(e.target.value); setError(''); }}
-              onKeyDown={e => e.key === 'Enter' && canJoin && join()}
-              className="w-full px-4 py-3.5 rounded-2xl font-bold text-lg text-white"
-              style={{ background: '#2d3f7a', border: 'none', outline: 'none' }}
-            />
+              className="w-full px-4 py-3.5 rounded-2xl font-bold text-lg text-white appearance-none"
+              style={{ background: '#2d3f7a', border: 'none', outline: 'none', color: pickedName ? 'white' : 'rgba(255,255,255,0.5)' }}
+            >
+              <option value="" disabled>Who are you?</option>
+              {GUESTS.map(g => (
+                <option key={g} value={g} disabled={joinedNames.has(g)}>
+                  {g}{joinedNames.has(g) ? ' (joined)' : ''}
+                </option>
+              ))}
+            </select>
             {error && <p className="text-center text-sm font-bold" style={{ color: '#e05252' }}>{error}</p>}
             <button disabled={!canJoin} onClick={join} className="cc-btn py-4 text-lg">
               {busy ? 'Joining…' : pickedChar ? `Join as ${pickedChar.name}` : 'Pick a character'}

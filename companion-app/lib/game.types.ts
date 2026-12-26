@@ -1,4 +1,4 @@
-import type { BonusStarId, MinigameId, VsBattleId } from './game.config';
+import type { BonusStarId, MinigameId, QuizKind, VsBattleId } from './game.config';
 
 export type ItemId =
   | 'mushroom'
@@ -44,7 +44,7 @@ export type PendingStep =
   // The challenged player (defender) picks which 1 vs 1 battle to play.
   | { type: 'chooseVsBattle'; attackerId: string; defenderId: string; stake: number }
   // A battle run by the host (quiz); resolved by the host action resolveVsBattle.
-  | { type: 'vsBattle'; battleId: VsBattleId; attackerId: string; defenderId: string; stake: number }
+  | { type: 'vsBattle'; battleId: VsBattleId; attackerId: string; defenderId: string; stake: number; quiz?: QuizShown }
   | { type: 'deathroll'; attackerId: string; defenderId: string; stake: number; currentRollerId: string; currentMax: number; lastRoll?: number }
   | { type: 'giftSwap'; newItem: ItemId }
   | { type: 'booBargain' }
@@ -56,13 +56,27 @@ export type PendingAnswer =
   | { type: 'starOffer'; buy: boolean }
   | { type: 'shop'; itemId: ItemId | null }
   | { type: 'chooseVsOpponent'; opponentId: string; stake: number }
-  | { type: 'chooseVsBattle'; battleId: VsBattleId }
+  // submission: filled in by the server (/api/action) for quiz battles, never by the phone
+  | { type: 'chooseVsBattle'; battleId: VsBattleId; submission?: QuizPick }
   | { type: 'deathroll' } // the server rolls
   | { type: 'giftSwap'; swapOut: ItemId | null }
   | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
   | { type: 'shootingStar' } // the server draws
   | { type: 'yoshisEgg' }    // the server draws what's inside
   | { type: 'bowserChallenge'; won: boolean };
+
+// A guest submission from /submit, as the game sees it. The answer (who it is
+// about) stays in the database until the host reveals it; the submitter never
+// enters the game state.
+export interface QuizPick {
+  id: string;
+  kind: QuizKind;
+  quote?: string;     // quote battles; photos are served by /api/quiz/photo/<id>
+}
+
+export interface QuizShown extends QuizPick {
+  answer?: string;    // the guest it is about, once the host has revealed it
+}
 
 export interface LogEntry {
   id: string;
@@ -143,6 +157,8 @@ export interface GameState {
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
   winnerRevealedAt?: number; // the host revealed the winner (after all bonus Stars)
+  // Quiz submissions shown in VS battles this game (never shown again this game).
+  usedSubmissions?: string[];
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
   changes?: PlayerChange[];
   // Only while one action runs, never saved: where it moved on to its next step
@@ -168,6 +184,8 @@ export type Action =
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
   | { type: 'resolveVsBattle'; id: string; winnerId: string }
+  // answer: filled in by the server from the database, never by the host's screen
+  | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }

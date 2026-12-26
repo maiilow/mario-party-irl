@@ -531,16 +531,42 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(1);
   });
 
-  it('picking a quiz battle waits for the host', () => {
-    let s = challenged();
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote' } });
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', battleId: 'guessTheQuote', stake: 2 });
+  const QUOTE = { id: 'q1', kind: 'quote' as const, quote: 'Always late, never sorry' };
+  const PHOTO = { id: 'ph1', kind: 'photo' as const };
+
+  /** As challenged(), then p2 picks a quiz battle with the submission the server picked. */
+  function inQuiz(battleId: 'guessTheQuote' | 'zoomedPhoto' = 'guessTheQuote', submission: { id: string; kind: 'quote' | 'photo'; quote?: string } = QUOTE): GameStore {
+    return dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId, submission } });
+  }
+
+  it('picking a quiz battle shows the submission and waits for the host', () => {
+    const s = inQuiz();
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', battleId: 'guessTheQuote', stake: 2, quiz: { id: 'q1', kind: 'quote', quote: 'Always late, never sorry' } });
+    expect(s.current.usedSubmissions).toEqual(['q1']);
     expect(s.current.turnIndex).toBe(0);
   });
 
-  it('host resolves a quiz battle: winner gets the stake and the turn advances', () => {
-    let s = challenged();
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto' } });
+  it('a quiz battle without a submission, or with the wrong kind, is refused', () => {
+    let s = dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote' } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
+    s = dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote', submission: PHOTO } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
+  });
+
+  it('a submission already shown this game is refused', () => {
+    const s0 = challenged();
+    const s = dispatch({ ...s0, current: { ...s0.current, usedSubmissions: ['q1'] } },
+      { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'guessTheQuote', submission: QUOTE } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
+  });
+
+  it('the winner can only be tapped after the answer is revealed', () => {
+    let s = inQuiz('zoomedPhoto', PHOTO);
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p2' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' });
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
+    expect(s.current.log[0].description).toBe('The photo shows Joe');
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p2' });
     expect(s.current.players['p2'].coins).toBe(17);
     expect(s.current.players['p1'].coins).toBe(13);
@@ -548,9 +574,24 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(1);
   });
 
+  it('reveal without an answer, or twice, changes nothing', () => {
+    let s = inQuiz();
+    expect(dispatch(s, { type: 'revealQuizAnswer', id: 'v0' }).current.pendingQueue[0]).not.toHaveProperty('quiz.answer');
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v2', answer: 'Kevin' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ quiz: { answer: 'Joe' } });
+  });
+
+  it('undo takes the submission back, so it can be shown again', () => {
+    let s = inQuiz();
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.usedSubmissions ?? []).toEqual([]);
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
+  });
+
   it('resolveVsBattle ignores a winner who is not in the battle', () => {
-    let s = challenged();
-    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto' } });
+    let s = inQuiz();
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'nobody' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' });
   });

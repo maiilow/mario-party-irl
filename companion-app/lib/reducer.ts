@@ -8,6 +8,8 @@ import {
   type PlayerChange,
   type PlayerStats,
   type Player,
+  type QuizPick,
+  type QuizShown,
 } from './game.types';
 import {
   ALL_ITEM_IDS,
@@ -23,6 +25,7 @@ import {
   MINIGAME_PAYOUT_OTHER,
   MINIGAME_PAYOUTS,
   MINIGAMES,
+  QUIZ,
   TWO_TEAM_PAYOUTS,
   VS_BATTLES,
   WINNER_ONLY_PAYOUT,
@@ -699,9 +702,11 @@ function handleAnswerPending(
       const ans = answer as { type: 'chooseVsBattle'; battleId: string };
       const battle = VS_BATTLES.find(b => b.id === ans.battleId);
       if (!battle) return state;
-      state = dequeueFirst(state);
       const { attackerId, defenderId, stake } = step;
-      state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
+      if (!battle.quiz) {
+        state = dequeueFirst(state);
+        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
+      }
 
       if (battle.id === 'deathroll') {
         return prependQueue(state, {
@@ -713,7 +718,19 @@ function handleAnswerPending(
           currentMax: CONFIG.deathrollStart,
         });
       }
-      return prependQueue(state, { type: 'vsBattle', battleId: battle.id, attackerId, defenderId, stake });
+      if (battle.quiz) {
+        // The server picked a submission neither player sent (/api/action).
+        const pick = (answer as { submission?: QuizPick }).submission;
+        const wanted: string = battle.quiz;
+        if (!pick || pick.kind !== wanted) return state;
+        if (QUIZ.noRepeats && (state.usedSubmissions ?? []).includes(pick.id)) return state;
+        const quiz: QuizShown = { id: pick.id, kind: pick.kind, ...(pick.quote !== undefined ? { quote: pick.quote } : {}) };
+        state = { ...state, usedSubmissions: [...(state.usedSubmissions ?? []), pick.id] };
+        state = dequeueFirst(state);
+        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
+        return prependQueue(state, { type: 'vsBattle', battleId: battle.id, attackerId, defenderId, stake, quiz });
+      }
+      return state;
     }
 
     case 'deathroll': {
@@ -1094,9 +1111,18 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
     }
 
+    case 'revealQuizAnswer': {
+      const step = state.pendingQueue[0];
+      if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer || !action.answer) return state;
+      const quiz: QuizShown = { ...step.quiz, answer: action.answer };
+      state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
+      return addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
+    }
+
     case 'resolveVsBattle': {
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle') return state;
+      if (step.quiz && !step.quiz.answer) return state; // reveal the answer first
       if (action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
       const loserId = action.winnerId === step.attackerId ? step.defenderId : step.attackerId;
       const battle = VS_BATTLES.find(b => b.id === step.battleId)!;

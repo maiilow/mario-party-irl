@@ -2,10 +2,11 @@
 // Shows the pending step that is waiting on this phone (or that this player is
 // part of) and sends the answer to the server. The server decides what happens;
 // this component only offers the choices.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
 import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
+import type { VsBattleId } from '@/lib/game.config';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import Egg from './Egg';
@@ -147,6 +148,37 @@ function YoshiEggCrack({ onDone, disabled }: { onDone: () => void; disabled: boo
   );
 }
 
+// ── VS battle choice ─────────────────────────────────────────────────────────
+// A quiz battle can only be picked while it has a submission that neither
+// player sent; the server counts them (it never says what they are).
+function BattleChoice({ attackerId, defenderId, busy, onPick }: {
+  attackerId: string; defenderId: string; busy: boolean; onPick: (battleId: VsBattleId) => void;
+}) {
+  const [left, setLeft] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/quiz/available?attacker=${encodeURIComponent(attackerId)}&defender=${encodeURIComponent(defenderId)}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (live) setLeft(d); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [attackerId, defenderId]);
+
+  return (
+    <>
+      {VS_BATTLES.map(b => {
+        const n = b.quiz ? left?.[b.id] : undefined;
+        const empty = n === 0;
+        return (
+          <Choice key={b.id} label={b.name}
+            detail={empty ? `None left that neither of you sent` : b.howItWorks}
+            onClick={() => onPick(b.id)} disabled={busy || empty} />
+        );
+      })}
+    </>
+  );
+}
+
 // ── Main panel ───────────────────────────────────────────────────────────────
 
 export default function PendingPanel({ state, playerId, token }: {
@@ -280,9 +312,8 @@ export default function PendingPanel({ state, playerId, token }: {
       if (myMove) {
         body = (
           <Panel title={`⚔️ ${name(step.attackerId)} challenges you!`} subtitle={`Stake: ${step.stake} coins. Winner takes it all. You pick the battle.`} accent="#c94dab">
-            {VS_BATTLES.map(b => (
-              <Choice key={b.id} label={b.name} detail={b.howItWorks} onClick={() => answer({ type: 'chooseVsBattle', battleId: b.id })} disabled={busy} />
-            ))}
+            <BattleChoice attackerId={step.attackerId} defenderId={step.defenderId} busy={busy}
+              onPick={battleId => answer({ type: 'chooseVsBattle', battleId })} />
           </Panel>
         );
       } else if (step.attackerId === playerId) {
@@ -295,7 +326,13 @@ export default function PendingPanel({ state, playerId, token }: {
       const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
       const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
       body = (
-        <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`} subtitle={`${battle.howItWorks}. Stake: ${step.stake} coins. The host runs it and taps the winner.`} accent="#c94dab" />
+        <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`}
+          subtitle={step.quiz
+            ? (step.quiz.answer
+              ? `The answer: ${step.quiz.answer}. The host taps the winner. Stake: ${step.stake} coins.`
+              : `Look at the TV: ${step.quiz.kind === 'photo' ? 'who is in the photo?' : 'who is the quote about?'} Stake: ${step.stake} coins.`)
+            : `${battle.howItWorks}. Stake: ${step.stake} coins. The host runs it and taps the winner.`}
+          accent="#c94dab" />
       );
       break;
     }
