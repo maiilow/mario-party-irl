@@ -3,7 +3,7 @@ import { dispatch, itemProblem, moveProblem, initialStore } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
+  CATCHER_PAYOUTS, CONFIG, EVENTS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -269,14 +269,14 @@ describe('gift space', () => {
 });
 
 describe('lucky space', () => {
-  // LUCKY_OUTCOMES weights: 4, 3, 3 (total 10)
+  // LUCKY_OUTCOMES weights: 5, 3, 2 (total 10): +5 below 0.5, +10 from 0.5, item from 0.8
   it('+5 coins outcome (rng=0 → weight-first pick)', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0));
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5);
   });
 
-  it('+10 coins outcome (rng=0.5 → skips weight-4 bucket)', () => {
+  it('+10 coins outcome (rng=0.5 → skips weight-5 bucket)', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10);
@@ -318,8 +318,8 @@ describe('resetGame', () => {
 });
 
 describe('event space', () => {
-  // Event pick rng values (5 events, each weight 1, total 5):
-  // 0.0 → yoshisEgg, 0.3 → boosBargain, 0.5 → hauntedMirror, 0.7 → starShuffle, 0.9 → shootingStar
+  // Event weights 3, 1, 1, 2, 3 (total 10):
+  // 0.0 → yoshisEgg, 0.3 → boosBargain, 0.45 → hauntedMirror, 0.6 → starShuffle, 0.9 → shootingStar
 
   it("yoshisEgg: +5 coins (rng=[0, 0])", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
@@ -358,19 +358,19 @@ describe('event space', () => {
     expect(s.current.pendingQueue).toHaveLength(0);
   });
 
-  it("hauntedMirror: swaps board positions (rng=[0.5, 0])", () => {
+  it("hauntedMirror: swaps board positions (rng=[0.45, 0])", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = patch(s, 'p2', { space: 30 });
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.5, 0));
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.45, 0));
     // After landing, p1.space is updated to 17, then swapped with p2.space=30
     expect(s.current.players['p1'].space).toBe(30);
     expect(s.current.players['p2'].space).toBe(17);
   });
 
-  it("starShuffle: moves star to a different spot (rng=[0.7, 0])", () => {
+  it("starShuffle: moves star to a different spot (rng=[0.6, 0])", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
-    // rng=0.7 → starShuffle; rng=0 → picks others[0] = spot 2 (current=1)
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.7, 0));
+    // rng=0.6 → starShuffle; rng=0 → picks others[0] = spot 2 (current=1)
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.6, 0));
     expect(s.current.starSpot).toBe(2);
   });
 
@@ -1080,5 +1080,21 @@ describe('item use rules', () => {
     s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'warpCard', targetId: 'p2' });
     const forP2 = (s.current.changes ?? []).find(c => c.playerId === 'p2');
     expect(forP2).toMatchObject({ movedTo: 10 });
+  });
+});
+
+describe('event and lucky odds come from the config', () => {
+  const pickBucket = (weights: number[], r: number) => {
+    let x = r * weights.reduce((a, b) => a + b, 0);
+    return weights.findIndex(w => (x -= w) < 0);
+  };
+  it('events: Yoshi 3, Boo 1, Mirror 1, Shuffle 2, Shooting Star 3 out of 10', () => {
+    expect(EVENTS.map(e => [e.id, e.weight])).toEqual([
+      ['yoshisEgg', 3], ['boosBargain', 1], ['hauntedMirror', 1], ['starShuffle', 2], ['shootingStar', 3],
+    ]);
+    expect(pickBucket(EVENTS.map(e => e.weight), 0.95)).toBe(4);
+  });
+  it('lucky: +5 is 5, +10 is 3, item is 2 out of 10', () => {
+    expect(LUCKY_OUTCOMES.map(o => o.weight)).toEqual([5, 3, 2]);
   });
 });

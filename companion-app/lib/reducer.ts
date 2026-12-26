@@ -230,10 +230,7 @@ function applyLuckySpace(state: GameState, playerId: string, rng: () => number):
 }
 
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
-  const event = weightedPick(
-    EVENTS.map(e => ({ ...e, weight: 1 })),
-    rng,
-  );
+  const event = weightedPick(EVENTS, rng); // weights from game.config.ts
   return applyEvent(state, playerId, event.id, rng);
 }
 

@@ -41,7 +41,7 @@ The player with the most Stars wins. Coins break ties.
 | Star price | 20 coins |
 | Minigame payouts | Set per game (see §10). Most games: 1st +10 / 2nd +7 / 3rd +5 / others +3 |
 | Item limit | 3 per player |
-| Lucky space | One random bonus: +5 coins (4 in 10), +10 coins (3 in 10) or a random item (3 in 10) |
+| Lucky space | One random bonus: +5 coins (5 in 10), +10 coins (3 in 10) or a random item (2 in 10) |
 | VS space | 1 vs 1 battle; the challenged player picks the battle (see §8) |
 | Event space | 5 specific named events drawn at random (see §7) |
 | Bowser space | Asleep rounds 1–4 (−5 coins); Bowser wheel from round 5 (see §9) |
@@ -217,15 +217,15 @@ Shop 1 sells movement and defence. Shop 2 sells attacks. Shop 3 (deep on the boa
 
 ## 7. Events
 
-Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event. The pool is in `game.config.ts`.
+Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event, with the chances below. The pool and its weights are in `game.config.ts`.
 
-| Event | What happens |
-|---|---|
-| Yoshi's Egg | App cracks an egg: +5 coins (5/10), a random item (3/10) or nothing (2/10) |
-| Boo's Bargain | Optional: pay 5 coins to steal up to 10 coins from a player you pick |
-| Haunted Mirror | Swap board positions with a randomly chosen player |
-| Star Shuffle | The active Star moves to a random other spot |
-| Shooting Star | Every other player gives you 1 coin |
+| Event | Chance | What happens |
+|---|---|---|
+| Yoshi's Egg | 3 in 10 | App cracks an egg: +5 coins (5/10), a random item (3/10) or nothing (2/10) |
+| Boo's Bargain | 1 in 10 | Optional: pay 5 coins to steal up to 10 coins from a player you pick |
+| Haunted Mirror | 1 in 10 | Swap board positions with a randomly chosen player |
+| Star Shuffle | 2 in 10 | The active Star moves to a random other spot |
+| Shooting Star | 3 in 10 | Every other player gives you 1 coin |
 
 ---
 

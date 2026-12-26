@@ -72,30 +72,35 @@ export const EVENTS = [
     name: "Yoshi's Egg",
     description: 'Crack the egg: +5 coins (50%), random item (30%) or nothing (20%)',
     kind: 'auto'       as const,
+    weight: 3,         // chance out of 10 that an Event space draws this event
   },
   {
     id: 'boosBargain'  as const,
     name: "Boo's Bargain",
     description: 'Pay 5 coins to steal up to 10 coins, or 35 coins to steal a Star',
     kind: 'choice'     as const,
+    weight: 1,
   },
   {
     id: 'hauntedMirror' as const,
     name: 'Haunted Mirror',
     description: 'Swap board positions with a randomly chosen player',
     kind: 'auto'       as const,
+    weight: 1,
   },
   {
     id: 'starShuffle'  as const,
     name: 'Star Shuffle',
     description: 'The active Star moves to a random other spot',
     kind: 'auto'       as const,
+    weight: 2,
   },
   {
     id: 'shootingStar' as const,
     name: 'Shooting Star',
     description: 'Every other player gives you 1 coin',
     kind: 'auto'       as const,
+    weight: 3,
   },
 ];
 
@@ -108,11 +113,11 @@ export const YOSHI_EGG_OUTCOMES = [
   { type: 'nothing' as const, weight: 2 },
 ] as const;
 
-// Lucky space: +5 (4/10), +10 (3/10), item (3/10)
+// Lucky space: +5 (5/10), +10 (3/10), item (2/10)
 export const LUCKY_OUTCOMES = [
-  { type: 'coins' as const, amount: 5,  weight: 4 },
+  { type: 'coins' as const, amount: 5,  weight: 5 },
   { type: 'coins' as const, amount: 10, weight: 3 },
-  { type: 'item'  as const, amount: 0,  weight: 3 },
+  { type: 'item'  as const, amount: 0,  weight: 2 },
 ] as const;
 
 export const BOWSER_WHEEL = [
