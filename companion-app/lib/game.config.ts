@@ -23,6 +23,7 @@ export const CONFIG = {
   shellCost: 5,
   booBellMax: 8,
   starGrabFallback: 20, // coins lost if no star for Star Grab
+  maxNameLength: 16,    // join screen: longest real name a player can type
 } as const;
 
 export const CHARACTERS = [

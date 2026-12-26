@@ -98,7 +98,7 @@ Costume idea: one accessory in the character's colour is enough. Players pick ch
 | `/play/[token]/enter` | Player's phone | Anyone with the token | ✅ Built |
 | `/host` | Laptop / tablet | Host PIN | ✅ Built |
 
-Players are registered via `POST /api/join` (host runs this once per player before the game). There is no self-serve join screen yet — that is planned for Phase 3.
+Before the game starts (`lobby`), `/` is the join screen: players pick a free character, type their name and land on their own `/play/<token>` page. The phone remembers the link, so reopening `/` shows "Open my page". The host sets the turn order and starts the game on `/host`.
 
 ### `/` — Overview (TV screen)
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
@@ -420,7 +420,7 @@ type GameStore = {
 
 | Action | Auth | Description |
 |---|---|---|
-| `join` | None | Register a player (before game starts) |
+| `join` | None | Register a player before the game starts. Only through `POST /api/join {character, realName}`, which takes id, name and colour from `CHARACTERS` and refuses a taken character |
 | `startGame` | Host PIN | Set turn order, move to `playing` |
 | `enterSpace` | Session token | Player lands on a space |
 | `answerPending` | Session token | Respond to a pending step (star, shop, battle choice, deathroll…). Only the player the step is waiting on may answer |
@@ -464,25 +464,24 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 | 2. Database and API | Two browsers stay in sync; a server restart keeps the game state | ✅ Done |
 | 3. Screens | Overview, player home, enter-space numpad and host dashboard built to match designs | ✅ Done |
 | 4. Pending step flows | Star offer, shop, VS (opponent, battle choice, deathroll), event, Bowser, gift/swap flows work end-to-end on a phone | ✅ Done (checked through the API and in the browser) |
-| 5. Join screen | Players can join from `/` without a curl command | — |
+| 5. Join screen | Players can join from `/` without a curl command | ✅ Done |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
 
-### Where we left off (23 Dec 2026)
+### Where we left off (26 Dec 2026)
 
-Done since Phase 4, beyond the original plan:
-- VS: the landing player picks the opponent **and the stake**; the challenged player picks the battle (§8).
-- Minigames: 14-game list with a payout type per game (§10). The host draws one at random per round, never repeated; it shows on `/host`, as a wide banner on `/`, and on every phone.
-- Host payout: drag player names into the places (1st/2nd/3rd, teams, winner, catcher).
-- Phones and host show when a round is over and it is minigame time.
+Phase 5 is done:
+- `/` in the lobby is the join screen (pick a character, type a name, get your player link). Taken characters show who has them. A phone that has joined sees "Open my page".
+- `/api/join` looks the character up in `CHARACTERS` (so Donkey Kong is `donkeykong`), trims the name (max `CONFIG.maxNameLength`), and refuses a taken character or a game that has started. `join` can no longer be sent to `/api/action`.
+- `/host` in the lobby lists the players in turn order (join order, move with ↑ ↓) and has "Start the game".
+- Fixed: an action the reducer ignores no longer adds an undo step.
 
-**Next: Phase 5, the join screen at `/`.** Known issues to fix there:
-- `/api/join` builds the player id by lowercasing the character name, so "Donkey Kong" becomes `donkey kong` instead of the config id `donkeykong`. Join should use the id from `CHARACTERS`.
-- Players currently join only with `curl -X POST /api/join -d '{"character":"Mario","realName":"Mia","color":"#E63946"}'`; the reply's token gives the player link `/play/<token>`.
+Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 
-Smaller things noticed, not yet fixed:
-- An action the reducer ignores still adds an undo step, so the next Undo seems to do nothing.
+**Next: Phase 6, a full 8-round party test.** Not built, may be needed:
+- A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
+- The host cannot remove a player who joined by mistake, or reset the game, from `/host`.
 
-**Testing:** the Supabase database only holds test data (Alice as Mario, Bob as Luigi). It may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
+**Testing:** the Supabase database only holds test data and may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
 
 ---
 

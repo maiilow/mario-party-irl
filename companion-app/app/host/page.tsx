@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
-  CATCHER_PAYOUTS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
+  CATCHER_PAYOUTS, CHARACTERS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
   TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
@@ -363,6 +363,66 @@ function MinigamePanel({ state, players, busy, run }: {
   );
 }
 
+// ── Lobby: who has joined, turn order, start ─────────────────────────────────
+
+function Lobby({ state, pin }: { state: GameState; pin: string }) {
+  const [busy, setBusy] = useState(false);
+  // Turn order starts as join order; the host can move players up or down.
+  const [order, setOrder] = useState<string[]>([]);
+  const joined = Object.keys(state.players);
+  const ids = [...order.filter(id => state.players[id]), ...joined.filter(id => !order.includes(id))];
+
+  function move(i: number, by: -1 | 1) {
+    const next = [...ids];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setOrder(next);
+  }
+
+  async function start() {
+    if (!confirm(`Start the game with ${ids.length} players? Nobody can join after this.`)) return;
+    setBusy(true);
+    try { await post(pin, { type: 'startGame', turnOrder: ids }); } catch (e) { alert((e as Error).message); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
+      <div className="max-w-xl mx-auto">
+        <h1 className="text-2xl font-black">Host dashboard</h1>
+        <p className="text-sm font-bold mb-5" style={{ color: 'rgba(255,255,255,0.5)' }}>
+          Waiting for players · {ids.length} of {CHARACTERS.length} joined. Players join on the start page.
+        </p>
+
+        <div className="font-black mb-2">Turn order</div>
+        {ids.length === 0 && (
+          <div className="cc-card p-4 font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>Nobody has joined yet.</div>
+        )}
+        <div className="grid gap-2 mb-6">
+          {ids.map((id, i) => {
+            const p = state.players[id];
+            return (
+              <div key={id} className="cc-card flex items-center gap-3 px-4 py-3">
+                <span className="w-5 text-center font-black" style={{ color: 'rgba(255,255,255,0.4)' }}>{i + 1}</span>
+                <Avatar player={p} size={32} />
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold truncate">{p.realName}</div>
+                  <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>{p.character}</div>
+                </div>
+                <AdjustButton label="↑" onClick={() => i > 0 && move(i, -1)} />
+                <AdjustButton label="↓" onClick={() => i < ids.length - 1 && move(i, 1)} />
+              </div>
+            );
+          })}
+        </div>
+
+        <button disabled={busy || ids.length === 0} onClick={start} className="cc-btn w-full py-4 text-lg disabled:opacity-40">
+          Start the game
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
 function Dashboard({ state, pin }: { state: GameState; pin: string }) {
@@ -528,6 +588,8 @@ export default function HostPage() {
   }
 
   if (!pin) return <PinGate onUnlock={setPin} />;
+
+  if (state.phase === 'lobby') return <Lobby state={state} pin={pin} />;
 
   return <Dashboard state={state} pin={pin} />;
 }

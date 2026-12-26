@@ -3,6 +3,7 @@
 import { useGameState } from '@/lib/useGameState';
 import { CONFIG, getMinigame } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
+import JoinScreen from './JoinScreen';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
@@ -203,14 +204,7 @@ export default function OverviewPage() {
     );
   }
 
-  if (state.phase === 'lobby') {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: '#1b2745' }}>
-        <h1 className="text-4xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
-        <p className="text-white/50 font-bold">Waiting for players to join…</p>
-      </div>
-    );
-  }
+  if (state.phase === 'lobby') return <JoinScreen state={state} />;
 
   return <Overview state={state} />;
 }

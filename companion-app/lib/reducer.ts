@@ -892,6 +892,9 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
 
   const newState = applyAction(store.current, action, rng);
 
+  // An action the reducer ignored changes nothing, so it adds no undo step.
+  if (newState === store.current) return store;
+
   // Record the action ID in the new state
   const stateWithId: GameState = {
     ...newState,

@@ -25,12 +25,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing action.id or action.type' }, { status: 400 });
   }
 
+  // Players join through /api/join, which checks the character and name.
+  if (action.type === 'join') {
+    return NextResponse.json({ error: 'Join through /api/join' }, { status: 400 });
+  }
+
   // Authorization
   if (HOST_ACTIONS.has(action.type)) {
     if (!pin || pin !== process.env.HOST_PIN) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
-  } else if (action.type !== 'join') {
+  } else {
     // Player action — session token must match action.playerId
     if (!token) {
       return NextResponse.json({ error: 'Missing session token' }, { status: 401 });

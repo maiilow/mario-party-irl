@@ -161,6 +161,15 @@ describe('join and startGame', () => {
     s = dispatch(s, { type: 'join', id: 'j1-dup', playerId: 'p1', character: 'Peach', realName: 'X', color: '#fff' });
     expect(s.current.players['p1'].character).toBe('Mario'); // unchanged
   });
+
+  it('an ignored action adds no undo step', () => {
+    let s = mk2();
+    const before = s.history.length;
+    s = dispatch(s, { type: 'join', id: 'late', playerId: 'p3', character: 'Peach', realName: 'X', color: '#fff' });
+    expect(s.history.length).toBe(before);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.phase).toBe('lobby'); // undid startGame, not the ignored join
+  });
 });
 
 // ─── Space effects ────────────────────────────────────────────────────────────

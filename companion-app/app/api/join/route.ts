@@ -1,41 +1,56 @@
-// POST /api/join
+// POST /api/join  { character: <id from CHARACTERS>, realName }
 // Registers a player for the game and returns a session token.
-// The token is stored in the browser and used to authenticate future actions.
-// Idempotent: re-joining with the same character is ignored by the reducer.
+// The character's id, name and colour come from CHARACTERS in game.config.ts.
+// Refused once the game has started, or if someone already has the character.
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatch } from '@/lib/reducer';
 import { loadStore, saveStore, createSession } from '@/lib/db';
+import { CHARACTERS, CONFIG } from '@/lib/game.config';
 
 export async function POST(req: NextRequest) {
-  let body: { character: string; realName: string; color: string };
+  let body: { character?: string; realName?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const { character, realName, color } = body;
-  if (!character || !realName || !color) {
-    return NextResponse.json({ error: 'Missing character, realName or color' }, { status: 400 });
+  // Accept the config id ("donkeykong") or the display name ("Donkey Kong").
+  const wanted = String(body.character ?? '').trim().toLowerCase();
+  const character = CHARACTERS.find(c => c.id === wanted || c.name.toLowerCase() === wanted);
+  const realName = String(body.realName ?? '').trim().replace(/\s+/g, ' ');
+
+  if (!character) {
+    return NextResponse.json({ error: 'Pick a character' }, { status: 400 });
+  }
+  if (!realName) {
+    return NextResponse.json({ error: 'Type your name' }, { status: 400 });
+  }
+  if (realName.length > CONFIG.maxNameLength) {
+    return NextResponse.json({ error: `Names can be up to ${CONFIG.maxNameLength} letters` }, { status: 400 });
   }
 
-  // Use the character name (lowercase) as the stable player ID.
-  const playerId = character.toLowerCase();
-  const token = crypto.randomUUID();
-
-  const action = {
-    type: 'join' as const,
-    id: crypto.randomUUID(),
-    playerId,
-    character,
-    realName,
-    color,
-  };
-
   const store = await loadStore();
-  const newStore = dispatch(store, action);
-  await saveStore(newStore);
-  await createSession(token, playerId);
+  if (store.current.phase !== 'lobby') {
+    return NextResponse.json({ error: 'The game has already started' }, { status: 409 });
+  }
+  const holder = store.current.players[character.id];
+  if (holder) {
+    return NextResponse.json({ error: `${character.name} is taken by ${holder.realName}` }, { status: 409 });
+  }
 
-  return NextResponse.json({ token, playerId, state: newStore.current });
+  const newStore = dispatch(store, {
+    type: 'join',
+    id: crypto.randomUUID(),
+    playerId: character.id,
+    character: character.name,
+    realName,
+    color: character.color,
+  });
+  await saveStore(newStore);
+
+  const token = crypto.randomUUID();
+  await createSession(token, character.id);
+
+  return NextResponse.json({ token, playerId: character.id, state: newStore.current });
 }
