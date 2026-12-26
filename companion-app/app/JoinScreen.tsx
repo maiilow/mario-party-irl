@@ -8,7 +8,7 @@ import type { GameState } from '@/lib/game.types';
 
 // This browser's own player, remembered after joining.
 const STORAGE_KEY = 'rtm-player';
-type Saved = { token: string; playerId: string };
+type Saved = { token: string; playerId: string; gameId?: string | null };
 
 function readSaved(): Saved | null {
   if (typeof window === 'undefined') return null;
@@ -50,8 +50,8 @@ export default function JoinScreen({ state }: { state: GameState }) {
   // Only mounted in the browser, after the game state has loaded, so localStorage is there.
   const [saved, setSaved] = useState<Saved | null>(readSaved);
 
-  // Forget a saved player who is no longer in the game (e.g. after a reset).
-  const me = saved && state.players[saved.playerId] ? saved : null;
+  // Ignore a saved player from another game (e.g. after the host reset it).
+  const me = saved && state.players[saved.playerId] && (saved.gameId ?? null) === (state.gameId ?? null) ? saved : null;
   const mePlayer = me ? state.players[me.playerId] : null;
 
   // If someone else takes the character this phone had picked, drop the pick.
@@ -72,7 +72,7 @@ export default function JoinScreen({ state }: { state: GameState }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Could not join');
-      const mine: Saved = { token: data.token, playerId: data.playerId };
+      const mine: Saved = { token: data.token, playerId: data.playerId, gameId: data.gameId };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(mine));
       router.push(`/play/${data.token}`);
     } catch (e) {

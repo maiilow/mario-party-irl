@@ -249,6 +249,33 @@ describe('lucky space', () => {
   });
 });
 
+describe('lucky space popup data', () => {
+  it('tags coin results for the popup', () => {
+    let s = patch(mk2(), 'p1', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
+    expect(s.current.log.find(e => e.lucky)?.lucky).toEqual({ coins: 10 });
+  });
+
+  it('tags item results, and a full bag asks for a swap', () => {
+    let s = patch(mk2(), 'p1', { space: 4, items: ['shell', 'shell', 'shell'] });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.8, 0));
+    expect(s.current.log.find(e => e.lucky)?.lucky).toEqual({ item: 'mushroom', bagFull: true });
+    expect(s.current.pendingQueue[0]).toEqual({ type: 'giftSwap', newItem: 'mushroom' });
+  });
+});
+
+describe('resetGame', () => {
+  it('goes back to an empty lobby with the new game id, and undo restores the game', () => {
+    let s = patch(mk2(), 'p1', { coins: 42 });
+    s = dispatch(s, { type: 'resetGame', id: 'r1', gameId: 'g2' });
+    expect(s.current.phase).toBe('lobby');
+    expect(s.current.players).toEqual({});
+    expect(s.current.gameId).toBe('g2');
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.players['p1'].coins).toBe(42);
+  });
+});
+
 describe('event space', () => {
   // Event pick rng values (5 events, each weight 1, total 5):
   // 0.0 → yoshisEgg, 0.3 → boosBargain, 0.5 → hauntedMirror, 0.7 → starShuffle, 0.9 → shootingStar

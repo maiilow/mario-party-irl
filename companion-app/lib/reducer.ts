@@ -211,11 +211,17 @@ function applyLuckySpace(state: GameState, playerId: string, rng: () => number):
 
   if (outcome.type === 'coins') {
     state = addCoins(state, playerId, outcome.amount);
-    return addLog(state, logEntry(playerId, `Lucky! +${outcome.amount} coins`, outcome.amount));
+    return addLog(state, { ...logEntry(playerId, `Lucky! +${outcome.amount} coins`, outcome.amount), lucky: { coins: outcome.amount } });
   }
 
   // item outcome
-  return applyGiftSpace(state, playerId, rng);
+  const item = pickRandomItem(rng);
+  if (state.players[playerId].items.length >= CONFIG.itemLimit) {
+    state = addLog(state, { ...logEntry(playerId, `Lucky! ${ITEMS[item].name} (choose swap)`), lucky: { item, bagFull: true } });
+    return enqueue(state, { type: 'giftSwap', newItem: item });
+  }
+  state = giveItem(state, playerId, item);
+  return addLog(state, { ...logEntry(playerId, `Lucky! Got a ${ITEMS[item].name}`), lucky: { item } });
 }
 
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
@@ -788,6 +794,12 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       state = { ...state, players: { ...state.players, [action.playerId]: player } };
       state = addLog(state, logEntry(action.playerId, `${action.character} (${action.realName}) joined`));
       return state;
+    }
+
+    case 'resetGame': {
+      // Back to an empty lobby. Undo brings the old game back (dispatch keeps it in history).
+      const fresh: GameState = { ...emptyState(), gameId: action.gameId };
+      return addLog(fresh, logEntry(null, 'The host reset the game'));
     }
 
     case 'startGame': {

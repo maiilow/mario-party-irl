@@ -127,6 +127,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Minigame payout — pick the game (the drawn game is preselected), mark each player's place (or winning team, or catcher and number caught) and pay out (dispatches `payMinigame`)
 - VS battle winner — when a quiz battle is running, tap the winner (dispatches `resolveVsBattle`)
 - Undo and "Start next round" buttons
+- "Reset game" (after a confirm) wipes everything back to an empty lobby. Everyone joins again with a new link; old links lead to the join screen. Undo brings the old game and its links back
 
 ---
 
@@ -475,11 +476,16 @@ Phase 5 is done:
 - `/host` in the lobby lists the players in turn order (join order, move with ↑ ↓) and has "Start the game".
 - Fixed: an action the reducer ignores no longer adds an undo step.
 
+After Phase 5 (26 Dec):
+- `/host` has "Reset game" (`resetGame` action, undoable). Each game has a `gameId`; sessions are stored as `<gameId>:<playerId>`, so links only work in their own game.
+- Lucky space: the phone shows a popup with the coins or item won (log entries carry a `lucky` tag). Shown once per phone.
+- Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
+
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 
 **Next: Phase 6, a full 8-round party test.** Not built, may be needed:
 - A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
-- The host cannot remove a player who joined by mistake, or reset the game, from `/host`.
+- The host cannot remove a single player who joined by mistake (only reset everything).
 
 **Testing:** the Supabase database only holds test data and may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
 

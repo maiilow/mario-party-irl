@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import { getPath, starBetween, SPACE_COLOR, STAR_SPOTS } from '@/lib/board-utils';
-import type { ItemId, GameState, Player } from '@/lib/game.types';
+import type { ItemId, GameState, LogEntry, Player } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 
 const ITEM_ICON: Record<ItemId, string> = {
@@ -124,14 +124,80 @@ function rankOf(state: GameState, playerId: string): number {
     .findIndex(p => p.id === playerId) + 1;
 }
 
+// ── Lucky space popup ─────────────────────────────────────────────────────────
+// Shows the player's newest Lucky result until they tap it away. Remembered per
+// phone, so it shows once, also if the phone was locked when it happened.
+// Results older than LUCKY_POPUP_MAX_AGE when the page opened are not shown.
+const LUCKY_POPUP_MAX_AGE = 15 * 60 * 1000;
+
+function useLuckyPopup(state: GameState | null, playerId: string) {
+  const key = `rtm-lucky-seen-${playerId}`;
+  const [openedAt] = useState(() => Date.now());
+  const [seenId, setSeenId] = useState<string | null>(() =>
+    typeof window === 'undefined' ? null : localStorage.getItem(key));
+
+  const newest = state?.log.find(e => e.playerId === playerId && e.lucky) ?? null;
+  const entry = newest && newest.id !== seenId && newest.timestamp > openedAt - LUCKY_POPUP_MAX_AGE ? newest : null;
+
+  function dismiss() {
+    if (!entry) return;
+    localStorage.setItem(key, entry.id);
+    setSeenId(entry.id);
+  }
+  return { entry, dismiss };
+}
+
+function LuckyPopup({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
+  const { coins, item, bagFull } = entry.lucky!;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
+      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+        <div className="inline-block px-4 py-1 rounded-full text-sm font-black uppercase tracking-wide mb-4"
+          style={{ background: '#d4a93e', color: '#1b2745' }}>
+          Lucky space!
+        </div>
+        {coins !== undefined && (
+          <>
+            <div className="text-6xl font-black tabular-nums">+{coins}</div>
+            <div className="text-xl font-black mt-1">coins</div>
+          </>
+        )}
+        {item && (
+          <>
+            <div className="text-6xl mb-2">{ITEM_ICON[item]}</div>
+            <div className="text-sm font-black opacity-60">You found a</div>
+            <div className="text-4xl font-black leading-tight mt-1">{ITEMS[item].name}</div>
+            <div className="font-bold opacity-70 mt-2">{ITEMS[item].effect}</div>
+            {bagFull && (
+              <div className="font-bold mt-3">Your bag is full. Choose which item to swap out next.</div>
+            )}
+          </>
+        )}
+        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6">Nice!</button>
+      </div>
+    </div>
+  );
+}
+
 export default function PlayerView({ token, playerId }: { token: string; playerId: string }) {
   const { state, player, isMyTurn, loading, error } = usePlayer(token, playerId);
   const coins = useCountUp(player?.coins ?? 0);
+  const lucky = useLuckyPopup(state, playerId);
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="font-bold" style={{ color: 'rgba(255,255,255,0.4)' }}>Loading…</p>
+      </div>
+    );
+  }
+
+  if (state && !player && !error) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6 text-center">
+        <p className="font-black text-xl">You’re not in this game</p>
+        <p className="font-bold text-white/60">The host may have reset the game. Join again to get a new link.</p>
+        <Link href="/" className="cc-btn px-6 py-3 text-base">Join the game</Link>
       </div>
     );
   }
@@ -146,9 +212,8 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
   const rank = rankOf(state, playerId);
   const totalPlayers = Object.keys(state.players).length;
-  const recentLog = [...state.log]
+  const recentLog = state.log // newest first
     .filter(e => e.playerId === playerId)
-    .reverse()
     .slice(0, 4);
 
   const itemSlots = Array.from({ length: CONFIG.itemLimit }, (_, i) => player.items[i] ?? null);
@@ -284,6 +349,8 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           </div>
         </div>
       )}
+
+      {lucky.entry && <LuckyPopup entry={lucky.entry} onClose={lucky.dismiss} />}
 
       {/* Enter space CTA */}
       {isMyTurn && state.phase === 'playing' && state.pendingQueue.length === 0 && (

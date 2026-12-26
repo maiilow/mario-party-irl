@@ -76,7 +76,7 @@ function Overview({ state }: { state: GameState }) {
   const currentPlayer = currentPlayerId ? state.players[currentPlayerId] : null;
   const nextIds = [1, 2].map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
 
-  const recentLog = [...state.log].reverse().slice(0, 5);
+  const recentLog = state.log.slice(0, 5); // newest first
 
   return (
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>

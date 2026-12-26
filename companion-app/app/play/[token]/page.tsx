@@ -1,5 +1,5 @@
-import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/db';
+import { redirect } from 'next/navigation';
+import { getSession, loadStore } from '@/lib/db';
 import PlayerView from './PlayerView';
 
 export default async function PlayerPage({
@@ -8,8 +8,9 @@ export default async function PlayerPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const playerId = await getSession(token);
-  if (!playerId) notFound();
+  const store = await loadStore();
+  const playerId = await getSession(token, store.current.gameId);
+  if (!playerId) redirect('/');
 
   return <PlayerView token={token} playerId={playerId} />;
 }

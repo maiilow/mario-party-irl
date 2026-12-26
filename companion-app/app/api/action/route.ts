@@ -9,7 +9,7 @@ import type { Action } from '@/lib/game.types';
 
 // Actions only the host may send.
 const HOST_ACTIONS = new Set([
-  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'drawMinigame', 'nextRound', 'skipTurn', 'undo',
+  'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'drawMinigame', 'nextRound', 'skipTurn', 'resetGame', 'undo',
 ]);
 
 export async function POST(req: NextRequest) {
@@ -30,6 +30,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Join through /api/join' }, { status: 400 });
   }
 
+  const store = await loadStore();
+
+  // A reset gets a fresh game id from the server, which ends every player link of the old game.
+  if (action.type === 'resetGame') action.gameId = crypto.randomUUID();
+
   // Authorization
   if (HOST_ACTIONS.has(action.type)) {
     if (!pin || pin !== process.env.HOST_PIN) {
@@ -40,14 +45,13 @@ export async function POST(req: NextRequest) {
     if (!token) {
       return NextResponse.json({ error: 'Missing session token' }, { status: 401 });
     }
-    const sessionPlayerId = await getSession(token);
+    const sessionPlayerId = await getSession(token, store.current.gameId);
     const actionPlayerId = (action as { playerId?: string }).playerId;
     if (!sessionPlayerId || sessionPlayerId !== actionPlayerId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
   }
 
-  const store = await loadStore();
   const newStore = dispatch(store, action);
   await saveStore(newStore);
 

@@ -28,18 +28,31 @@ export async function saveStore(store: GameStore): Promise<void> {
     .upsert({ id: 1, store, updated_at: new Date().toISOString() });
 }
 
-export async function createSession(token: string, playerId: string): Promise<void> {
-  await serverClient()
-    .from('player_sessions')
-    .upsert({ token, player_id: playerId });
+// A session is stored as "<gameId>:<playerId>" so a link only works in the game it was made for.
+// After a reset the old links stop working; undoing the reset brings them back.
+// Games from before resets existed have no gameId and store the bare playerId.
+function sessionKey(gameId: string | undefined, playerId: string): string {
+  return gameId ? `${gameId}:${playerId}` : playerId;
 }
 
-export async function getSession(token: string): Promise<string | null> {
+export async function createSession(token: string, playerId: string, gameId: string | undefined): Promise<void> {
+  await serverClient()
+    .from('player_sessions')
+    .upsert({ token, player_id: sessionKey(gameId, playerId) });
+}
+
+/** The player this token belongs to in the current game, or null. */
+export async function getSession(token: string, gameId: string | undefined): Promise<string | null> {
   const { data } = await serverClient()
     .from('player_sessions')
     .select('player_id')
     .eq('token', token)
     .single();
 
-  return data?.player_id ?? null;
+  const stored: string | undefined = data?.player_id;
+  if (!stored) return null;
+  const cut = stored.indexOf(':');
+  const storedGame = cut === -1 ? undefined : stored.slice(0, cut);
+  if (storedGame !== gameId) return null;
+  return cut === -1 ? stored : stored.slice(cut + 1);
 }

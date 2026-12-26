@@ -363,6 +363,26 @@ function MinigamePanel({ state, players, busy, run }: {
   );
 }
 
+// ── Reset ─────────────────────────────────────────────────────────────────────
+
+const RESET_WARNING =
+  'Reset the game and start from the beginning?\n\n' +
+  'All players, coins, Stars and items are wiped, and everyone has to join again with a new link. ' +
+  'Undo brings the old game back.';
+
+function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unknown>) => Promise<void> }) {
+  return (
+    <button
+      disabled={busy}
+      onClick={() => confirm(RESET_WARNING) && run({ type: 'resetGame' })}
+      className="px-5 py-2 rounded-full text-sm font-black disabled:opacity-40"
+      style={{ border: '2px solid #e05252', color: '#e05252' }}
+    >
+      Reset game
+    </button>
+  );
+}
+
 // ── Lobby: who has joined, turn order, start ─────────────────────────────────
 
 function Lobby({ state, pin }: { state: GameState; pin: string }) {
@@ -378,17 +398,33 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
     setOrder(next);
   }
 
+  async function run(action: Record<string, unknown>) {
+    setBusy(true);
+    try { await post(pin, action); } catch (e) { alert((e as Error).message); }
+    setBusy(false);
+  }
+
   async function start() {
     if (!confirm(`Start the game with ${ids.length} players? Nobody can join after this.`)) return;
-    setBusy(true);
-    try { await post(pin, { type: 'startGame', turnOrder: ids }); } catch (e) { alert((e as Error).message); }
-    setBusy(false);
+    await run({ type: 'startGame', turnOrder: ids });
   }
 
   return (
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
       <div className="max-w-xl mx-auto">
-        <h1 className="text-2xl font-black">Host dashboard</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-2xl font-black">Host dashboard</h1>
+          <div className="flex gap-2">
+            <ResetButton busy={busy} run={run} />
+            <button
+              disabled={busy}
+              onClick={() => run({ type: 'undo' })}
+              className="cc-btn-outline px-5 py-2 text-sm font-black disabled:opacity-40"
+            >
+              ↺ Undo
+            </button>
+          </div>
+        </div>
         <p className="text-sm font-bold mb-5" style={{ color: 'rgba(255,255,255,0.5)' }}>
           Waiting for players · {ids.length} of {CHARACTERS.length} joined. Players join on the start page.
         </p>
@@ -446,7 +482,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
     await run({ type: 'moveStar', newSpot: spot });
   }
 
-  const recentLog = [...state.log].reverse().slice(0, 8);
+  const recentLog = state.log.slice(0, 8); // newest first
 
   return (
     <div className="min-h-screen p-6 flex gap-6" style={{ background: '#1b2745' }}>
@@ -460,6 +496,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
             </p>
           </div>
           <div className="flex gap-2">
+            <ResetButton busy={busy} run={run} />
             <button
               disabled={busy}
               onClick={() => run({ type: 'undo' })}

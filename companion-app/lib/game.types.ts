@@ -64,6 +64,8 @@ export interface LogEntry {
   description: string;
   coinDelta?: number;
   starDelta?: number;
+  // Set on Lucky space results so the player's phone can show a popup.
+  lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
@@ -80,6 +82,8 @@ export interface GameState {
   playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
   log: LogEntry[];
   processedActionIds: string[];
+  // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
+  gameId?: string;
 }
 
 export interface GameStore {
@@ -103,4 +107,5 @@ export type Action =
   | { type: 'drawMinigame'; id: string }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
+  | { type: 'resetGame'; id: string; gameId: string }
   | { type: 'undo'; id: string };

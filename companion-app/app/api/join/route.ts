@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   await saveStore(newStore);
 
   const token = crypto.randomUUID();
-  await createSession(token, character.id);
+  await createSession(token, character.id, newStore.current.gameId);
 
-  return NextResponse.json({ token, playerId: character.id, state: newStore.current });
+  return NextResponse.json({ token, playerId: character.id, gameId: newStore.current.gameId ?? null, state: newStore.current });
 }
