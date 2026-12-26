@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
 import { BONUS_STARS, EVENTS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import Egg from './Egg';
+import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
@@ -262,9 +263,17 @@ function useChangePopups(state: GameState | null, playerId: string) {
     try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; }
   });
 
-  const waiting = (state?.changes ?? [])
-    .filter(c => c.playerId === playerId && !seen.includes(c.id) && c.timestamp > openedAt - POPUP_MAX_AGE)
-    .reverse(); // oldest first
+  // A bonus Star pops up only once the TV race is over, so the phone doesn't spoil it
+  const [now, setNow] = useState(() => Date.now());
+  const all = (state?.changes ?? [])
+    .filter(c => c.playerId === playerId && !seen.includes(c.id) && c.timestamp > openedAt - POPUP_MAX_AGE);
+  const heldUntil = Math.max(0, ...all.filter(c => c.bonusStar).map(c => c.timestamp + BONUS_REVEAL_MS));
+  useEffect(() => {
+    if (heldUntil <= now) return;
+    const t = setTimeout(() => setNow(Date.now()), heldUntil - now + 50);
+    return () => clearTimeout(t);
+  }, [heldUntil, now]);
+  const waiting = all.filter(c => !c.bonusStar || c.timestamp + BONUS_REVEAL_MS <= now).reverse(); // oldest first
 
   function dismiss() {
     const c = waiting[0];
@@ -380,6 +389,14 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   const popups = useChangePopups(state, playerId);
   const [using, setUsing] = useState<ItemId | null>(null);
   const [tab, setTab] = useState<'home' | 'board'>('home');
+  // Bonus Stars count as revealed on the phone once the TV race is over
+  const [clock, setClock] = useState(() => Date.now());
+  const racingUntil = Math.max(0, ...(state?.bonusAwards ?? []).map(a => (a.at ?? 0) + BONUS_REVEAL_MS));
+  useEffect(() => {
+    if (racingUntil <= clock) return;
+    const t = setTimeout(() => setClock(Date.now()), racingUntil - clock + 50);
+    return () => clearTimeout(t);
+  }, [racingUntil, clock]);
 
   if (loading) {
     return (
@@ -462,7 +479,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
       {/* Game over: bonus Stars, then the final result */}
       {state.phase === 'finished' && (() => {
-        const shown = state.bonusAwards ?? [];
+        const shown = (state.bonusAwards ?? []).filter(a => (a.at ?? 0) + BONUS_REVEAL_MS <= clock);
         const done = shown.length >= BONUS_STARS.length;
         const mine = shown.filter(a => a.winners.includes(playerId))
           .map(a => BONUS_STARS.find(b => b.id === a.id)?.name).filter(Boolean);

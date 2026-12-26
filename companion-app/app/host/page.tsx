@@ -9,6 +9,7 @@ import {
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON } from '@/lib/itemDisplay';
+import { BONUS_REVEAL_MS, RACE_RESULT_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -380,6 +381,15 @@ function BonusStarsPanel({ state, busy, run }: {
 }) {
   const shown = state.bonusAwards ?? [];
   const next = BONUS_STARS[shown.length];
+  // Wait for the TV race (and its result) before the next reveal
+  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS + RACE_RESULT_MS;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (racingUntil <= now) return;
+    const t = setTimeout(() => setNow(Date.now()), racingUntil - now + 50);
+    return () => clearTimeout(t);
+  }, [racingUntil, now]);
+  const racing = racingUntil > now;
   const ranking = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
   const top = ranking[0];
   const winners = top ? ranking.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
@@ -404,11 +414,11 @@ function BonusStarsPanel({ state, busy, run }: {
       {next ? (
         <>
           <button
-            disabled={busy}
+            disabled={busy || racing}
             onClick={() => run({ type: 'revealBonusStar' })}
             className="cc-btn w-full py-3 font-black disabled:opacity-40"
           >
-            Reveal {next.name}
+            {racing ? 'Racing on the TV…' : `Reveal ${next.name}`}
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
             {next.description}. {shown.length + 1} of {BONUS_STARS.length}.

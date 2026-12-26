@@ -119,6 +119,7 @@ export interface BonusAward {
   id: BonusStarId;
   winners: string[];      // player ids (all tied players); empty if nobody scored
   score: number;
+  at?: number;            // when it was revealed (the TV races, phones wait)
 }
 
 export interface GameState {

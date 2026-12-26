@@ -545,17 +545,20 @@ function trackMaxCoins(state: GameState): GameState {
 }
 
 /** The players with the best score for a bonus Star (ties all win; nobody if the best is 0). */
+/** One player's score for a bonus Star. */
+export function bonusScore(state: GameState, id: BonusStarId, pid: string): number {
+  const s = statsOf(state, pid);
+  switch (id) {
+    case 'minigame': return s.minigameCoins;
+    case 'coin':     return s.maxCoins;
+    case 'event':    return s.eventLandings;
+    case 'lucky':    return s.luckyLandings ?? 0;
+    case 'unlucky':  return (s.coinsLost ?? 0) + (s.starsLost ?? 0) * UNLUCKY_STAR_VALUE;
+  }
+}
+
 export function bonusWinners(state: GameState, id: BonusStarId): { winners: string[]; score: number } {
-  const score = (pid: string) => {
-    const s = statsOf(state, pid);
-    switch (id) {
-      case 'minigame': return s.minigameCoins;
-      case 'coin':     return s.maxCoins;
-      case 'event':    return s.eventLandings;
-      case 'lucky':    return s.luckyLandings ?? 0;
-      case 'unlucky':  return (s.coinsLost ?? 0) + (s.starsLost ?? 0) * UNLUCKY_STAR_VALUE;
-    }
-  };
+  const score = (pid: string) => bonusScore(state, id, pid);
   const ids = Object.keys(state.players);
   const best = Math.max(0, ...ids.map(score));
   return { winners: best > 0 ? ids.filter(pid => score(pid) === best) : [], score: best };
@@ -1050,7 +1053,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
         const p = state.players[pid];
         state = setPlayer(state, { ...p, stars: p.stars + 1 });
       }
-      state = { ...state, bonusAwards: [...shown, { id: def.id, winners, score }] };
+      state = { ...state, bonusAwards: [...shown, { id: def.id, winners, score, at: Date.now() }] };
       const names = winners.map(pid => state.players[pid].realName).join(', ');
       return addLog(state, {
         ...logEntry(null, winners.length

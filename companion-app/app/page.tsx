@@ -6,6 +6,7 @@ import { BONUS_STARS, CONFIG, ITEMS, getMinigame } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
+import BonusRace from './BonusRace';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return (
@@ -319,6 +320,7 @@ export default function OverviewPage() {
     <>
       <Overview state={state} />
       <StarMovedOverlay state={state} />
+      {state.phase === 'finished' && <BonusRace state={state} />}
     </>
   );
 }
