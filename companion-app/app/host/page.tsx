@@ -12,18 +12,12 @@ import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
+import { PlayerAvatar } from '../PlayerAvatar';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function Avatar({ player, size = 36 }: { player: Player; size?: number }) {
-  return (
-    <div
-      className="rounded-full flex items-center justify-center font-black text-white shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.4, background: player.color }}
-    >
-      {player.character[0].toUpperCase()}
-    </div>
-  );
+  return <PlayerAvatar player={player} size={size} />;
 }
 
 function AdjustButton({ label, onClick }: { label: string; onClick: () => void }) {

@@ -8,19 +8,13 @@ import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 import BonusRace from './BonusRace';
 import { StarFlyer, usePlayback, useReveal } from './BonusFly';
+import { PlayerAvatar } from './PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
 import { finalRanking, finalWinners } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
-  return (
-    <div
-      className="cc-avatar font-black text-white shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.4, background: player.color }}
-    >
-      {player.character[0].toUpperCase()}
-    </div>
-  );
+  return <PlayerAvatar player={player} size={size} />;
 }
 
 /** The player's icon; the winner wears a crown. */

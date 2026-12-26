@@ -10,6 +10,7 @@ import type { VsBattleId } from '@/lib/game.config';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import Egg from './Egg';
+import { PlayerAvatar } from '../../PlayerAvatar';
 
 // ── Building blocks ──────────────────────────────────────────────────────────
 
@@ -55,9 +56,7 @@ function PlayerChoice({ player, detail, onClick, disabled }: {
       className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl disabled:opacity-35"
       style={{ background: '#2d3f7a' }}
     >
-      <div className="cc-avatar" style={{ width: 32, height: 32, fontSize: 14, background: player.color }}>
-        {player.character[0].toUpperCase()}
-      </div>
+      <PlayerAvatar player={player} size={32} />
       <div className="text-left">
         <div className="font-black">{player.realName} <span style={{ opacity: 0.5 }}>· {player.character}</span></div>
         {detail && <div className="text-xs font-semibold" style={{ opacity: 0.6 }}>{detail}</div>}

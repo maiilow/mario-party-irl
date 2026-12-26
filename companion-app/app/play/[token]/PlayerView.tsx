@@ -13,6 +13,7 @@ import PendingPanel from './PendingPanel';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import { newActionId } from '@/lib/actionId';
 import { pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
+import { PlayerAvatar } from '../../PlayerAvatar';
 
 
 function useCountUp(value: number, duration = 400) {
@@ -160,10 +161,7 @@ function ItemSheet({ itemId, state, playerId, token, onClose }: {
                 <button key={o.id} onClick={() => setTargetId(o.id)}
                   className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left"
                   style={{ background: picked ? '#fbf1dc' : '#2d3f7a', color: picked ? '#1b2745' : 'white' }}>
-                  <div className="cc-avatar font-black shrink-0 text-white"
-                    style={{ width: 32, height: 32, fontSize: 13, background: o.color }}>
-                    {o.character[0]}
-                  </div>
+                  <PlayerAvatar player={o} size={32} />
                   <div className="flex-1 min-w-0">
                     <div className="font-black truncate">{o.id === playerId ? `${o.realName} (you)` : o.realName}</div>
                     <div className="text-xs font-bold opacity-60">{o.character}</div>
@@ -442,12 +440,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Header */}
       <div className="px-5 pt-5 pb-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div
-            className="cc-avatar font-black text-white"
-            style={{ width: 48, height: 48, fontSize: 20, background: player.color }}
-          >
-            {player.character[0].toUpperCase()}
-          </div>
+          <PlayerAvatar player={player} size={48} />
           <div>
             <div className="font-black text-xl leading-tight">{player.realName}</div>
             <div className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>

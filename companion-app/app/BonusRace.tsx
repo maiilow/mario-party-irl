@@ -7,6 +7,7 @@ import { BONUS_STARS } from '@/lib/game.config';
 import { bonusScore } from '@/lib/reducer';
 import type { GameState, Player } from '@/lib/game.types';
 import { RACE_INTRO_MS, RACE_RESULT_MS, RACE_RUN_MS, raceKeyframes, raceProgress } from '@/lib/bonusRace';
+import { PlayerAvatar } from './PlayerAvatar';
 
 const TOTAL_MS = RACE_INTRO_MS + RACE_RUN_MS + RACE_RESULT_MS;
 const RACERS = 3;
@@ -14,13 +15,8 @@ const AVATAR = 96;
 
 function Racer({ player, glow }: { player: Player; glow: boolean }) {
   return (
-    <div className="cc-avatar font-black text-white"
-      style={{
-        width: AVATAR, height: AVATAR, fontSize: AVATAR * 0.42, background: player.color,
-        boxShadow: glow ? '0 0 0 6px #d4a93e, 0 0 40px 10px rgba(212,169,62,0.7)' : '0 6px 0 rgba(0,0,0,0.25)',
-      }}>
-      {player.character[0].toUpperCase()}
-    </div>
+    <PlayerAvatar player={player} size={AVATAR}
+      glow={glow ? '0 0 0 6px #d4a93e, 0 0 40px 10px rgba(212,169,62,0.7)' : '0 6px 0 rgba(0,0,0,0.25)'} />
   );
 }
 

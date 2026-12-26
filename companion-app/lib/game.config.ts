@@ -238,6 +238,26 @@ export const GUESTS = [
   'Joe', 'Kevin', 'Khoa', 'Kidus', 'Lukas', 'Manu', 'Phuong', 'Sandrine', 'Khanh', 'Quynh',
 ] as const;
 
+// Each guest's photo, used as their player icon everywhere (join, TV, host, phones,
+// bonus Star reveal). Square JPEGs in public/guests/. A guest without a photo
+// (null) gets the coloured letter circle in their character's colour.
+export const GUEST_PHOTOS: Record<typeof GUESTS[number], string | null> = {
+  Joe: '/guests/joe.jpg',
+  Kevin: '/guests/kevin.jpg',
+  Khoa: '/guests/khoa.jpg',
+  Kidus: '/guests/kidus.jpg',
+  Lukas: '/guests/lukas.jpg',
+  Manu: '/guests/manu.jpg',
+  Phuong: '/guests/phuong.jpg',
+  Sandrine: '/guests/sandrine.jpg',
+  Khanh: '/guests/khanh.jpg',
+  Quynh: null, // photo to come
+};
+
+export function guestPhoto(name: string): string | null {
+  return (GUEST_PHOTOS as Record<string, string | null>)[name] ?? null;
+}
+
 // ─── Quiz submissions for the VS battles (§8) ────────────────────────────────
 // Guests send quotes and photos at /submit before the party. Anyone can send
 // any number, about anyone. Nobody can see them (the host neither) until a
