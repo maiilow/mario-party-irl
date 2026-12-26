@@ -56,7 +56,7 @@ interface ItemDef {
 //     Shop 2 = Mushroom, Shell, Boo Bell, Warp Card
 //     Shop 3 = all items
 export const ITEMS: Record<ItemId, ItemDef> = {
-  mushroom:       { name: 'Mushroom',        price: 3, effect: `Move ${CONFIG.mushRoll} extra spaces this turn`,                     shops: [1, 2, 3],       giftWeight: 6 },
+  mushroom:       { name: 'Mushroom',        price: 3, effect: `Use any time on your turn: move ${CONFIG.mushRoll} extra spaces`,                     shops: [1, 2, 3],       giftWeight: 6 },
   superShield:    { name: 'Super Shield',    price: 4, effect: 'Cancel one Shell, Boo Bell or Warp Card used on you', shops: [1, 3],      giftWeight: 4 },
   goldenMushroom: { name: 'Golden Mushroom', price: 6, effect: `Move ${CONFIG.goldenRoll} extra spaces this turn`,                     shops: [3],          giftWeight: 3 },
   shell:          { name: 'Shell',           price: 5, effect: `The player you pick loses ${CONFIG.shellCost} coins`,                       shops: [2, 3],       giftWeight: 5 },

@@ -206,7 +206,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 
 | Item | Price | Effect | Sold at | Gift weight |
 |---|---|---|---|---|
-| Mushroom | 3 | Move 3 extra spaces this turn | All shops | 6 |
+| Mushroom | 3 | Use any time on your turn: move 3 extra spaces | All shops | 6 |
 | Super Shield | 4 | Cancel one Shell, Boo Bell or Warp Card used on you, then it is used up | Shops 1 and 3 | 4 |
 | Golden Mushroom | 6 | Move 6 extra spaces this turn | Shop 3 only | 3 |
 | Shell | 5 | One player of your choice loses 8 coins | Shops 2 and 3 | 5 |
