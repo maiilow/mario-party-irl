@@ -533,11 +533,18 @@ After Phase 5 (26 Dec):
 
 Earlier, beyond the original plan: the landing player picks the VS opponent and stake (§8); the host draws a random, never-repeated minigame per round (§10) and pays it out by dragging names into places.
 
-Third session (26 Dec): the quiz submission form (§8) is built: `/submit`, the server's draw (neither player's own), the TV card and the host's "Reveal the answer". Join now picks the name from the guest list (one player per guest). Only 10 players. The build (`npm run build`) passes again: the two player pages export `instant = false`.
+Third session (26 Dec), all committed and pushed:
+- **Quiz submissions (§8):** `/submit` form (who you are, quote or photo, who it is about; a photo submission has a zoomed-in photo and a full photo for the reveal). The server draws one that neither player sent, never twice per game; quote and photo battles only draw their own kind. TV shows it full screen; host taps "Reveal the answer" (the TV then shows the full photo), then the winner. Nobody, the host included, can read submissions (RLS on, private bucket). Real guest submissions start arriving now.
+- **Join** picks the name from `GUESTS` (10 guests: Joe, Kevin, Khoa, Kidus, Lukas, Manu, Phuong, Sandrine, Khanh, Quynh); one player per guest. 10 players.
+- **Materials (`/materials`, linked from /host):** to-do list, combined shopping list, list by game, all from `materials`/`tasks` in the config. All amounts decided.
+- **Minigames:** TV clip quiz removed; Cup flip (2 teams) and 0.1 second song quiz (musicquizly.com) added; Bottle reach and Candle and plate are 5 pairs; Don't get caught is 1 vs 9; Stadt Land Fluss has 6 categories and 3 rounds, the host draws each round's letter (A–Z, no repeats) and the TV shows it.
+- **Bowser's Challenge (§9):** 4 challenges drawn without repeats; TV shows a 60 s countdown the host starts; the host taps Won/Lost (players can no longer judge themselves).
+- **TV refresh:** live pushes measured at 0.3–0.7 s even with a 550 KB row; the TV also re-checks every 4 s.
+- The build (`npm run build`) passes again: the two player pages export `instant = false`.
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
-**Next: item 3 of the To do list below** (profile pictures and the two-step join) (then the materials list, the two-step join with profile pictures, and Phase 6, the full 8-round party test). Not built, may be needed:
+**Next: item 3 of the To do list below** (profile pictures and the two-step join; ask the user where the 10 guest photos are), then the two gaps in item 6, then Phase 6, the full 8-round party test. Not built, may be needed:
 - A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
 - The host cannot remove a single player who joined by mistake (only reset everything).
 
@@ -546,14 +553,14 @@ Third session (26 Dec): the quiz submission form (§8) is built: `/submit`, the 
 ### To do (next)
 
 1. ~~Submission form for the quiz VS battles~~ ✅ built 26 Dec (§8). Deployed: https://mario-party-irl.vercel.app/submit
-2. ~~Materials list~~ ✅ built 26 Dec: `/materials`. Amounts marked "check" (Dice game dice, Bottle reach bottles) and the open tasks there (Bowser's Challenge challenges, team formats for 10 players) still need the user's decision.
-3. **Profile pictures and a two-step join** (asked 26 Dec): the user will supply their own photo of each guest. The guest list is in `GUESTS` and join already picks the name from it (a dropdown; a joined guest is greyed out). Still to do: make it two steps, first pick who you are in real life (with their photo), then pick a character. The photo should then be used as the player's icon (TV, host, phones, bonus Star reveal, crown) instead of the coloured letter circle. Needs: the guest list and photos (ask the user where they are), where to keep them (e.g. `public/guests/` plus a list in `game.config.ts`), and a decision on whether a guest who is already taken is greyed out like a taken character. Not designed yet.
+2. ~~Materials list~~ ✅ built 26 Dec: `/materials`. All amounts and Bowser's Challenges decided.
+3. **Profile pictures and a two-step join** (asked 26 Dec): the user will supply their own photo of each guest. The guest list is in `GUESTS` and join already picks the name from it (a dropdown; a joined guest is greyed out). Still to do: make it two steps, first pick who you are in real life (with their photo), then pick a character. The photo should then be used as the player's icon (TV, host, phones, bonus Star reveal, crown) instead of the coloured letter circle. Needs: the photos (ask the user where they are) and where to keep them (e.g. `public/guests/` plus a photo per name in `game.config.ts`). A joined guest is already greyed out. Not designed yet.
 4. Phase 6: full party test (due 28 Dec).
 5. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
 6. Known gaps: a player who loses their link can't rejoin; the host can't remove one player.
-7. Realtime sends the whole saved row (current state plus 30 undo snapshots, about 300 KB) to every screen on every action. Fine on a home network, but worth splitting the undo history into its own row if phones feel slow.
+7. Realtime sends the whole saved row (current state plus 30 undo snapshots) to every screen on every action. Measured 26 Dec: under 1 s even at 550 KB. Only worth splitting the undo history into its own row if phones feel slow.
 
-**State of the test game (26 Dec, third session):** reset to an empty lobby. `quiz_submissions` is empty (test submissions deleted). The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**
+**State of the test game (26 Dec, end of third session):** 2 players (Joe as Mario, Kevin as Luigi), round 5, Joe on Bowser with the Cup pyramid challenge waiting (undo history cleared). Reset it whenever. `quiz_submissions` was empty at the end of the session (all test entries deleted); anything in it now was sent by guests. The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**
 
 ---
 
