@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
-  CATCHER_PAYOUTS, CHARACTERS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
+  BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
   TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
@@ -374,6 +374,57 @@ const RESET_WARNING =
   'All players, coins, Stars and items are wiped, and everyone has to join again with a new link. ' +
   'Undo brings the old game back.';
 
+function BonusStarsPanel({ state, busy, run }: {
+  state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const shown = state.bonusAwards ?? [];
+  const next = BONUS_STARS[shown.length];
+  const ranking = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  const top = ranking[0];
+  const winners = top ? ranking.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
+  return (
+    <div className="cc-card p-4" style={{ outline: '2px solid #d4a93e' }}>
+      <div className="font-black mb-3">Bonus Stars</div>
+      <div className="space-y-2 mb-3">
+        {shown.map(a => {
+          const def = BONUS_STARS.find(b => b.id === a.id)!;
+          return (
+            <div key={a.id} className="text-xs font-semibold leading-snug">
+              <div className="font-black text-sm">⭐ {def.name}</div>
+              <div style={{ color: 'rgba(255,255,255,0.65)' }}>
+                {a.winners.length
+                  ? `${a.winners.map(id => state.players[id]?.realName).join(', ')} · ${a.score} ${def.unit}`
+                  : 'Nobody qualified'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {next ? (
+        <>
+          <button
+            disabled={busy}
+            onClick={() => run({ type: 'revealBonusStar' })}
+            className="cc-btn w-full py-3 font-black disabled:opacity-40"
+          >
+            Reveal {next.name}
+          </button>
+          <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            {next.description}. {shown.length + 1} of {BONUS_STARS.length}.
+          </p>
+        </>
+      ) : (
+        <div className="text-center pt-1">
+          <div className="text-xs font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>
+            {winners.length > 1 ? 'Winners' : 'Winner'}
+          </div>
+          <div className="text-xl font-black">{winners.map(p => p.realName).join(' & ')}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown> }) {
   return (
     <button
@@ -514,19 +565,26 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
             >
               ↺ Undo
             </button>
-            <button
-              disabled={busy}
-              onClick={() => run({ type: 'nextRound' })}
-              className="cc-btn px-5 py-2 text-sm font-black disabled:opacity-40"
-            >
-              Start next round
-            </button>
+            {state.phase !== 'finished' && (
+              <button
+                disabled={busy}
+                onClick={() => run({ type: 'nextRound' })}
+                className="cc-btn px-5 py-2 text-sm font-black disabled:opacity-40"
+              >
+                {lastRound ? 'Finish game' : 'Start next round'}
+              </button>
+            )}
           </div>
         </div>
 
         {state.phase === 'minigame' && (
           <div className="cc-card p-4 mb-4 font-bold" style={{ outline: '2px solid #d4a93e' }}>
-            🎉 Round {state.round} is over. Run the minigame, pay it out on the right, then tap “Start next round”.
+            🎉 Round {state.round} is over. Run the minigame, pay it out on the right, then tap “{lastRound ? 'Finish game' : 'Start next round'}”.
+          </div>
+        )}
+        {state.phase === 'finished' && (
+          <div className="cc-card p-4 mb-4 font-bold" style={{ outline: '2px solid #d4a93e' }}>
+            🏁 Game over. Reveal the bonus Stars one by one on the right — the TV shows each one.
           </div>
         )}
 
@@ -575,7 +633,10 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
 
       {/* Right sidebar */}
       <div className="w-64 shrink-0 flex flex-col gap-4">
+        {state.phase === 'finished' && <BonusStarsPanel state={state} busy={busy} run={run} />}
+
         {/* Star location */}
+        {state.phase !== 'finished' && <>
         <div className="cc-card p-4">
           <div className="font-black mb-3">Star location</div>
           <div className="grid grid-cols-4 gap-2">
@@ -600,6 +661,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
 
         {/* Minigame payout */}
         <MinigamePanel key={state.minigameId ?? 'none'} state={state} players={players} busy={busy} run={run} onPaid={() => setAskNextRound(true)} />
+        </>}
 
         {/* Latest changes */}
         {recentLog.length > 0 && (

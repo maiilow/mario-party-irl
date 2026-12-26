@@ -134,6 +134,20 @@ export const BOWSER_WHEEL = [
 
 export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
 
+// ─── Bonus Stars (§11) ───────────────────────────────────────────────────────
+// Revealed one by one by the host after the last round. Tied players all get
+// the Star. Nobody gets it if the best score is 0.
+export const BONUS_STARS = [
+  { id: 'minigame' as const, name: 'Minigame Star', description: 'Most coins won in minigames', unit: 'coins won' },
+  { id: 'rich'     as const, name: 'Rich Star',     description: 'Highest coin balance at any point in the game', unit: 'coins at most' },
+  { id: 'event'    as const, name: 'Event Star',    description: 'Most landings on Event, VS and Bowser spaces', unit: 'landings' },
+] as const;
+
+export type BonusStarId = typeof BONUS_STARS[number]['id'];
+
+// Space types that count for the Event Star.
+export const EVENT_STAR_SPACES = ['event', 'vs', 'bowser'] as const;
+
 // ─── Minigames (§10) ─────────────────────────────────────────────────────────
 
 // Ranked: places 1–3 get these amounts, everyone else gets MINIGAME_PAYOUT_OTHER.

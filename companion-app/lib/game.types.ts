@@ -1,4 +1,4 @@
-import type { MinigameId, VsBattleId } from './game.config';
+import type { BonusStarId, MinigameId, VsBattleId } from './game.config';
 
 export type ItemId =
   | 'mushroom'
@@ -73,6 +73,7 @@ export interface LogEntry {
   lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
   // Set on the result of an Event space, so the phone can title the popup "Your event: …".
   event?: string;
+  bonusStar?: string;     // set on a bonus Star reveal (its Star name)
 }
 
 // What one action did to one player's coins, Stars and items. Recorded by
@@ -90,9 +91,23 @@ export interface PlayerChange {
   movedTo?: number;       // someone else moved this player (Warp Card, Haunted Mirror)
   reversed?: boolean;     // hit by a Reverse Mushroom: next move goes backwards
   event?: string;         // the result of this player's Event space (its name)
+  bonusStar?: string;     // won this bonus Star at the end of the game
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
+
+// Counted during the game for the bonus Stars (§11).
+export interface PlayerStats {
+  minigameCoins: number;  // coins won in minigame payouts
+  maxCoins: number;       // highest coin balance so far
+  eventLandings: number;  // landings on Event, VS and Bowser spaces
+}
+
+export interface BonusAward {
+  id: BonusStarId;
+  winners: string[];      // player ids (all tied players); empty if nobody scored
+  score: number;
+}
 
 export interface GameState {
   phase: GamePhase;
@@ -110,6 +125,9 @@ export interface GameState {
   gameId?: string;
   // Extra steps allowed this turn from a Mushroom / Golden Mushroom. Cleared when the turn moves on.
   bonusSteps?: number;
+  // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
+  stats?: Record<string, PlayerStats>;
+  bonusAwards?: BonusAward[];
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
   changes?: PlayerChange[];
 }
@@ -136,4 +154,5 @@ export type Action =
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }
+  | { type: 'revealBonusStar'; id: string }
   | { type: 'undo'; id: string };

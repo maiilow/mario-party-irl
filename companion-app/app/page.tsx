@@ -1,7 +1,7 @@
 'use client';
 
 import { useGameState } from '@/lib/useGameState';
-import { CONFIG, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, CONFIG, getMinigame } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
 
@@ -65,6 +65,60 @@ function Dot({ active }: { active: boolean }) {
   );
 }
 
+/** Game over: shows the latest bonus Star reveal, then the winner once all are revealed. */
+function FinishedBanner({ state, ranked }: { state: GameState; ranked: Player[] }) {
+  const shown = state.bonusAwards ?? [];
+  const latest = shown[shown.length - 1];
+  const def = latest && BONUS_STARS.find(b => b.id === latest.id);
+  const done = shown.length >= BONUS_STARS.length;
+  const top = ranked[0];
+  const winners = done && top ? ranked.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
+
+  const box = 'cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6';
+  const style = { background: '#2d3f7a', outline: '3px solid #d4a93e' };
+  const label = 'text-sm font-black uppercase tracking-wide';
+
+  if (done) {
+    return (
+      <div key="winner" className={box} style={style}>
+        <span className="text-6xl shrink-0">🏆</span>
+        <div className="flex-1 min-w-0">
+          <div className={label} style={{ color: '#d4a93e' }}>{winners.length > 1 ? 'The winners' : 'The winner'}</div>
+          <div className="text-4xl font-black leading-tight">{winners.map(p => p.realName).join(' & ')}</div>
+          {top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
+        </div>
+        <div className="flex -space-x-3">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>
+      </div>
+    );
+  }
+  if (latest && def) {
+    const ws = latest.winners.map(id => state.players[id]).filter(Boolean);
+    return (
+      <div key={latest.id} className={box} style={style}>
+        <span className="text-5xl shrink-0">⭐</span>
+        <div className="flex-1 min-w-0">
+          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
+          <div className="text-3xl font-black leading-tight">{def.name}</div>
+          <div className="text-xl font-bold text-white/80 mt-1">
+            {ws.length ? `${ws.map(p => p.realName).join(' & ')} · ${latest.score} ${def.unit}` : 'Nobody qualified'}
+          </div>
+        </div>
+        <div className="flex -space-x-3">{ws.map(p => <Avatar key={p.id} player={p} size={56} />)}</div>
+      </div>
+    );
+  }
+  return (
+    <div key="over" className={box} style={style}>
+      <span className="text-5xl shrink-0">🏁</span>
+      <div>
+        <div className={label} style={{ color: '#d4a93e' }}>Game over</div>
+        <div className="text-3xl font-black leading-tight">Time for the bonus Stars!</div>
+        <div className="text-lg font-bold text-white/60 mt-1">{BONUS_STARS.map(b => b.name).join(' · ')}</div>
+      </div>
+    </div>
+  );
+}
+
 function Overview({ state }: { state: GameState }) {
   const ranked = Object.values(state.players).sort(
     (a, b) => b.stars - a.stars || b.coins - a.coins,
@@ -120,6 +174,8 @@ function Overview({ state }: { state: GameState }) {
             );
           })()}
 
+          {state.phase === 'finished' && <FinishedBanner state={state} ranked={ranked} />}
+
           {/* Top 3 */}
           {top3.length > 0 && (
             <div className="grid grid-cols-3 gap-4 mb-4">
@@ -139,7 +195,7 @@ function Overview({ state }: { state: GameState }) {
         {/* Right sidebar */}
         <div className="w-64 shrink-0 flex flex-col gap-4">
           {/* Star */}
-          <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
+          {state.phase !== 'finished' && <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
             <div className="flex items-center gap-3">
               <span className="text-4xl">⭐</span>
               <div>
@@ -147,7 +203,7 @@ function Overview({ state }: { state: GameState }) {
                 <div className="text-sm font-bold" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* Whose turn */}
           {currentPlayer && state.phase === 'playing' && (

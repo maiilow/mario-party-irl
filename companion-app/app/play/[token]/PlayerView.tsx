@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import { positionName } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
@@ -306,6 +306,12 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
             Lucky space!
           </div>
         )}
+        {change.bonusStar && (
+          <div className="mb-4">
+            <div className="text-xs font-black uppercase tracking-widest" style={{ opacity: 0.75 }}>Bonus Star!</div>
+            <div className="text-2xl font-black leading-tight">{change.bonusStar}</div>
+          </div>
+        )}
         {change.event && (
           <div className="mb-4">
             <div className="text-xs font-black uppercase tracking-widest" style={{ opacity: 0.75 }}>Your event:</div>
@@ -428,6 +434,32 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           </div>
         </div>
       )}
+
+      {/* Game over: bonus Stars, then the final result */}
+      {state.phase === 'finished' && (() => {
+        const shown = state.bonusAwards ?? [];
+        const done = shown.length >= BONUS_STARS.length;
+        const mine = shown.filter(a => a.winners.includes(playerId))
+          .map(a => BONUS_STARS.find(b => b.id === a.id)?.name).filter(Boolean);
+        return (
+          <div className="mx-5 mb-4 cc-pop">
+            <div className="cc-card p-4 text-center" style={{ outline: '2px solid #d4a93e' }}>
+              <div className="text-4xl mb-1">{done ? (rank === 1 ? '🏆' : '🏁') : '⭐'}</div>
+              <div className="font-black text-lg">
+                {done ? (rank === 1 ? 'You won the game!' : `Game over: you finished ${rank}${['st','nd','rd'][rank-1] ?? 'th'}`) : 'Game over: bonus Stars!'}
+              </div>
+              <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                {done
+                  ? `⭐ ${player.stars} · 🪙 ${player.coins}`
+                  : `Watch the TV: ${shown.length} of ${BONUS_STARS.length} revealed.`}
+              </div>
+              {mine.length > 0 && (
+                <div className="text-sm font-black mt-2" style={{ color: '#d4a93e' }}>You won: {mine.join(', ')}</div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Between rounds: minigame time */}
       {state.phase === 'minigame' && (

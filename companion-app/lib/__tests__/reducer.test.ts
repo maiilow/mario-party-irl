@@ -1217,3 +1217,43 @@ describe('event popups', () => {
     expect(mine(s)).toMatchObject({ event: 'Shooting Star', coins: 1 });
   });
 });
+
+// ─── Bonus Stars ──────────────────────────────────────────────────────────────
+
+describe('bonus Stars', () => {
+  it('counts minigame coins, highest balance and Event/VS/Bowser landings', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 4 }] });
+    expect(s.current.stats?.p1.minigameCoins).toBe(MINIGAME_PAYOUTS[1]);
+    expect(s.current.stats?.p1.maxCoins).toBe(CONFIG.startCoins + MINIGAME_PAYOUTS[1]);
+
+    let t = patch(mk2(), 'p1', { space: 9 });
+    t = dispatch(t, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 }); // VS space
+    expect(t.current.stats?.p1.eventLandings).toBe(1);
+  });
+
+  it('after the last round, the host reveals them one by one; ties all win', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = { ...s, current: { ...s.current, round: CONFIG.rounds } };
+    s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }] });
+    s = dispatch(s, { type: 'nextRound', id: 'nr' });
+    expect(s.current.phase).toBe('finished');
+
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b1' });               // Minigame Star → p1
+    expect(s.current.bonusAwards?.[0]).toMatchObject({ id: 'minigame', winners: ['p1'] });
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect((s.current.changes ?? []).find(c => c.playerId === 'p1')).toMatchObject({ stars: 1, bonusStar: 'Minigame Star' });
+
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b2' });               // Rich Star → p1 (highest balance)
+    s = dispatch(s, { type: 'revealBonusStar', id: 'b3' });               // Event Star → nobody landed: nobody
+    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'rich', 'event']);
+    expect(s.current.bonusAwards?.[2].winners).toEqual([]);
+    const after = dispatch(s, { type: 'revealBonusStar', id: 'b4' });     // no fourth
+    expect(after).toBe(s);
+  });
+
+  it('bonus Stars can only be revealed once the game is finished', () => {
+    const s = mk2();
+    expect(dispatch(s, { type: 'revealBonusStar', id: 'b1' })).toBe(s);
+  });
+});

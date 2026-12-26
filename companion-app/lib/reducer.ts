@@ -6,10 +6,13 @@ import {
   type LogEntry,
   type PendingStep,
   type PlayerChange,
+  type PlayerStats,
   type Player,
 } from './game.types';
 import {
   ALL_ITEM_IDS,
+  BONUS_STARS,
+  EVENT_STAR_SPACES,
   BOWSER_WHEEL,
   CATCHER_PAYOUTS,
   CONFIG,
@@ -23,6 +26,7 @@ import {
   VS_BATTLES,
   WINNER_ONLY_PAYOUT,
   YOSHI_EGG_OUTCOMES,
+  type BonusStarId,
   type BowserEventId,
   type EventId,
 } from './game.config';
@@ -500,6 +504,41 @@ export function moveProblem(state: GameState, playerId: string, spaceId: number)
 }
 
 
+// ─── Bonus Star counters ──────────────────────────────────────────────────────
+
+function statsOf(state: GameState, playerId: string): PlayerStats {
+  return state.stats?.[playerId] ?? { minigameCoins: 0, maxCoins: state.players[playerId]?.coins ?? 0, eventLandings: 0 };
+}
+
+function bumpStats(state: GameState, playerId: string, change: (s: PlayerStats) => PlayerStats): GameState {
+  return { ...state, stats: { ...(state.stats ?? {}), [playerId]: change(statsOf(state, playerId)) } };
+}
+
+/** After every action: remember each player's highest coin balance (Rich Star). */
+function trackMaxCoins(state: GameState): GameState {
+  let changed = false;
+  const stats = { ...(state.stats ?? {}) };
+  for (const p of Object.values(state.players)) {
+    const s = stats[p.id] ?? statsOf(state, p.id);
+    if (!stats[p.id] || p.coins > s.maxCoins) {
+      stats[p.id] = { ...s, maxCoins: Math.max(s.maxCoins, p.coins) };
+      changed = true;
+    }
+  }
+  return changed ? { ...state, stats } : state;
+}
+
+/** The players with the best score for a bonus Star (ties all win; nobody if the best is 0). */
+export function bonusWinners(state: GameState, id: BonusStarId): { winners: string[]; score: number } {
+  const score = (pid: string) => {
+    const s = statsOf(state, pid);
+    return id === 'minigame' ? s.minigameCoins : id === 'rich' ? s.maxCoins : s.eventLandings;
+  };
+  const ids = Object.keys(state.players);
+  const best = Math.max(0, ...ids.map(score));
+  return { winners: best > 0 ? ids.filter(pid => score(pid) === best) : [], score: best };
+}
+
 function handleEnterSpace(
   state: GameState,
   playerId: string,
@@ -518,6 +557,9 @@ function handleEnterSpace(
 
   // Move the player; any Mushroom bonus and Reverse Mushroom are used up by this move
   state = setPlayer(state, { ...player, space: spaceId, reversed: false });
+  if ((EVENT_STAR_SPACES as readonly string[]).includes(getSpace(spaceId).type)) {
+    state = bumpStats(state, playerId, s => ({ ...s, eventLandings: s.eventLandings + 1 }));
+  }
   state = { ...state, bonusSteps: 0 };
 
   // Build the pending queue
@@ -952,8 +994,36 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     case 'moveStar':
       return { ...state, starSpot: action.newSpot };
 
-    case 'payMinigame':
-      return handlePayMinigame(state, action);
+    case 'payMinigame': {
+      const before = state;
+      state = handlePayMinigame(state, action);
+      // Minigame Star: count what each player was paid
+      for (const p of Object.values(state.players)) {
+        const won = p.coins - (before.players[p.id]?.coins ?? p.coins);
+        if (won > 0) state = bumpStats(state, p.id, s => ({ ...s, minigameCoins: s.minigameCoins + won }));
+      }
+      return state;
+    }
+
+    case 'revealBonusStar': {
+      if (state.phase !== 'finished') return state;
+      const shown = state.bonusAwards ?? [];
+      const def = BONUS_STARS[shown.length];
+      if (!def) return state;
+      const { winners, score } = bonusWinners(state, def.id);
+      for (const pid of winners) {
+        const p = state.players[pid];
+        state = setPlayer(state, { ...p, stars: p.stars + 1 });
+      }
+      state = { ...state, bonusAwards: [...shown, { id: def.id, winners, score }] };
+      const names = winners.map(pid => state.players[pid].realName).join(', ');
+      return addLog(state, {
+        ...logEntry(null, winners.length
+          ? `${def.name} (${def.description.toLowerCase()}): ${names} (${score} ${def.unit})`
+          : `${def.name}: nobody qualified`),
+        bonusStar: def.name,
+      });
+    }
 
     case 'drawMinigame': {
       // One random game per round, never one that was already drawn.
@@ -981,7 +1051,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (state.phase !== 'minigame') return state;
       const nextRound = state.round + 1;
       if (nextRound > CONFIG.rounds) {
-        return { ...state, phase: 'finished' };
+        return addLog({ ...state, phase: 'finished' }, logEntry(null, 'Game over! Time for the bonus Stars'));
       }
       return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null };
     }
@@ -1046,6 +1116,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
     const movedTo = (!ownMove || movedAfterLanding) && p.space !== before.space && p.space !== null ? p.space : undefined;
     const reversed = !!p.reversed && !before.reversed;
     const event = newLog.find(e => e.playerId === p.id && e.event)?.event;
+    const bonusStar = newLog.find(e => e.bonusStar)?.bonusStar;
     if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
@@ -1060,6 +1131,7 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
       ...(movedTo !== undefined ? { movedTo } : {}),
       ...(reversed ? { reversed } : {}),
       ...(event ? { event } : {}),
+      ...(bonusStar && stars > 0 ? { bonusStar } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
     });
   }
@@ -1089,7 +1161,7 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
 
   // Record the action ID and what it changed for each player
   const stateWithId: GameState = {
-    ...newState,
+    ...trackMaxCoins(newState),
     processedActionIds: [...newState.processedActionIds, action.id],
     changes: action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action),
   };
