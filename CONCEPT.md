@@ -481,7 +481,7 @@ Phase 5 is done:
 
 After Phase 5 (26 Dec):
 - `/host` has "Reset game" (`resetGame` action, undoable). Each game has a `gameId`; sessions are stored as `<gameId>:<playerId>`, so links only work in their own game.
-- Lucky space: the phone shows a popup with the coins or item won (log entries carry a `lucky` tag). Shown once per phone.
+- Change popups: `dispatch` compares every player before and after each action and stores a `PlayerChange` (coins, Stars, items gained/lost, reason from the log) in `state.changes`. The phone pops up each new change for that player once ("You won 7 coins!"), green for gains, red for losses, "Lucky space!" badge for Lucky results. Undo removes them.
 - Fixed: "Just happened", "Latest changes" and "Your last turns" showed the oldest log entries instead of the newest.
 - Star spots count as steps (§5); numpad has a ⭐ key. Phones on `http://<LAN IP>` lack `crypto.randomUUID`, so browser code uses `newActionId()`.
 - Player page: flat "It's your turn" notice; "Enter my new space" sits between "Your items" and "Your last turns". Path strip shows the next 10 steps; at forks it follows the way to the active Star and names the other way ("or 7").

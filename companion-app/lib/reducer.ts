@@ -5,6 +5,7 @@ import {
   type ItemId,
   type LogEntry,
   type PendingStep,
+  type PlayerChange,
   type Player,
 } from './game.types';
 import {
@@ -900,6 +901,53 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
  * The only public entry point. Handles idempotency and undo history.
  * rng defaults to Math.random; pass a seeded function in tests.
  */
+// ─── Change popups ────────────────────────────────────────────────────────────
+
+/** Items in `a` that are not in `b`, counting duplicates. */
+function itemsMissing(a: ItemId[], b: ItemId[]): ItemId[] {
+  const rest = [...b];
+  return a.filter(i => {
+    const k = rest.indexOf(i);
+    if (k === -1) return true;
+    rest.splice(k, 1);
+    return false;
+  });
+}
+
+/**
+ * Compare every player before and after one action and add a PlayerChange for
+ * each player whose coins, Stars or items changed. The reason is this action's
+ * log lines about that player, or else its general lines (e.g. minigame payouts).
+ */
+function recordChanges(prev: GameState, next: GameState, actionId: string): PlayerChange[] {
+  const newLog = next.log.slice(0, Math.max(0, next.log.length - prev.log.length)).reverse();
+  const found: PlayerChange[] = [];
+
+  for (const p of Object.values(next.players)) {
+    const before = prev.players[p.id];
+    if (!before) continue; // just joined
+    const coins = p.coins - before.coins;
+    const stars = p.stars - before.stars;
+    const itemsGained = itemsMissing(p.items, before.items);
+    const itemsLost = itemsMissing(before.items, p.items);
+    if (!coins && !stars && !itemsGained.length && !itemsLost.length) continue;
+
+    const mine = newLog.filter(e => e.playerId === p.id);
+    const general = newLog.filter(e => e.playerId === null);
+    const lines = (mine.length ? mine : general.length ? general : newLog).map(e => e.description);
+    found.push({
+      id: `${actionId}:${p.id}`,
+      timestamp: Date.now(),
+      playerId: p.id,
+      coins, stars, itemsGained, itemsLost,
+      reason: lines.join(' · '),
+      ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
+    });
+  }
+
+  return [...found, ...(next.changes ?? [])].slice(0, CONFIG.changesKept);
+}
+
 export function dispatch(store: GameStore, action: Action, rng = Math.random): GameStore {
   // Undo does not need idempotency — each undo ID is a unique action
   if (action.type === 'undo') {
@@ -920,10 +968,11 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
   // An action the reducer ignored changes nothing, so it adds no undo step.
   if (newState === store.current) return store;
 
-  // Record the action ID in the new state
+  // Record the action ID and what it changed for each player
   const stateWithId: GameState = {
     ...newState,
     processedActionIds: [...newState.processedActionIds, action.id],
+    changes: action.type === 'resetGame' ? [] : recordChanges(store.current, newState, action.id),
   };
 
   return {

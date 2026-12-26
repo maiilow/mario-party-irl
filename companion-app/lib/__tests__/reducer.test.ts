@@ -968,3 +968,43 @@ describe('undo', () => {
     expect(s.history.length).toBe(CONFIG.undoLimit);
   });
 });
+
+// ─── Change popups ────────────────────────────────────────────────────────────
+
+describe('changes for popups', () => {
+  const changesOf = (s: GameStore, id: string) => (s.current.changes ?? []).filter(c => c.playerId === id);
+
+  it('a minigame payout records a change for every player paid', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, {
+      type: 'payMinigame', id: 'mg1', gameId: 'cupHead',
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 4 }],
+    });
+    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: MINIGAME_PAYOUTS[1], stars: 0 });
+    expect(changesOf(s, 'p2')[0]).toMatchObject({ coins: MINIGAME_PAYOUT_OTHER });
+    expect(changesOf(s, 'p1')[0].reason).toContain('payouts');
+  });
+
+  it('a Shell records a loss for the target and the used item for the thrower', () => {
+    let s = patch(mk2(), 'p1', { items: ['shell'] });
+    s = dispatch(s, { type: 'useItem', id: 'ui1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
+    expect(changesOf(s, 'p2')[0]).toMatchObject({ coins: -CONFIG.shellCost });
+    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: 0, itemsLost: ['shell'] });
+  });
+
+  it('a Lucky space result is marked lucky', () => {
+    let s = patch(mk2(), 'p1', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
+    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: 10, lucky: true });
+  });
+
+  it('nothing changed → no popup; undo takes the change back', () => {
+    let s = mk2();
+    s = dispatch(s, { type: 'moveStar', id: 'm1', newSpot: 3 });
+    expect(s.current.changes ?? []).toEqual([]);
+    s = dispatch(s, { type: 'hostAdjust', id: 'h1', playerId: 'p2', coinDelta: 4 });
+    expect(changesOf(s, 'p2')).toHaveLength(1);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(changesOf(s, 'p2')).toHaveLength(0);
+  });
+});

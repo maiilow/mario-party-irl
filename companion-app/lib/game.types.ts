@@ -69,6 +69,20 @@ export interface LogEntry {
   lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
 }
 
+// What one action did to one player's coins, Stars and items. Recorded by
+// dispatch for every action, so each phone can pop up what changed for them.
+export interface PlayerChange {
+  id: string;
+  timestamp: number;
+  playerId: string;
+  coins: number;          // + gained, − lost
+  stars: number;
+  itemsGained: ItemId[];
+  itemsLost: ItemId[];
+  reason: string;         // from this action's log lines
+  lucky?: boolean;        // a Lucky space result
+}
+
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
 
 export interface GameState {
@@ -85,6 +99,8 @@ export interface GameState {
   processedActionIds: string[];
   // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
   gameId?: string;
+  // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
+  changes?: PlayerChange[];
 }
 
 export interface GameStore {

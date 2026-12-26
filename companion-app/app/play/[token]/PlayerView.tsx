@@ -6,7 +6,7 @@ import { usePlayer } from '@/lib/useGameState';
 import { ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
 import { getPath, getSpace, positionName, starNodeId, starSpotOf, SPACE_COLOR } from '@/lib/board-utils';
 import { getStarSpot } from '@/lib/board';
-import type { ItemId, GameState, LogEntry, Player } from '@/lib/game.types';
+import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 
 const ITEM_ICON: Record<ItemId, string> = {
@@ -129,60 +129,85 @@ function rankOf(state: GameState, playerId: string): number {
     .findIndex(p => p.id === playerId) + 1;
 }
 
-// ── Lucky space popup ─────────────────────────────────────────────────────────
-// Shows the player's newest Lucky result until they tap it away. Remembered per
-// phone, so it shows once, also if the phone was locked when it happened.
-// Results older than LUCKY_POPUP_MAX_AGE when the page opened are not shown.
-const LUCKY_POPUP_MAX_AGE = 15 * 60 * 1000;
-// Green like the Lucky spaces on the printed board.
-const LUCKY_GREEN = '#3f9a50';
+// ── Change popups ─────────────────────────────────────────────────────────────
+// Whenever something changes this player's coins, Stars or items (a space,
+// a minigame payout, a VS battle, someone's Shell, the host…) the phone pops up
+// what changed. One popup per change, oldest first; each is shown once per phone.
+// Changes older than POPUP_MAX_AGE when the page opened are not shown.
+const POPUP_MAX_AGE = 15 * 60 * 1000;
+const SEEN_KEEP = 100;
+const GAIN_GREEN = '#3f9a50'; // also the Lucky space green on the printed board
+const LOSS_RED = '#c24848';
 
-function useLuckyPopup(state: GameState | null, playerId: string) {
-  const key = `rtm-lucky-seen-${playerId}`;
+function useChangePopups(state: GameState | null, playerId: string) {
+  const key = `rtm-seen-changes-${playerId}`;
   const [openedAt] = useState(() => Date.now());
-  const [seenId, setSeenId] = useState<string | null>(() =>
-    typeof window === 'undefined' ? null : localStorage.getItem(key));
+  const [seen, setSeen] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; }
+  });
 
-  const newest = state?.log.find(e => e.playerId === playerId && e.lucky) ?? null;
-  const entry = newest && newest.id !== seenId && newest.timestamp > openedAt - LUCKY_POPUP_MAX_AGE ? newest : null;
+  const waiting = (state?.changes ?? [])
+    .filter(c => c.playerId === playerId && !seen.includes(c.id) && c.timestamp > openedAt - POPUP_MAX_AGE)
+    .reverse(); // oldest first
 
   function dismiss() {
-    if (!entry) return;
-    localStorage.setItem(key, entry.id);
-    setSeenId(entry.id);
+    const c = waiting[0];
+    if (!c) return;
+    const next = [c.id, ...seen].slice(0, SEEN_KEEP);
+    localStorage.setItem(key, JSON.stringify(next));
+    setSeen(next);
   }
-  return { entry, dismiss };
+  return { change: waiting[0] ?? null, more: Math.max(0, waiting.length - 1), dismiss };
 }
 
-function LuckyPopup({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
-  const { coins, item, bagFull } = entry.lucky!;
+function changeLines(c: PlayerChange): Array<{ text: string; icon?: string }> {
+  const lines: Array<{ text: string; icon?: string }> = [];
+  const n = (k: number, one: string, many: string) => (Math.abs(k) === 1 ? one : `${Math.abs(k)} ${many}`);
+  // Gains first ("You got a Star!"), then what it cost ("You lost 20 coins")
+  if (c.stars > 0) lines.push({ text: `You got ${n(c.stars, 'a Star', 'Stars')}!`, icon: '⭐' });
+  if (c.coins > 0) lines.push({ text: `You won ${c.coins} ${c.coins === 1 ? 'coin' : 'coins'}!`, icon: '🪙' });
+  for (const i of c.itemsGained) lines.push({ text: `You got a ${ITEMS[i].name}`, icon: ITEM_ICON[i] });
+  if (c.stars < 0) lines.push({ text: `You lost ${n(c.stars, 'a Star', 'Stars')}`, icon: '⭐' });
+  if (c.coins < 0) lines.push({ text: `You lost ${-c.coins} ${c.coins === -1 ? 'coin' : 'coins'}`, icon: '🪙' });
+  for (const i of c.itemsLost) lines.push({ text: `${ITEMS[i].name} left your bag`, icon: ITEM_ICON[i] });
+  return lines;
+}
+
+function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: number; onClose: () => void }) {
+  const gained = change.coins > 0 || change.stars > 0 || change.itemsGained.length > 0;
+  const lost = change.coins < 0 || change.stars < 0 || change.itemsLost.length > 0;
+  const bg = gained && !lost ? GAIN_GREEN : lost && !gained ? LOSS_RED : '#2d3f7a';
+  const [main, ...rest] = changeLines(change);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
-      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center"
-        style={{ background: LUCKY_GREEN, color: '#ffffff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15)' }}>
-        <div className="inline-block px-4 py-1 rounded-full text-sm font-black uppercase tracking-wide mb-4"
-          style={{ background: '#ffffff', color: LUCKY_GREEN }}>
-          Lucky space!
-        </div>
-        {coins !== undefined && (
+      <div key={change.id} className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center"
+        style={{ background: bg, color: '#ffffff', boxShadow: '0 0 0 4px rgba(255,255,255,0.15)' }}>
+        {change.lucky && (
+          <div className="inline-block px-4 py-1 rounded-full text-sm font-black uppercase tracking-wide mb-4"
+            style={{ background: '#ffffff', color: bg }}>
+            Lucky space!
+          </div>
+        )}
+        {main && (
           <>
-            <div className="text-6xl font-black tabular-nums">+{coins}</div>
-            <div className="text-xl font-black mt-1">coins</div>
+            <div className="text-5xl mb-2">{main.icon}</div>
+            <div className="text-3xl font-black leading-tight">{main.text}</div>
           </>
         )}
-        {item && (
-          <>
-            <div className="text-6xl mb-2">{ITEM_ICON[item]}</div>
-            <div className="text-sm font-black opacity-75">You found a</div>
-            <div className="text-4xl font-black leading-tight mt-1">{ITEMS[item].name}</div>
-            <div className="font-bold opacity-85 mt-2">{ITEMS[item].effect}</div>
-            {bagFull && (
-              <div className="font-bold mt-3">Your bag is full. Choose which item to swap out next.</div>
-            )}
-          </>
+        {rest.length > 0 && (
+          <div className="mt-3 space-y-1">
+            {rest.map((l, i) => (
+              <div key={i} className="text-lg font-black">{l.icon} {l.text}</div>
+            ))}
+          </div>
         )}
-        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: LUCKY_GREEN }}>
-          Nice!
+        {change.reason && (
+          <div className="text-sm font-semibold mt-3" style={{ opacity: 0.8 }}>{change.reason}</div>
+        )}
+        <button onClick={onClose} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          {more > 0 ? `OK · ${more} more` : gained && !lost ? 'Nice!' : 'OK'}
         </button>
       </div>
     </div>
@@ -192,7 +217,7 @@ function LuckyPopup({ entry, onClose }: { entry: LogEntry; onClose: () => void }
 export default function PlayerView({ token, playerId }: { token: string; playerId: string }) {
   const { state, player, isMyTurn, loading, error } = usePlayer(token, playerId);
   const coins = useCountUp(player?.coins ?? 0);
-  const lucky = useLuckyPopup(state, playerId);
+  const popups = useChangePopups(state, playerId);
 
   if (loading) {
     return (
@@ -391,7 +416,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         </div>
       )}
 
-      {lucky.entry && <LuckyPopup entry={lucky.entry} onClose={lucky.dismiss} />}
+      {popups.change && <ChangePopup change={popups.change} more={popups.more} onClose={popups.dismiss} />}
 
     </div>
   );

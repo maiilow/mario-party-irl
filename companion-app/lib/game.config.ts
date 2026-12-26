@@ -24,6 +24,7 @@ export const CONFIG = {
   booBellMax: 8,
   starGrabFallback: 20, // coins lost if no star for Star Grab
   maxNameLength: 16,    // join screen: longest real name a player can type
+  changesKept: 60,      // change popups: how many recent changes the state keeps
 } as const;
 
 export const CHARACTERS = [
