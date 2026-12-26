@@ -168,24 +168,28 @@ export const CATCHER_PAYOUTS = {
   perCaught: 1,     // every dodger loses this per person caught (1 vs 10)
 } as const;
 
+// What a game needs (§10). Amounts are for 10 players; check = not sure yet.
+// /materials lists them all, plus the tasks to do before the party.
+export interface Material { item: string; amount: string; check?: boolean }
+
 export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'winnerOnly' | 'catcher';
 
 export const MINIGAMES = [
-  { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', prep: 'Create the room; everyone has the app' },
-  { id: 'tvClipQuiz',      name: 'TV clip quiz',                    format: 'Solo quiz',                  payout: 'ranked',     howItWorks: 'Guess the show or film from a short clip', prep: 'Clip list, TV or laptop' },
-  { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', prep: 'Paper, pens, timer' },
-  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', prep: 'Blindfolds, plastic cups' },
-  { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", prep: 'Plastic cups' },
-  { id: 'candlePlate',     name: 'Candle and plate',                format: 'Teams of 2 (one team of 3)', payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', prep: 'Candles, lighter, paper plates' },
-  { id: 'bottleReach',     name: 'Bottle reach',                    format: 'Teams of 3 (one pair)',      payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while teammates hold them', prep: '1 bottle per team, tape for the start line' },
-  { id: 'cupBlow',         name: 'Cup blow',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: "Blow a cup across the table to the other team's side", prep: 'Table, plastic cups' },
-  { id: 'puzzleRelay',     name: 'Puzzle relay',                    format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Teammates take turns making one move each; fastest team wins', prep: '2 copies of the same puzzle' },
-  { id: 'diceGame',        name: 'Dice game',                       format: 'Solo',                       payout: 'ranked',     howItWorks: 'Write down the numbers 1–100; you can write until the other person throws a pair', prep: 'Dice, paper, pens' },
-  { id: 'dontGetCaught',   name: "Don't get caught in the picture", format: '1 vs 10',                    payout: 'catcher',    howItWorks: 'One blindfolded person tries to catch as many people as possible on camera; the others dodge', prep: 'A phone camera, blindfold' },
-  { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: '', prep: 'Paper, pens' },
-  { id: 'memoryPicture',   name: 'Memory picture challenge',        format: 'Solo',                       payout: 'ranked',     howItWorks: '12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing', prep: 'Paper, pens' },
-  { id: 'dodelido',        name: 'Dodelido',                        format: 'Solo',                       payout: 'ranked',     howItWorks: '', prep: 'Dodelido card game' },
-] as const satisfies ReadonlyArray<{ id: string; name: string; format: string; payout: MinigamePayoutType; howItWorks: string; prep: string }>;
+  { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', materials: [], tasks: ['Create the Krillion room before the game', 'Everyone installs the Krillion app'] },
+  { id: 'tvClipQuiz',      name: 'TV clip quiz',                    format: 'Solo quiz',                  payout: 'ranked',     howItWorks: 'Guess the show or film from a short clip', materials: [{ item: 'TV or laptop with sound', amount: '1' }], tasks: ['Make the clip list (about 10 clips, check)'] },
+  { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }, { item: 'Timer (a phone)', amount: '1' }], tasks: [] },
+  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', materials: [{ item: 'Blindfold', amount: '1' }, { item: 'Plastic cups', amount: '1 per player, crushed (10 + spares)' }], tasks: [] },
+  { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }], tasks: [] },
+  { id: 'candlePlate',     name: 'Candle and plate',                format: 'Teams of 2 (one team of 3)', payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', materials: [{ item: 'Candles', amount: '1 per team (5 teams of 2) + spares' }, { item: 'Lighter', amount: '1' }, { item: 'Paper plates', amount: '1 per team (5) + spares' }], tasks: [] },
+  { id: 'bottleReach',     name: 'Bottle reach',                    format: 'Teams of 3 (one pair)',      payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while teammates hold them', materials: [{ item: 'Bottles', amount: '1 per team (4 teams?)', check: true }, { item: 'Tape', amount: '1 roll, for the start line' }], tasks: [] },
+  { id: 'cupBlow',         name: 'Cup blow',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: "Blow a cup across the table to the other team's side", materials: [{ item: 'Table', amount: '1' }, { item: 'Plastic cups', amount: '2 (1 + a spare)' }], tasks: [] },
+  { id: 'puzzleRelay',     name: 'Puzzle relay',                    format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Teammates take turns making one move each; fastest team wins', materials: [{ item: 'Jigsaw puzzle', amount: '2 copies of the same puzzle' }], tasks: [] },
+  { id: 'diceGame',        name: 'Dice game',                       format: 'Solo',                       payout: 'ranked',     howItWorks: 'Write down the numbers 1–100; you can write until the other person throws a pair', materials: [{ item: 'Dice', amount: '2 (check how many groups play at once)', check: true }, { item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: [] },
+  { id: 'dontGetCaught',   name: "Don't get caught in the picture", format: '1 vs 10',                    payout: 'catcher',    howItWorks: 'One blindfolded person tries to catch as many people as possible on camera; the others dodge', materials: [{ item: 'Phone with camera', amount: '1' }, { item: 'Blindfold', amount: '1' }], tasks: [] },
+  { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: '', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: ['Pick the categories (Stadt, Land, Fluss, …)'] },
+  { id: 'memoryPicture',   name: 'Memory picture challenge',        format: 'Solo',                       payout: 'ranked',     howItWorks: '12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: ['Write the list of 12 objects, numbered 1–12'] },
+  { id: 'dodelido',        name: 'Dodelido',                        format: 'Solo',                       payout: 'ranked',     howItWorks: '', materials: [{ item: 'Dodelido card game', amount: '1' }], tasks: [] },
+] as const satisfies ReadonlyArray<{ id: string; name: string; format: string; payout: MinigamePayoutType; howItWorks: string; materials: readonly Material[]; tasks: readonly string[] }>;
 
 export type MinigameId = typeof MINIGAMES[number]['id'];
 
@@ -198,9 +202,9 @@ export function getMinigame(id: string | null | undefined) {
 // 'host' battles are run by the host, who taps the winner on /host.
 // 'quiz' battles show a guest submission from /submit on the TV (see QUIZ below).
 export const VS_BATTLES = [
-  { id: 'guessTheQuote', name: 'Guess the quote',  runBy: 'host', quiz: 'quote', howItWorks: 'Guess which guest a quote or description is about', prep: 'Guests send quotes beforehand at /submit' },
-  { id: 'zoomedPhoto',   name: 'Zoomed-in photo',  runBy: 'host', quiz: 'photo', howItWorks: 'Guess which guest is in a zoomed-in photo', prep: 'Guests send zoomed-in photos beforehand at /submit' },
-  { id: 'deathroll',     name: 'Deathroll',        runBy: 'app',  quiz: null,    howItWorks: 'Take turns rolling. First roll 1–100, then 1–(last result). Roll a 1 and you lose', prep: '' },
+  { id: 'guessTheQuote', name: 'Guess the quote',  runBy: 'host', quiz: 'quote', howItWorks: 'Guess which guest a quote or description is about', materials: [], tasks: ['Send the guests the /submit link for quotes'] },
+  { id: 'zoomedPhoto',   name: 'Zoomed-in photo',  runBy: 'host', quiz: 'photo', howItWorks: 'Guess which guest is in a zoomed-in photo', materials: [], tasks: ['Send the guests the /submit link for zoomed-in photos'] },
+  { id: 'deathroll',     name: 'Deathroll',        runBy: 'app',  quiz: null,    howItWorks: 'Take turns rolling. First roll 1–100, then 1–(last result). Roll a 1 and you lose', materials: [], tasks: [] },
 ] as const;
 
 export type VsBattleId = typeof VS_BATTLES[number]['id'];
@@ -226,3 +230,18 @@ export const QUIZ = {
   photoBucket: 'quiz-photos', // private Supabase Storage bucket
   noRepeats: true,           // decided 26 Dec: a submission is shown at most once per game
 } as const;
+
+// ─── Materials for the whole evening (/materials) ───────────────────────────
+export const PARTY_MATERIALS: readonly Material[] = [
+  { item: 'Printed board (A1)', amount: '1' },
+  { item: 'Player tokens', amount: '1 per player (10)' },
+  { item: 'Die 1–10', amount: '1' },
+  { item: 'TV or laptop with sound', amount: '1, shows the overview page' },
+  { item: 'Phone chargers / power bank', amount: 'a few' },
+  { item: 'Accessory in each character’s colour (optional)', amount: '1 per player (10)' },
+];
+
+export const PARTY_TASKS: readonly string[] = [
+  'Decide the 1-minute challenges for Bowser’s Challenge (and what they need)',
+  'Check the team formats for 10 players: Candle and plate, Bottle reach, Don’t get caught (now 1 vs 9)',
+];

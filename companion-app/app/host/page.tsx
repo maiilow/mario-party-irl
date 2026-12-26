@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
+  TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
@@ -282,7 +282,7 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
           <div className="text-xs font-bold" style={{ color: '#d4a93e' }}>Round {state.round} · {drawn.format}</div>
           <div className="font-black text-lg leading-tight">{drawn.name}</div>
           {drawn.howItWorks && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{drawn.howItWorks}</p>}
-          {drawn.prep && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.prep}</p>}
+          {drawn.materials.length > 0 && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.materials.map((m: Material) => `${m.item} (${m.amount})`).join(', ')}</p>}
         </div>
       ) : (
         <button
@@ -502,6 +502,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-2xl font-black">Host dashboard</h1>
           <div className="flex gap-2">
+            <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button
               disabled={busy}
@@ -589,6 +590,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
             </p>
           </div>
           <div className="flex gap-2">
+            <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button
               disabled={busy}

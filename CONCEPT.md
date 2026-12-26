@@ -294,6 +294,9 @@ From round 5, every landing spins the Bowser wheel:
 
 ### Game list
 
+What each game needs, with amounts for 10 players, is in `materials` and `tasks` per game in `game.config.ts` (plus `PARTY_MATERIALS` and `PARTY_TASKS`); `/materials` (linked from `/host`) shows the to-do list, a combined shopping list and the list by game. The prep column below is the original summary.
+
+
 | Game | Format | How it works | Prep and equipment | Payout |
 |---|---|---|---|---|
 | Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Create the room; everyone has the app | Ranked |
@@ -523,7 +526,7 @@ Third session (26 Dec): the quiz submission form (§8) is built: `/submit`, the 
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
-**Next: item 2 of the To do list below** (then the materials list, the two-step join with profile pictures, and Phase 6, the full 8-round party test). Not built, may be needed:
+**Next: item 3 of the To do list below** (profile pictures and the two-step join) (then the materials list, the two-step join with profile pictures, and Phase 6, the full 8-round party test). Not built, may be needed:
 - A player who loses their link cannot rejoin (their character is taken). The token is in the `player_sessions` table.
 - The host cannot remove a single player who joined by mistake (only reset everything).
 
@@ -532,7 +535,7 @@ Third session (26 Dec): the quiz submission form (§8) is built: `/submit`, the 
 ### To do (next)
 
 1. ~~Submission form for the quiz VS battles~~ ✅ built 26 Dec (§8). Deployed: https://mario-party-irl.vercel.app/submit
-2. **Materials list for all minigames and VS battles** (asked 26 Dec, after the form): everything the host has to prepare or buy, gathered from the `prep` fields in `game.config.ts`.
+2. ~~Materials list~~ ✅ built 26 Dec: `/materials`. Amounts marked "check" (Dice game dice, Bottle reach bottles) and the open tasks there (Bowser's Challenge challenges, team formats for 10 players) still need the user's decision.
 3. **Profile pictures and a two-step join** (asked 26 Dec): the user will supply their own photo of each guest. The guest list is in `GUESTS` and join already picks the name from it (a dropdown; a joined guest is greyed out). Still to do: make it two steps, first pick who you are in real life (with their photo), then pick a character. The photo should then be used as the player's icon (TV, host, phones, bonus Star reveal, crown) instead of the coloured letter circle. Needs: the guest list and photos (ask the user where they are), where to keep them (e.g. `public/guests/` plus a list in `game.config.ts`), and a decision on whether a guest who is already taken is greyed out like a taken character. Not designed yet.
 4. Phase 6: full party test (due 28 Dec).
 5. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
