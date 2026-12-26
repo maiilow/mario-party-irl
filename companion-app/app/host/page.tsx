@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
-  BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
+  BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
   TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
+import { ITEM_ICON } from '@/lib/itemDisplay';
 import { starSpotOf } from '@/lib/board-utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -618,11 +619,15 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
                 <AdjustButton label="+" onClick={() => adjust(p.id, 1)} />
               </div>
               {/* Items */}
-              <div className="flex justify-center">
-                <span className="text-sm font-bold px-2 py-0.5 rounded-full"
-                  style={{ background: 'rgba(255,255,255,0.1)' }}>
-                  {p.items.length} of {CONFIG.itemLimit}
-                </span>
+              <div className="flex justify-center items-center gap-1 text-xl leading-none">
+                {p.items.length === 0
+                  ? <span className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>
+                  : p.items.map((item, i) => (
+                    <span key={i} title={ITEMS[item].name} className="flex items-center justify-center w-7 h-7 rounded-lg"
+                      style={{ background: 'rgba(255,255,255,0.1)' }}>
+                      {ITEM_ICON[item]}
+                    </span>
+                  ))}
               </div>
               {/* Space */}
               <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
