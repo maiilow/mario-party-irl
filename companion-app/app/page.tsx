@@ -28,8 +28,8 @@ function Crowned({ player, size, crowned }: { player: Player; size: number; crow
     <div className="relative">
       <Avatar player={player} size={size} />
       {crowned && (
-        // worn at a jaunty angle, towards the right of the head
-        <span className="absolute cc-crown" style={{ left: `calc(50% + ${size * 0.28}px)`, top: -size * 0.5, fontSize: size * 0.62, lineHeight: 1 }}>👑</span>
+        // worn at a jaunty angle, towards the left of the head
+        <span className="absolute cc-crown" style={{ left: `calc(50% - ${size * 0.28}px)`, top: -size * 0.5, fontSize: size * 0.62, lineHeight: 1 }}>👑</span>
       )}
     </div>
   );
