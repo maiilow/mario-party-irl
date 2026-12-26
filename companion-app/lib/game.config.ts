@@ -22,6 +22,7 @@ export const CONFIG = {
   yoshiEggCoins: 5,
   shellCost: 5,
   booBellMax: 8,
+  shootingStarCoins: 1, // Shooting Star: what each drawn player pays
   starGrabFallback: 20, // coins lost if no star for Star Grab
   maxNameLength: 16,    // join screen: longest real name a player can type
   changesKept: 60,      // change popups: how many recent changes the state keeps
@@ -98,7 +99,7 @@ export const EVENTS = [
   {
     id: 'shootingStar' as const,
     name: 'Shooting Star',
-    description: 'Every other player gives you 1 coin',
+    description: 'Spin: a random number of random players each give you 1 coin',
     kind: 'auto'       as const,
     weight: 3,
   },

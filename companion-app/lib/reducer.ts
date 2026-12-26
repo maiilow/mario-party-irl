@@ -229,6 +229,34 @@ function applyLuckySpace(state: GameState, playerId: string, rng: () => number):
   return addLog(state, { ...logEntry(playerId, `Lucky! Got a ${ITEMS[item].name}`), lucky: { item } });
 }
 
+/**
+ * Shooting Star draw: a random number of the other players (1 to all of them,
+ * each count equally likely), picked at random, each pay shootingStarCoins
+ * (less if they have less).
+ */
+function drawShootingStar(state: GameState, playerId: string, rng: () => number): GameState {
+  const others = state.turnOrder.filter(id => id !== playerId);
+  if (others.length === 0) return state;
+  const count = 1 + Math.floor(rng() * others.length);
+  const pool = [...others];
+  for (let i = pool.length - 1; i > 0; i--) {          // shuffle
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const payers = pool.slice(0, count);
+
+  let gained = 0;
+  for (const id of payers) {
+    const give = Math.min(CONFIG.shootingStarCoins, state.players[id].coins);
+    state = addCoins(state, id, -give);
+    gained += give;
+  }
+  state = addCoins(state, playerId, gained);
+  const names = payers.map(id => state.players[id].realName);
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return addLog(state, logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} coin${CONFIG.shootingStarCoins === 1 ? '' : 's'} each (+${gained})`, gained));
+}
+
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
   const event = weightedPick(EVENTS, rng); // weights from game.config.ts
   return applyEvent(state, playerId, event.id, rng);
@@ -272,19 +300,9 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
     }
 
     case 'shootingStar': {
-      let gained = 0;
-      for (const otherId of state.turnOrder) {
-        if (otherId === playerId) continue;
-        const other = state.players[otherId];
-        const give = Math.min(1, other.coins);
-        if (give > 0) {
-          state = addCoins(state, otherId, -give);
-          gained += give;
-        }
-      }
-      state = addCoins(state, playerId, gained);
-      state = addLog(state, logEntry(playerId, `Shooting Star: +${gained} coins`, gained));
-      return state;
+      // The player spins on their phone; the draw happens when they answer
+      state = addLog(state, logEntry(playerId, 'Shooting Star: spin to see who pays'));
+      return enqueue(state, { type: 'shootingStar' });
     }
 
     default:
@@ -666,6 +684,12 @@ function handleAnswerPending(
       } else {
         state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
       }
+      return processQueue(state, rng);
+    }
+
+    case 'shootingStar': {
+      state = dequeueFirst(state);
+      state = drawShootingStar(state, playerId, rng);
       return processQueue(state, rng);
     }
 

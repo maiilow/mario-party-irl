@@ -46,6 +46,7 @@ export type PendingStep =
   | { type: 'deathroll'; attackerId: string; defenderId: string; stake: number; currentRollerId: string; currentMax: number; lastRoll?: number }
   | { type: 'giftSwap'; newItem: ItemId }
   | { type: 'booBargain' }
+  | { type: 'shootingStar' } // the player spins to draw who pays
   | { type: 'bowserChallenge' };
 
 export type PendingAnswer =
@@ -56,6 +57,7 @@ export type PendingAnswer =
   | { type: 'deathroll' } // the server rolls
   | { type: 'giftSwap'; swapOut: ItemId | null }
   | { type: 'booBargain'; choice: 'stealCoins' | 'stealStar' | 'skip'; targetId?: string }
+  | { type: 'shootingStar' } // the server draws
   | { type: 'bowserChallenge'; won: boolean };
 
 export interface LogEntry {

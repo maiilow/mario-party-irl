@@ -63,6 +63,66 @@ function PlayerChoice({ player, detail, onClick, disabled }: {
   );
 }
 
+// ── Shooting Star slot machine ───────────────────────────────────────────────
+// The reels spin on the phone for SPIN_MS while names and counts flash; then
+// the answer is sent and the server makes the real draw. The result arrives as
+// the change popup on this phone and on every phone that pays.
+const SPIN_MS = 1800;
+
+// Dark text on light player colours (Toad, Boo…), white on dark ones.
+function textOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#1b2745' : '#ffffff';
+}
+
+function ShootingStarSpin({ others, onDone, disabled }: {
+  others: Player[]; onDone: () => void; disabled: boolean;
+}) {
+  const [spinning, setSpinning] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const [lit, setLit] = useState<string[]>([]);
+
+  function spin() {
+    if (spinning || disabled || others.length === 0) return;
+    setSpinning(true);
+    const tick = setInterval(() => {
+      const n = 1 + Math.floor(Math.random() * others.length);
+      setCount(n);
+      setLit([...others].sort(() => Math.random() - 0.5).slice(0, n).map(o => o.id));
+    }, 90);
+    setTimeout(() => { clearInterval(tick); onDone(); }, SPIN_MS);
+  }
+
+  return (
+    <Panel title="🌠 Shooting Star!" subtitle={`Spin to see how many players pay you ${CONFIG.shootingStarCoins} coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}, and who.`} accent="#4ca85c">
+      <div className="rounded-2xl p-4 text-center" style={{ background: '#1b2745' }}>
+        <div className="text-5xl font-black tabular-nums" style={{ color: '#d4a93e' }}>
+          {count ?? '?'}
+        </div>
+        <div className="text-xs font-bold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>
+          {count === null ? 'players pay' : count === 1 ? 'player pays' : 'players pay'}
+        </div>
+        <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+          {others.map(o => {
+            const on = lit.includes(o.id);
+            return (
+              <span key={o.id} className="px-2.5 py-1 rounded-full text-xs font-black"
+                style={{
+                  background: on ? o.color : 'rgba(255,255,255,0.08)',
+                  color: on ? textOn(o.color) : 'rgba(255,255,255,0.6)',
+                  transition: 'background 0.08s',
+                }}>
+                {o.realName}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      <Choice primary label={spinning ? 'Spinning…' : '🎰 Spin!'} onClick={spin} disabled={spinning || disabled} />
+    </Panel>
+  );
+}
+
 // ── Main panel ───────────────────────────────────────────────────────────────
 
 export default function PendingPanel({ state, playerId, token }: {
@@ -272,6 +332,13 @@ export default function PendingPanel({ state, playerId, token }: {
           </Panel>
         );
       }
+      break;
+
+    case 'shootingStar':
+      if (!myMove) return null;
+      body = (
+        <ShootingStarSpin others={others} disabled={busy} onDone={() => answer({ type: 'shootingStar' })} />
+      );
       break;
 
     case 'bowserChallenge':

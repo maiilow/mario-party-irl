@@ -225,7 +225,7 @@ Landing on any event space (17, 23, 30, 39, 48, 54) draws a random event, with t
 | Boo's Bargain | 1 in 10 | Optional: pay 5 coins to steal up to 10 coins from a player you pick |
 | Haunted Mirror | 1 in 10 | Swap board positions with a randomly chosen player |
 | Star Shuffle | 2 in 10 | The active Star moves to a random other spot |
-| Shooting Star | 3 in 10 | Every other player gives you 1 coin |
+| Shooting Star | 3 in 10 | The player taps "Spin!" (slot machine). The app draws how many of the other players pay (1 to all of them, each count equally likely) and which ones. Each pays 1 coin (`shootingStarCoins`) |
 
 ---
 

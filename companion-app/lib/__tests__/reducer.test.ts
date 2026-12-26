@@ -374,19 +374,40 @@ describe('event space', () => {
     expect(s.current.starSpot).toBe(2);
   });
 
-  it("shootingStar: each other player gives 1 coin (rng=[0.9])", () => {
+  it("shootingStar: waits for the player to spin, then the drawn player pays 1 coin", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
-    expect(s.current.players['p1'].coins).toBe(16); // +1 from p2
-    expect(s.current.players['p2'].coins).toBe(14); // gave 1
+    expect(s.current.pendingQueue[0]).toEqual({ type: 'shootingStar' });
+    expect(s.current.players['p1'].coins).toBe(15); // nothing yet
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
+    expect(s.current.players['p1'].coins).toBe(16); // +1 from p2 (only other player)
+    expect(s.current.players['p2'].coins).toBe(14);
+    expect(s.current.pendingQueue).toEqual([]);
   });
 
   it("shootingStar: a broke player gives 0 (clamped)", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = patch(s, 'p2', { coins: 0 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
     expect(s.current.players['p1'].coins).toBe(15); // gained nothing
     expect(s.current.players['p2'].coins).toBe(0);
+  });
+
+  it("shootingStar: the spin picks how many of the others pay, and which", () => {
+    let s = initialStore();
+    for (const [id, c] of [['p1', 'Mario'], ['p2', 'Luigi'], ['p3', 'Peach'], ['p4', 'Daisy']]) {
+      s = dispatch(s, { type: 'join', id: `j-${id}`, playerId: id, character: c, realName: id, color: '#fff' });
+    }
+    s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3', 'p4'] });
+    s = patch(s, 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
+    // count: rng 0.5 → 1 + floor(0.5 × 3) = 2 players; shuffle with rng 0 keeps a fixed order
+    s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0.5, 0, 0));
+    const paid = ['p2', 'p3', 'p4'].filter(id => s.current.players[id].coins === CONFIG.startCoins - 1);
+    expect(paid).toHaveLength(2);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2);
+    expect(s.current.log[0].description).toMatch(/Shooting Star: .* pay 1 coin each \(\+2\)/);
   });
 });
 
