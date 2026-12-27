@@ -1,6 +1,6 @@
 'use client';
 // The TV (`/display`) before the game starts: who has joined so far, and where
-// to join (a QR code and the address). Nothing to tap here; guests join on
+// to join (a QR code that signs the phone in, and the address). Nothing to tap here; guests join on
 // their phones at `/`. Sized to fit one screen without scrolling.
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -11,7 +11,17 @@ import type { GameState } from '@/lib/game.types';
 export default function LobbyDisplay({ state }: { state: GameState }) {
   // Where guests join: this site's own address, without /display.
   const [site, setSite] = useState<{ host: string; url: string } | null>(null);
-  useEffect(() => setSite({ host: window.location.host, url: `${window.location.origin}/` }), []);
+  // The QR code carries the party password (?key=…), so scanning it signs the phone in.
+  useEffect(() => {
+    const plain = { host: window.location.host, url: `${window.location.origin}/` };
+    setSite(plain);
+    fetch('/api/party-key', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then((d: { key?: string | null } | null) => {
+        if (d?.key) setSite({ ...plain, url: `${plain.url}?key=${encodeURIComponent(d.key)}` });
+      })
+      .catch(() => {});
+  }, []);
 
   const players = Object.values(state.players);
   const byName = new Map(players.map(p => [p.realName, p]));

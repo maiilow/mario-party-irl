@@ -10,6 +10,7 @@ export const CONFIG = {
   coinsLoss: 3,
   itemLimit: 3,
   undoLimit: 30,
+  signInDays: 7,       // a device that typed the party password or host PIN stays signed in this long
   maxRoll: 10,
   mushRoll: 3,         // extra spaces from Mushroom
   goldenRoll: 10,      // Golden Mushroom: a second throw of the die, so up to maxRoll extra spaces

@@ -34,53 +34,17 @@ function AdjustButton({ label, onClick }: { label: string; onClick: () => void }
 
 // ── API helpers ───────────────────────────────────────────────────────────────
 
-async function post(pin: string, action: Record<string, unknown>) {
+// The host is signed in by cookie (proxy.ts asks for the PIN before /host opens).
+async function post(action: Record<string, unknown>) {
   const res = await fetch('/api/action', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: { id: newActionId(), ...action }, pin }),
+    body: JSON.stringify({ action: { id: newActionId(), ...action } }),
   });
   if (!res.ok) {
     const d = await res.json();
     throw new Error(d.error ?? 'Failed');
   }
-}
-
-// ── PIN gate ──────────────────────────────────────────────────────────────────
-
-function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState('');
-
-  async function check() {
-    // Validate by calling a benign host action (undo with no history is a no-op)
-    const res = await fetch('/api/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: { id: newActionId(), type: 'undo' }, pin }),
-    });
-    if (res.status === 403) { setErr('Wrong PIN'); return; }
-    onUnlock(pin);
-  }
-
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 px-8" style={{ background: '#1b2745' }}>
-      <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>Host Dashboard</h1>
-      <div className="cc-card p-6 w-full max-w-xs flex flex-col gap-4">
-        <input
-          type="password"
-          placeholder="Enter host PIN"
-          value={pin}
-          onChange={e => { setPin(e.target.value); setErr(''); }}
-          onKeyDown={e => e.key === 'Enter' && check()}
-          className="w-full px-4 py-3 rounded-xl font-bold text-white text-center text-xl"
-          style={{ background: '#2d3f7a', border: 'none', outline: 'none' }}
-        />
-        {err && <p className="text-center text-sm font-bold" style={{ color: '#e05252' }}>{err}</p>}
-        <button onClick={check} className="cc-btn py-3 font-black text-base">Unlock</button>
-      </div>
-    </div>
-  );
 }
 
 // ── VS battle (quiz battles wait for the host) ────────────────────────────────
@@ -569,7 +533,7 @@ function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unk
 
 // ── Lobby: who has joined, turn order, start ─────────────────────────────────
 
-function Lobby({ state, pin }: { state: GameState; pin: string }) {
+function Lobby({ state }: { state: GameState }) {
   const [busy, setBusy] = useState(false);
   // Turn order starts as join order; the host can move players up or down.
   const [order, setOrder] = useState<string[]>([]);
@@ -584,7 +548,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
 
   async function run(action: Record<string, unknown>) {
     setBusy(true);
-    try { await post(pin, action); } catch (e) { alert((e as Error).message); }
+    try { await post(action); } catch (e) { alert((e as Error).message); }
     setBusy(false);
   }
 
@@ -657,7 +621,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
 
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
-function Dashboard({ state, pin }: { state: GameState; pin: string }) {
+function Dashboard({ state }: { state: GameState }) {
   const [busy, setBusy] = useState(false);
 
   const players = Object.values(state.players).sort(
@@ -667,7 +631,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
   async function run(action: Record<string, unknown>): Promise<boolean> {
     setBusy(true);
     let ok = true;
-    try { await post(pin, action); } catch (e) { ok = false; alert((e as Error).message); }
+    try { await post(action); } catch (e) { ok = false; alert((e as Error).message); }
     setBusy(false);
     return ok;
   }
@@ -877,7 +841,6 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
 
 export default function HostPage() {
   const { state, loading } = useGameState();
-  const [pin, setPin] = useState<string | null>(null);
 
   if (loading || !state) {
     return (
@@ -887,9 +850,7 @@ export default function HostPage() {
     );
   }
 
-  if (!pin) return <PinGate onUnlock={setPin} />;
+  if (state.phase === 'lobby') return <Lobby state={state} />;
 
-  if (state.phase === 'lobby') return <Lobby state={state} pin={pin} />;
-
-  return <Dashboard state={state} pin={pin} />;
+  return <Dashboard state={state} />;
 }

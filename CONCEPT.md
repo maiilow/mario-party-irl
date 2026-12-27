@@ -12,7 +12,7 @@ The player with the most Stars wins. Coins break ties.
 
 1. `git clone git@github.com:maiilow/mario-party-irl.git && cd mario-party-irl/companion-app`
 2. `npm install`
-3. Copy `.env.local.example` → `.env.local` and fill in the four values (see below). The Supabase database is already set up — **do not run the migration script again**.
+3. Copy `.env.local.example` → `.env.local` and fill in the five values (see below). The Supabase database is already set up — **do not run the migration script again**.
 4. `npm run dev` → open `http://localhost:3000`
 
 **`.env.local` values** (all from Supabase → Project Settings → API):
@@ -23,6 +23,7 @@ The player with the most Stars wins. Coins break ties.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | "Publishable key" (the anon/public key) |
 | `SUPABASE_SERVICE_KEY` | "Secret key" — server only, never commit |
 | `HOST_PIN` | Anything short and phone-typeable, e.g. `mario2026` |
+| `PARTY_PASSWORD` | The guests' password (not from Supabase): short and phone-typeable. Without it, guest pages need the host PIN |
 
 ---
 
@@ -94,13 +95,18 @@ Costume idea: one accessory in the character's colour is enough. Players pick ch
 
 | Route | Device | Access | Status |
 |---|---|---|---|
-| `/` | Guests' phones: join (lobby), then sends you to your page | Public | ✅ Built |
-| `/display` | TV / projector, 16:9 | Public | ✅ Built |
+| `/` | Guests' phones: join (lobby), then sends you to your page | Party password | ✅ Built |
+| `/display` | TV / projector, 16:9 | Party password | ✅ Built |
+| `/rejoin`, `/submit` | Guests' phones | Party password | ✅ Built |
+| `/materials` | Host | Host PIN | ✅ Built |
+| `/login` | Any | Public | ✅ Built |
 | `/play/[token]` | Player's phone | Anyone with the token | ✅ Built |
 | `/play/[token]/enter` | Player's phone | Anyone with the token | ✅ Built |
 | `/host` | Laptop / tablet | Host PIN | ✅ Built |
 
 Before the game starts (`lobby`), `/` is the join screen: players pick a free character, type their name and land on their own `/play/<token>` page. The phone remembers the link, so reopening `/` shows "Open my page". Once the game has started, `/` sends a phone straight to its own page, or to `/rejoin` if it has no link for this game. The host sets the turn order and starts the game on `/host` (which links to the TV screen).
+
+**Passwords (decided 27 Dec):** one party password for guests (`PARTY_PASSWORD`) and the host PIN (`HOST_PIN`), both env vars. `proxy.ts` sends a device that isn't signed in to `/login?next=…`, which asks for the party password, or for the host PIN on `/host` and `/materials`. The host PIN also opens every guest page. A device stays signed in for `CONFIG.signInDays` (7) through an httpOnly cookie holding a salted hash, never the password; changing either env var signs everyone out. Player pages (`/play/<token>`) need no password, since the link is the secret. The QR code on the TV lobby is `/?key=<party password>`: scanning it signs the phone in and drops the key from the address. The guest APIs (`/api/join`, `/api/rejoin`, `/api/submit`, `/api/quiz/photo`) need the cookie too; `/api/state` and player actions don't. `player_sessions` has RLS on with no policies (27 Dec), so the public key can't read player links.
 
 ### `/display` — Lobby (TV screen, before the game)
 - Fits one screen (no scrolling). Title on one line with "N of 10 joined" beside it; underneath, small: "Join on your phone: scan the code or open <this site's address>"
@@ -128,7 +134,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - ⭐ key: switches to Star spot entry (⭐ + 1–4)
 
 ### `/host` — Host dashboard
-- PIN gate on first load (PIN stored in component state for the session)
+- Behind the host PIN (`/login`, then a cookie); host actions are checked by that cookie (scripts may still send `pin` in the body)
 - Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
 - Star location selector (buttons 1–4; dispatches `moveStar`)
 - Draw minigame — once the round is over, the host taps "Draw minigame" and the app picks a random game not drawn before. It is shown on `/host`, `/` and every phone. Undo puts it back
@@ -570,7 +576,7 @@ Fifth session (27 Dec), all committed and pushed. Rules and flows (details in §
 
 Sixth session (27 Dec): **the TV has its own URL, `/display`.** `/` is now only for phones (join in the lobby; during the game it sends the phone to its own page or to `/rejoin`). Before the game the TV shows a lobby screen with who has joined (§3). `/host` links to it ("TV screen"). **Open the TV at https://mario-party-irl.vercel.app/display.**
 
-**Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
+**Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
 **Next:** Phase 6, the full 8-round party test (due 28 Dec): play a whole game through the API with test players checking every total, then give the user player links to click through on phones and the TV.
 
@@ -584,7 +590,7 @@ Sixth session (27 Dec): **the TV has its own URL, `/display`.** `/` is now only 
 4. Phase 6: full party test (due 28 Dec).
 5. Open question: should Boo's Bargain keep "pay 35 coins to steal a Star"? §7 lists only the coin option.
 6. ~~Known gaps~~ ✅ built 26 Dec. **Rejoin:** a guest who lost their link taps their own photo (on `/` in the lobby, on `/rejoin` during the game), confirms "Are you X?" and gets a fresh link (`/api/rejoin`, any phase; older links keep working). Anyone can tap anyone's photo: the user chose speed over a lock. **Remove:** in the lobby `/host` has "Remove" per player (`removePlayer`, host only, lobby only, undoable); the server deletes that player's links so they can't open the page of whoever takes the character next. **Went home (mid-game, decided 26 Dec):** the host taps "Went home" under a player on `/host` (refused while a step is waiting; undoable). The player gets `left: true` and leaves `turnOrder`: Stars, coins and items stay frozen; no more turns (if it was their turn, the next player is up, or the minigame if they were last); no minigame coins, no Bowser Tax/Revolution, no bonus Stars; nobody can pick them (VS, items, Boo's Bargain, random picks). They stay in the final ranking and get a card in the reveal, marked "🏠 went home" on the TV, host and their phone.
-8. **Passwords on every page (asked 27 Dec, after the user's test):** not just `/host`. Today `/`, `/rejoin`, `/submit`, `/materials` and the TV are open to anyone with the URL; player pages need their secret link. Decide with the user: one party password for guests (TV, join, rejoin, submit) plus the host PIN, or a password per page; and whether a phone stays signed in.
+8. ~~Passwords on every page~~ ✅ built 27 Dec (§3, "Passwords"): party password plus host PIN, a week per device, QR code signs in. Also fixed: unlocking `/host` used to send an `undo` to test the PIN, which undid the last action whenever there was history.
 7. ~~Realtime sends the whole saved row~~ ✅ done 27 Dec: the undo history has its own table `game_history` (RLS on, server only; `lib/schema.sql`), so `game_state` holds only the current state and Realtime sends about 35 KB instead of 416 KB per action. Also 27 Dec: Vercel functions run in Dublin (`vercel.json`, next to the database in eu-west-1; they ran in Washington before), player pages read only the game id, and the phone keeps the last state between the player page and the numpad. Was: Realtime sent the whole saved row (current state plus 30 undo snapshots) to every screen on every action. Measured 26 Dec: under 1 s even at 550 KB. Only worth splitting the undo history into its own row if phones feel slow.
 
 **State of the test game (26 Dec, end of fourth session):** empty lobby, 0 players. Reset it whenever. `quiz_submissions` was empty at the end of the session (all test entries deleted); anything in it now was sent by guests. The game state is test data and may be reset freely, but **quiz submissions are real once guests send them: never delete them, and don't read them out (the host plays).**

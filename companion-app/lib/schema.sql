@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS player_sessions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE player_sessions DISABLE ROW LEVEL SECURITY;
+-- RLS on, no policies: only the server (service key) reads or writes links (27 Dec).
+ALTER TABLE player_sessions ENABLE ROW LEVEL SECURITY;
 
 -- ── Realtime ──────────────────────────────────────────────────────────────────
 -- Clients subscribe to game_state changes to stay in sync without polling.

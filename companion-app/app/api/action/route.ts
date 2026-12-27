@@ -1,8 +1,9 @@
 // POST /api/action
 // Accepts any game action, dispatches it through the reducer, and saves the result.
-// Host-only actions require the HOST_PIN in the request body.
+// Host-only actions need the host signed in (cookie, see lib/auth.ts) or the HOST_PIN in the request body.
 // Player actions require a valid session token matching action.playerId.
 import { NextRequest, NextResponse } from 'next/server';
+import { signedInAs } from '@/lib/auth';
 import { dispatch, itemProblem, moveProblem, removeProblem } from '@/lib/reducer';
 import { loadStore, saveStore, getSession, deleteSessions } from '@/lib/db';
 import { VS_BATTLES } from '@/lib/game.config';
@@ -39,8 +40,10 @@ export async function POST(req: NextRequest) {
 
   // Authorization
   if (HOST_ACTIONS.has(action.type)) {
-    if (!pin || pin !== process.env.HOST_PIN) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    // The host page is signed in by cookie; scripts can still send the PIN.
+    const isHost = (pin && pin === process.env.HOST_PIN) || (await signedInAs(req)) === 'host';
+    if (!isHost) {
+      return NextResponse.json({ error: 'Host PIN needed: reload /host and type it again' }, { status: 403 });
     }
   } else {
     // Player action — session token must match action.playerId
