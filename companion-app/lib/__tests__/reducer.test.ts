@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bonusWinners, dispatch, drawTeams, itemProblem, moveProblem, initialStore, quizWinner, removeProblem } from '../reducer';
+import { TV_ONLY, bonusWinners, dispatch, drawTeams, itemProblem, moveProblem, initialStore, quizWinner, removeProblem } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -552,6 +552,28 @@ describe('event space', () => {
     // rng=0.6 → starShuffle; rng=0 → picks others[0] = spot 2 (current=1)
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.6, 0));
     expect(s.current.starSpot).toBe(2);
+  });
+
+  it("starShuffle: the TV always gets a 'Star moved' notice, even with one player", () => {
+    let s = initialStore();
+    s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
+    s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1'] }, () => 0);
+    s = patch(s, 'p1', { space: 16 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.6, 0));
+    const tv = (s.current.changes ?? []).filter(c => c.starMovedTo && c.playerId === TV_ONLY);
+    expect(tv).toHaveLength(1);
+    expect(tv[0].starMovedTo).toBe(s.current.starSpot);
+    expect(tv[0].reason).toBe("Star Shuffle");
+    // the lander gets no separate Star notice (their event popup says it)
+    expect((s.current.changes ?? []).some(c => c.starMovedTo && c.playerId === 'p1')).toBe(false);
+  });
+
+  it("the TV gets a 'Star moved' notice when the host moves the Star, and undo removes it", () => {
+    const before = mk2();
+    const s = dispatch(before, { type: 'moveStar', id: 'm1', newSpot: 3 });
+    expect((s.current.changes ?? []).filter(c => c.starMovedTo === 3).map(c => c.playerId).sort()).toEqual([TV_ONLY, 'p1', 'p2'].sort());
+    const undone = dispatch(s, { type: 'undo', id: 'u1' });
+    expect((undone.current.changes ?? []).some(c => c.starMovedTo)).toBe(false);
   });
 
   it("shootingStar: waits for the player to spin, then the drawn player pays 1 coin", () => {

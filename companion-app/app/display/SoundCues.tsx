@@ -7,12 +7,13 @@
 // don't allow sound before a tap.
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '@/lib/game.types';
+import { TV_ONLY } from '@/lib/reducer';
 import { playAnnouncement, playLetter, playMinigame, playReveal, playSoundOn, playStarMoved, setSound, soundPlaying, soundWanted } from '@/lib/sound';
 
 /** What the cues listen to: when one of these changes to something new, its sound plays. */
 function moments(state: GameState) {
   const step = state.pendingQueue[0];
-  const starMove = (state.changes ?? []).find(c => c.starMovedTo); // newest first
+  const starMove = (state.changes ?? []).find(c => c.starMovedTo && c.playerId === TV_ONLY) ?? (state.changes ?? []).find(c => c.starMovedTo); // newest first
   return {
     star: starMove && starMove.starMovedTo === state.starSpot ? starMove.id : null,
     minigame: state.minigameId ? `${state.round}:${state.minigameId}` : null,

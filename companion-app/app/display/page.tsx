@@ -12,7 +12,7 @@ import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
-import { finalRanking, finalWinners } from '@/lib/reducer';
+import { TV_ONLY, finalRanking, finalWinners } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
 import { serverNow } from '@/lib/serverClock';
 
@@ -234,7 +234,8 @@ function FinishedBanner({ state, pending, finalStage }: {
 const STAR_MOVED_MS = 8000;
 
 function StarMovedOverlay({ state }: { state: GameState }) {
-  const latest = (state.changes ?? []).find(c => c.starMovedTo); // newest first
+  // newest first; the TV's own notice (always made, see TV_ONLY), or any player's from older games
+  const latest = (state.changes ?? []).find(c => c.starMovedTo && c.playerId === TV_ONLY) ?? (state.changes ?? []).find(c => c.starMovedTo);
   const latestId = latest?.id ?? null;
   // A move from before this page opened is old news; anything newer is shown
   // for STAR_MOVED_MS from the moment this page is on screen (a TV tab in the

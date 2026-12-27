@@ -1421,7 +1421,10 @@ function recordChanges(prev: GameState, next: GameState, action: Action): Player
   return changes.slice(0, CONFIG.changesKept);
 }
 
-/** One "The Star moved" change per player. */
+/** Changes addressed to nobody: phones skip them (they only show their own), the TV shows them. */
+export const TV_ONLY = '';
+
+/** One "The Star moved" change per player, plus one for the TV (always, even if no phone gets one). */
 function starMoved(
   prevPlayers: Record<string, Player>,
   nextPlayers: Record<string, Player>,
@@ -1435,14 +1438,18 @@ function starMoved(
     : 'The host moved the Star';
   // Star Shuffle: the lander's "Your event" popup already says where the Star went
   const lander = stepLog.find(e => e.event === eventName('starShuffle'))?.playerId;
-  return Object.values(nextPlayers).filter(p => p.id !== lander).map(p => ({
-    id: `${actionId}:star:${p.id}`,
+  const change = (playerId: string, key: string): PlayerChange => ({
+    id: `${actionId}:star:${key}`,
     timestamp: Date.now(),
-    playerId: p.id,
+    playerId,
     coins: 0, stars: 0, itemsGained: [], itemsLost: [],
     reason,
     starMovedTo: to,
-  }));
+  });
+  return [
+    ...Object.values(nextPlayers).filter(p => p.id !== lander).map(p => change(p.id, p.id)),
+    change(TV_ONLY, 'tv'),
+  ];
 }
 
 function stepChanges(
