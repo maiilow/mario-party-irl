@@ -72,7 +72,7 @@ function WentHome() {
   return <span className="ml-2 text-xs font-bold text-white/50 whitespace-nowrap">🏠 went home</span>;
 }
 
-function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: number; glow?: boolean; crowned?: boolean }) {
+function PlayerRow({ player, rank, glow, crowned, hideItems }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
     <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
@@ -87,15 +87,15 @@ function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: numb
         <div className="flex items-center gap-3 mt-0.5 text-sm font-bold text-white/80">
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
           <StatBadge icon="🪙" value={player.coins} />
-          <ItemIcons player={player} />
+          {!hideItems && <ItemIcons player={player} />}
         </div>
       </div>
     </div>
   );
 }
 
-function FeaturedCard({ player, rank, glow, crowned, badges }: {
-  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[];
+function FeaturedCard({ player, rank, glow, crowned, badges, hideItems }: {
+  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean;
 }) {
   return (
     <div className={`cc-card flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
@@ -108,7 +108,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges }: {
       <div className="flex gap-4">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
-        <ItemIcons player={player} />
+        {!hideItems && <ItemIcons player={player} />}
       </div>
       {badges && badges.length > 0 && <BonusBadges names={badges} />}
     </div>
@@ -136,7 +136,6 @@ function SecretCard({ player, badges, glow, showStats }: {
               <div className="flex gap-3 cc-pop">
                 <StatBadge icon="⭐" value={player.stars} />
                 <StatBadge icon="🪙" value={player.coins} />
-                <ItemIcons player={player} />
               </div>
             )}
           </div>
@@ -565,7 +564,7 @@ function Overview({ state }: { state: GameState }) {
                 <div className={`grid grid-cols-3 mb-4 ${finished ? 'mt-8 gap-10' : 'gap-4'}`}>
                   {top3.map((p, i) => (
                     <div key={p.id} style={riseStyle(i + 1)}>
-                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)}
+                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished}
                         crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
                     </div>
                   ))}
@@ -575,7 +574,7 @@ function Overview({ state }: { state: GameState }) {
               <div className="grid grid-cols-2 gap-2">
                 {rest.map((p, i) => (
                   <div key={p.id} style={riseStyle(i + 4)}>
-                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} />
+                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} />
                   </div>
                 ))}
               </div>
