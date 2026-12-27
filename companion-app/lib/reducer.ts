@@ -160,7 +160,7 @@ export function initialStore(): GameStore {
 // ─── Turn management ─────────────────────────────────────────────────────────
 
 function advanceTurn(state: GameState): GameState {
-  state = { ...state, bonusSteps: 0 };
+  state = { ...state, bonusSteps: 0, sameSpaceCheck: undefined };
   const next = (state.turnIndex + 1) % state.turnOrder.length;
   const isLastPlayerInRound = state.turnIndex === state.turnOrder.length - 1;
 
@@ -502,6 +502,22 @@ function processQueue(state: GameState, rng: () => number): GameState {
     // Loop continues — might be more automatic steps (e.g., giftSwap could follow)
   }
 
+  // Queue is empty. From round CONFIG.sameSpaceBattleFromRound: if the player who
+  // landed (own roll) shares the space with anyone, they challenge one of them.
+  if (state.sameSpaceCheck !== undefined && state.phase === 'playing') {
+    const spaceId = state.sameSpaceCheck;
+    state = { ...state, sameSpaceCheck: undefined };
+    const playerId = currentPlayerId(state);
+    const among = state.players[playerId]?.space === spaceId
+      ? state.turnOrder.filter(id => id !== playerId && isActive(state, id) && state.players[id].space === spaceId)
+      : []; // moved away by the space itself (Haunted Mirror…)
+    if (among.length > 0) {
+      const names = among.map(id => state.players[id].realName).join(' and ');
+      state = addLog(state, logEntry(playerId, `Same space as ${names}: VS battle!`));
+      return enqueue(state, { type: 'chooseVsOpponent', among });
+    }
+  }
+
   // Queue is empty — advance turn unless we're not in playing phase
   if (state.phase === 'playing') {
     state = advanceTurn(state);
@@ -649,6 +665,7 @@ function handleEnterSpace(
   queue.push({ type: 'applySpace', spaceId });
 
   state = { ...state, pendingQueue: queue };
+  if (state.round >= CONFIG.sameSpaceBattleFromRound) state = { ...state, sameSpaceCheck: spaceId };
 
   return processQueue(state, rng);
 }
@@ -706,6 +723,7 @@ function handleAnswerPending(
       const attacker = state.players[playerId];
       const defender = state.players[ans.opponentId];
       if (!defender || !isActive(state, ans.opponentId) || ans.opponentId === playerId) return state;
+      if (step.among && !step.among.includes(ans.opponentId)) return state; // same-space battle
 
       // The challenger picks the stake, up to what the poorer player has.
       // OPEN: if either player has 0 coins the battle is played for 0.

@@ -242,6 +242,8 @@ VS spaces (10 and 36) trigger:
 3. The **challenged player** picks one of the 1 vs 1 battles below.
 4. The winner gets the whole stake from the loser.
 
+**Same-space battles (decided 27 Dec):** from round 5 (`CONFIG.sameSpaceBattleFromRound`), a player who lands with their own roll on a space where other players stand starts a VS battle, as on a VS space: they pick which of those players to challenge (picked already if only one) and the stake, and the other picks the battle. It comes after everything the space does (on a VS space with someone there: the VS space battle first, then this one). Being moved there by an item or event doesn't count, nor does a player who went home. Not counted for the Event Star.
+
 | Battle | How it works | Prep |
 |---|---|---|
 | Guess the quote | Guess which guest a quote or description is about | Collect a quote or description per guest beforehand |

@@ -41,7 +41,8 @@ export type PendingStep =
   | { type: 'starOffer'; starSpot: 1 | 2 | 3 | 4 }
   | { type: 'shop'; shopId: 1 | 2 | 3 }
   | { type: 'applySpace'; spaceId: number }
-  | { type: 'chooseVsOpponent' }
+  // among: a same-space battle, only these players (who stand on the lander's space) may be challenged
+  | { type: 'chooseVsOpponent'; among?: string[] }
   // The challenged player (defender) picks which 1 vs 1 battle to play.
   | { type: 'chooseVsBattle'; attackerId: string; defenderId: string; stake: number }
   // A battle run by the host (quiz); resolved by the host action resolveVsBattle.
@@ -158,6 +159,9 @@ export interface GameState {
   gameId?: string;
   // Extra steps allowed this turn from a Mushroom / Golden Mushroom. Cleared when the turn moves on.
   bonusSteps?: number;
+  // From CONFIG.sameSpaceBattleFromRound: the space the current player landed on with their own roll,
+  // checked for other players once everything from the space is done. Cleared when the turn moves on.
+  sameSpaceCheck?: number;
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];

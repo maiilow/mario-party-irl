@@ -12,6 +12,7 @@ export const CONFIG = {
   mushRoll: 3,         // extra spaces from Mushroom
   goldenRoll: 10,      // Golden Mushroom: a second throw of the die, so up to maxRoll extra spaces
   vsMinStake: 1,       // VS: the challenger picks a stake from this up to the poorer player's coins
+  sameSpaceBattleFromRound: 5, // from this round on, landing (own roll) where someone stands starts a VS battle after the space
   deathrollStart: 100,
   bowserSleepRounds: 4,
   bowserSleepCost: 5,

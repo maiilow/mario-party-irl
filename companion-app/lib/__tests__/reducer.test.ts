@@ -1668,3 +1668,72 @@ describe('revealWinner', () => {
     expect(s.current.winnerRevealedAt).toBeUndefined();
   });
 });
+
+describe('same-space battles (from CONFIG.sameSpaceBattleFromRound)', () => {
+  function mk3(round: number): GameStore {
+    let s = initialStore();
+    s = dispatch(s, { type: 'join', id: 'j1', playerId: 'p1', character: 'Mario', realName: 'Mia', color: '#E63946' });
+    s = dispatch(s, { type: 'join', id: 'j2', playerId: 'p2', character: 'Luigi', realName: 'Bob', color: '#2E9E4F' });
+    s = dispatch(s, { type: 'join', id: 'j3', playerId: 'p3', character: 'Peach', realName: 'Cy', color: '#F4A6C6' });
+    s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3'] }, () => 0);
+    return withRound(s, round);
+  }
+  const R = CONFIG.sameSpaceBattleFromRound;
+
+  it('before that round, sharing a space starts nothing', () => {
+    let s = patch(patch(mk3(R - 1), 'p1', { space: 3 }), 'p2', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('from that round, the lander challenges someone on their space, after the space', () => {
+    let s = patch(patch(patch(mk3(R), 'p1', { space: 3 }), 'p2', { space: 4 }), 'p3', { space: 9 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain); // the space first
+    expect(s.current.pendingQueue).toEqual([{ type: 'chooseVsOpponent', among: ['p2'] }]);
+    expect(s.current.log[0].description).toMatch(/Same space as Bob/);
+    // only someone on the space
+    const wrong = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p3', stake: 2 } });
+    expect(wrong.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2', stake: 2 } });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle', attackerId: 'p1', defenderId: 'p2', stake: 2 });
+    expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('several on the space: the lander picks one of them', () => {
+    let s = patch(patch(patch(mk3(R), 'p1', { space: 3 }), 'p2', { space: 4 }), 'p3', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    expect(s.current.pendingQueue).toEqual([{ type: 'chooseVsOpponent', among: ['p2', 'p3'] }]);
+  });
+
+  it('nobody else there, or only someone who went home: no battle', () => {
+    let s = patch(patch(mk3(R), 'p1', { space: 3 }), 'p2', { space: 4 });
+    s = dispatch(s, { type: 'removePlayer', id: 'rm', playerId: 'p2' });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('on a VS space with someone there, the VS space battle comes first, then the same-space one', () => {
+    const PHOTO = { id: 'ph1', kind: 'photo' as const };
+    let s = patch(patch(mk3(R), 'p1', { space: 9 }), 'p2', { space: 10 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
+    expect(s.current.pendingQueue).toEqual([{ type: 'chooseVsOpponent' }]);
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p3', stake: 1 } });
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p3', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto', submission: PHOTO } });
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
+    expect(s.current.pendingQueue).toEqual([{ type: 'chooseVsOpponent', among: ['p2'] }]);
+    expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('undo takes the battle back to the move', () => {
+    let s = patch(patch(mk3(R), 'p1', { space: 3 }), 'p2', { space: 4 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.players['p1'].space).toBe(3);
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.sameSpaceCheck).toBeUndefined();
+  });
+});

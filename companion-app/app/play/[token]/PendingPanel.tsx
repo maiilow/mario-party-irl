@@ -269,7 +269,10 @@ export default function PendingPanel({ state, playerId, token }: {
 
     case 'chooseVsOpponent': {
       if (!myMove) return null;
-      const target = vsTarget ? state.players[vsTarget] : null;
+      // Same-space battle: only the players on your space; with just one, they are picked already
+      const choices = step.among ? step.among.map(id => state.players[id]).filter(Boolean) : others;
+      const onlyOne = step.among && choices.length === 1 ? choices[0].id : null;
+      const target = (vsTarget ?? onlyOne) ? state.players[(vsTarget ?? onlyOne)!] : null;
       if (target) {
         const max = vsMaxStake(me, target);
         const min = Math.min(CONFIG.vsMinStake, max);
@@ -277,7 +280,7 @@ export default function PendingPanel({ state, playerId, token }: {
         const nudge = (d: number) => setStake(Math.min(Math.max(value + d, min), max));
         body = (
           <Panel
-            title={`⚔️ How many coins vs ${target.realName}?`}
+            title={step.among ? `⚔️ Same space as ${target.realName}! How many coins?` : `⚔️ How many coins vs ${target.realName}?`}
             subtitle={max > 0 ? `Winner takes it all. You can stake ${min}–${max} (${target.realName} has ${target.coins}, you have ${me.coins}).` : 'One of you has no coins, so this battle is for 0.'}
             accent="#c94dab"
           >
@@ -300,13 +303,15 @@ export default function PendingPanel({ state, playerId, token }: {
               </div>
             )}
             <Choice primary label={`Challenge for ${value} coins`} onClick={() => answer({ type: 'chooseVsOpponent', opponentId: target.id, stake: value })} disabled={busy} />
-            <Choice label="Pick someone else" onClick={() => setVsTarget(null)} disabled={busy} />
+            {!onlyOne && <Choice label="Pick someone else" onClick={() => setVsTarget(null)} disabled={busy} />}
           </Panel>
         );
       } else {
         body = (
-          <Panel title="⚔️ VS space!" subtitle="Pick who you challenge, then how many coins. They pick the battle." accent="#c94dab">
-            {others.map(p => (
+          <Panel title={step.among ? '⚔️ Same space!' : '⚔️ VS space!'}
+            subtitle={step.among ? 'You landed where others stand. Pick who you challenge, then how many coins. They pick the battle.' : 'Pick who you challenge, then how many coins. They pick the battle.'}
+            accent="#c94dab">
+            {choices.map(p => (
               <PlayerChoice key={p.id} player={p} detail={`${p.coins} coins · max stake ${vsMaxStake(me, p)}`} onClick={() => { setVsTarget(p.id); setStake(CONFIG.vsMinStake); }} disabled={busy} />
             ))}
           </Panel>
