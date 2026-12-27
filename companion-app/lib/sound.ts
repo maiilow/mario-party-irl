@@ -151,6 +151,36 @@ export function playReveal() {
   note(N.C6, 0.14, 0.8, { type: 'sine', gain: 0.1 });
 }
 
+/** Someone bought the Star: coins clink, then a bright "got it!" phrase. */
+export function playStarBought() {
+  note(N.B5, 0, 0.08, { type: 'square', gain: 0.08 });
+  note(N.E6, 0.07, 0.25, { type: 'square', gain: 0.08 });
+  const tune: Array<[string, number, number]> = [['C5', 0.35, 0.1], ['E5', 0.45, 0.1], ['G5', 0.55, 0.1], ['C6', 0.65, 0.55]];
+  tune.forEach(([n, at, d]) => note(N[n], at, d + 0.1, { type: 'triangle', gain: 0.2 }));
+  note(N.E5, 0.65, 0.6, { type: 'sine', gain: 0.12 });
+  note(N.G5, 0.65, 0.6, { type: 'sine', gain: 0.1 });
+  [0.9, 1.0, 1.1].forEach((at, i) => note(N.G6 * (1 + i * 0.12), at, 0.25, { type: 'sine', gain: 0.06 }));
+}
+
+/** A bonus Star lands on a card: small and short (five come one after another). */
+export function playBonusLand() {
+  note(N.E6, 0, 0.18, { type: 'sine', gain: 0.18 });
+  note(N.G6, 0.06, 0.3, { type: 'sine', gain: 0.14 });
+}
+
+/** The winner is crowned: a full fanfare. */
+export function playWinner() {
+  const brass = (n: string, at: number, d: number, g = 0.09) => {
+    note(N[n], at, d, { type: 'sawtooth', gain: g });
+    note(N[n] / 2, at, d, { type: 'triangle', gain: g * 1.6 });
+  };
+  brass('C5', 0, 0.16); brass('C5', 0.18, 0.16); brass('C5', 0.36, 0.16);
+  brass('C5', 0.54, 0.5); brass('A4', 1.08, 0.5); brass('B4', 1.62, 0.5);
+  brass('C5', 2.16, 0.22); brass('B4', 2.4, 0.16); brass('C5', 2.58, 1.6, 0.11);
+  ['E5', 'G5', 'C6'].forEach(n => note(N[n], 2.58, 1.6, { type: 'triangle', gain: 0.1 }));
+  [2.7, 2.85, 3.0, 3.15, 3.3].forEach((at, i) => note(N.C6 * (1 + (i % 3) * 0.25), at, 0.3, { type: 'sine', gain: 0.06 }));
+}
+
 // ── Wheel timing ──────────────────────────────────────────────────────────────
 
 /** CSS cubic-bezier(x1, y1, x2, y2) as a function of time progress 0–1. */

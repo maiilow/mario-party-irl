@@ -7,7 +7,8 @@ import { BowserWheelOverlay } from '../BowserWheel';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import LobbyDisplay from './LobbyDisplay';
-import SoundCues from './SoundCues';
+import SoundCues, { useCue } from './SoundCues';
+import { playBonusLand, playWinner } from '@/lib/sound';
 import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -438,6 +439,9 @@ function Overview({ state }: { state: GameState }) {
   const rising = final.status === 'playing' && ft >= sortAt && ft < crownAt + 1000;
   const crowned = finished && ft >= crownAt ? finalWinners(state).map(p => p.id) : [];
   const finalStage: 'none' | 'suspense' | 'crowned' = !state.winnerRevealedAt ? 'none' : ft >= crownAt ? 'crowned' : 'suspense';
+  // Sounds: a small chime as each bonus Star lands (if anyone won it), a fanfare as the crown drops
+  useCue(fly && reveal.glowing && (reveal.award?.winners.length ?? 0) > 0, playBonusLand);
+  useCue(finalStage === 'crowned', playWinner);
   useSlidingCards(secret ? 'secret' : 'ranking', rising);
   // Ranked cards rise in one after another, last place first (the winner last)
   const riseStyle = (rank: number): React.CSSProperties | undefined => rising
