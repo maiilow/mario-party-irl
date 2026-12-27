@@ -299,8 +299,8 @@ function QuizOverlay({ state }: { state: GameState }) {
   const a = state.players[step.attackerId];
   const d = state.players[step.defenderId];
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-10" style={{ background: 'rgba(10,16,32,0.92)' }}>
-      <div className="flex items-center gap-4 text-3xl font-black">
+    <div className={`fixed inset-0 z-40 flex flex-col items-center justify-center p-10 ${quiz.answer ? 'gap-4' : 'gap-6'}`} style={{ background: 'rgba(10,16,32,0.92)' }}>
+      <div className="flex items-center gap-4 text-3xl font-black shrink-0">
         <Avatar player={a} size={56} /> {a.realName}
         <span style={{ color: '#c94dab' }}>VS</span>
         {d.realName} <Avatar player={d} size={56} />
@@ -316,10 +316,13 @@ function QuizOverlay({ state }: { state: GameState }) {
       ) : (
         // After the reveal the full photo (if sent) replaces the zoomed-in one.
         // eslint-disable-next-line @next/next/no-img-element -- served by our own API, only once shown in a battle
-        <img key={quiz.answer && quiz.hasFull ? 'full' : 'zoomed'}
-          src={quiz.answer && quiz.hasFull ? `/api/quiz/photo/${quiz.id}?full=1` : `/api/quiz/photo/${quiz.id}`}
-          alt="Who is it?" className="cc-pop rounded-2xl object-contain"
-          style={{ maxHeight: '58vh', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
+        // The photo gets whatever height is left, so the names, answer and guesses always fit.
+        <div className="relative w-full flex-1 min-h-0">
+          <img key={quiz.answer && quiz.hasFull ? 'full' : 'zoomed'}
+            src={quiz.answer && quiz.hasFull ? `/api/quiz/photo/${quiz.id}?full=1` : `/api/quiz/photo/${quiz.id}`}
+            alt="Who is it?" className="cc-pop absolute inset-0 m-auto rounded-2xl"
+            style={{ maxHeight: 'min(100%, 58vh)', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
+        </div>
       )}
       {quiz.answer
         ? <div key="answer" className="cc-pop text-6xl font-black" style={{ color: '#d4a93e' }}>It’s {quiz.answer}!</div>
