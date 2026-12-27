@@ -554,7 +554,7 @@ function Overview({ state }: { state: GameState }) {
               {/* Top 3 */}
               {top3.length > 0 && (
                 // the final ranking leaves room above for the winner's gold ring
-                <div className={`grid grid-cols-3 mb-4 ${finished ? 'mt-8 gap-10' : 'gap-4'}`}>
+                <div className={`grid grid-cols-3 ${finished ? 'mt-8 mb-10 gap-10' : 'mb-4 gap-4'}`}>
                   {top3.map((p, i) => (
                     <div key={p.id} className="h-full" style={riseStyle(i + 1)}>
                       <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished}
