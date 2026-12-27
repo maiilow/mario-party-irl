@@ -435,16 +435,16 @@ function Overview({ state }: { state: GameState }) {
                 style={{ background: '#2d3f7a', outline: '3px solid #d4a93e' }}>
                 {/* Title on top, the description gets the full width below */}
                 <div className="flex items-center gap-5">
-                  <span className="text-5xl shrink-0">🎉</span>
+                  <span className="text-[2.7rem] shrink-0">🎉</span>
                   <div className="min-w-0">
-                    <div className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
+                    <div className="text-[0.79rem] font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
                       Minigame · round {state.round}{game && <span className="text-white/50"> · {game.format}</span>}
                     </div>
-                    <div className="text-[1.9rem] font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
+                    <div className="text-[1.71rem] font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
                   </div>
                 </div>
                 {game?.howItWorks && (
-                  <div className="mt-4 pt-4 text-[1.2rem] font-semibold text-white/85 leading-snug"
+                  <div className="mt-4 pt-4 text-[1.08rem] font-semibold text-white/85 leading-snug"
                     style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     {game.howItWorks}
                   </div>
@@ -453,7 +453,7 @@ function Overview({ state }: { state: GameState }) {
                   <div className="mt-4 pt-4 flex items-center gap-6" style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     <div className="flex flex-wrap gap-2 flex-1 min-w-0">
                       {letters.categories.map(c => (
-                        <span key={c} className="px-3 py-1 rounded-full text-lg font-black" style={{ background: '#1b2745' }}>{c}</span>
+                        <span key={c} className="px-3 py-1 rounded-full text-[1.01rem] font-black" style={{ background: '#1b2745' }}>{c}</span>
                       ))}
                     </div>
                     <div className="flex gap-3 shrink-0">
@@ -462,7 +462,7 @@ function Overview({ state }: { state: GameState }) {
                         const latest = l && i === (state.minigameLetters?.length ?? 0) - 1;
                         return (
                           <div key={i} className="text-center">
-                            <div className="text-xs font-black uppercase text-white/50">Round {i + 1}</div>
+                            <div className="text-[0.675rem] font-black uppercase text-white/50">Round {i + 1}</div>
                             <div key={l ?? 'none'} className={`${l ? 'cc-pop' : ''} w-20 h-20 rounded-2xl flex items-center justify-center text-6xl font-black`}
                               style={{ background: latest ? '#d4a93e' : '#1b2745', color: latest ? '#1b2745' : l ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)' }}>
                               {l ?? '?'}
