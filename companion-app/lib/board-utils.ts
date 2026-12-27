@@ -1,6 +1,6 @@
 import { getSpace as boardSpace, isBoardPosition, previousSpaces, stepsBetween, type Space } from './board';
 import type { SpaceType } from './game.types';
-import { BOWSER_WHEEL, CONFIG } from './game.config';
+import { BOWSER_WHEEL, CONFIG, LANDING_COINS_SPACES } from './game.config';
 
 export { positionName, previousSpaces, starSpotOf, starNodeId, stepsBetween } from './board';
 
@@ -81,6 +81,7 @@ export const SPACE_DESC: Record<SpaceType, string> = {
 
 /** What a space does in this round (Bowser sleeps until round bowserSleepRounds, then the wheel spins). */
 export function spaceDesc(type: SpaceType, round: number): string {
+  if ((LANDING_COINS_SPACES as readonly string[]).includes(type)) return `${SPACE_DESC[type]} Then +${CONFIG.landingCoins} coins.`;
   if (type !== 'bowser') return SPACE_DESC[type];
   return round <= CONFIG.bowserSleepRounds
     ? `Bowser is asleep: lose ${CONFIG.bowserSleepCost} coins.`

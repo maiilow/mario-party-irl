@@ -166,6 +166,8 @@ export interface GameState {
   // From CONFIG.sameSpaceBattleFromRound: the space the current player landed on with their own roll,
   // checked for other players once everything from the space is done. Cleared when the turn moves on.
   sameSpaceCheck?: number;
+  // The current player landed on a LANDING_COINS_SPACES space: +landingCoins once the move is all done.
+  landingCoins?: boolean;
   // The last Bowser wheel spin (from round bowserSleepRounds + 1): the TV spins to eventId.
   bowserSpin?: { playerId: string; eventId: BowserEventId; at: number };
   // Rules starting this round (RULE_CHANGES), announced until the host closes it or the first move.

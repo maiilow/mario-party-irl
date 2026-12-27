@@ -29,6 +29,7 @@ import {
   MINIGAME_LETTERS,
   MINIGAME_TEAMS,
   RULE_CHANGES,
+  LANDING_COINS_SPACES,
   type TeamSpec,
   teamName,
   MINIGAMES,
@@ -164,7 +165,7 @@ export function initialStore(): GameStore {
 // ─── Turn management ─────────────────────────────────────────────────────────
 
 function advanceTurn(state: GameState): GameState {
-  state = { ...state, bonusSteps: 0, sameSpaceCheck: undefined };
+  state = { ...state, bonusSteps: 0, sameSpaceCheck: undefined, landingCoins: undefined };
   const next = (state.turnIndex + 1) % state.turnOrder.length;
   const isLastPlayerInRound = state.turnIndex === state.turnOrder.length - 1;
 
@@ -527,6 +528,18 @@ function processQueue(state: GameState, rng: () => number): GameState {
     }
   }
 
+  // Last of all: the coins for landing on a gift, Lucky, event, VS, shop or Star space
+  if (state.landingCoins && state.phase === 'playing') {
+    const playerId = currentPlayerId(state);
+    state = { ...state, landingCoins: undefined };
+    if (isActive(state, playerId)) {
+      // Its own popup step, after the space's result
+      state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length, starSpot: state.starSpot }] };
+      state = addCoins(state, playerId, CONFIG.landingCoins);
+      state = addLog(state, logEntry(playerId, `+${CONFIG.landingCoins} coins for landing`, CONFIG.landingCoins));
+    }
+  }
+
   // Queue is empty — advance turn unless we're not in playing phase
   if (state.phase === 'playing') {
     state = advanceTurn(state);
@@ -725,6 +738,7 @@ function handleEnterSpace(
 
   state = { ...state, pendingQueue: queue };
   if (state.round >= CONFIG.sameSpaceBattleFromRound) state = { ...state, sameSpaceCheck: spaceId };
+  if ((LANDING_COINS_SPACES as readonly string[]).includes(getSpace(spaceId).type)) state = { ...state, landingCoins: true };
 
   return processQueue(state, rng);
 }

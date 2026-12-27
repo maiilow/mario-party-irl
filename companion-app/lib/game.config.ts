@@ -5,6 +5,7 @@ export const CONFIG = {
   startCoins: 15,
   starPrice: 20,
   coinsGain: 3,
+  landingCoins: 3,     // landing (own roll) on a space in LANDING_COINS_SPACES: +3, after everything else that move brings
   coinsLoss: 3,
   itemLimit: 3,
   undoLimit: 30,
@@ -125,6 +126,10 @@ export const LUCKY_OUTCOMES = [
   { type: 'coins' as const, amount: 10, weight: 3 },
   { type: 'item'  as const, amount: 0,  weight: 2 },
 ] as const;
+
+// Spaces that pay CONFIG.landingCoins on top of what they do (decided 27 Dec). Blue spaces
+// already pay coinsGain; red and Bowser spaces pay nothing extra.
+export const LANDING_COINS_SPACES = ['gift', 'lucky', 'event', 'vs', 'shop', 'star'] as const;
 
 export const BOWSER_WHEEL = [
   { id: 'bowsersToll'      as const, name: "Bowser's Toll",     description: 'Lose half your coins (rounded down)', weight: 2 },

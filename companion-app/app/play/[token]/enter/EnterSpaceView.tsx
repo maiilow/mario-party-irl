@@ -197,7 +197,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             <div>
               <div className="text-lg font-black leading-tight">Star spot {digits}</div>
               <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.5)' }}>
-                {starIsHere ? `The Star is here! Buy it for ${CONFIG.starPrice} coins.` : 'No Star here right now.'}
+                {starIsHere ? `The Star is here! Buy it for ${CONFIG.starPrice} coins.` : 'No Star here right now.'} Then +{CONFIG.landingCoins} coins.
               </div>
             </div>
           ) : spaceData ? (

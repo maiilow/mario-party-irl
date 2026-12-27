@@ -122,8 +122,8 @@ describe('Star spots as steps', () => {
     let s = patch(withStarSpot(mk2(), 2), 'p1', { space: 9, coins: 30 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 });
     expect(s.current.pendingQueue).toEqual([]);
-    expect(s.current.players['p1'].coins).toBe(30);
-    expect(s.current.log[0].description).toContain('Star spot 1');
+    expect(s.current.players['p1'].coins).toBe(30 + CONFIG.landingCoins);
+    expect(s.current.log[1].description).toContain('Star spot 1');
     expect(s.current.turnOrder[s.current.turnIndex]).toBe('p2');
   });
 
@@ -395,13 +395,13 @@ describe('lucky space', () => {
   it('+5 coins outcome (rng=0 → weight-first pick)', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0));
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 5 + CONFIG.landingCoins);
   });
 
   it('+10 coins outcome (rng=0.5 → skips weight-5 bucket)', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 10 + CONFIG.landingCoins);
   });
 
   it('item outcome (rng=0.8) gives a random item', () => {
@@ -452,7 +452,7 @@ describe('event space', () => {
     expect(s.current.pendingQueue[0]).toEqual({ type: 'yoshisEgg' });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);   // nothing drawn yet
     s = crack(s, 0);                                                  // coins (weight 5 first)
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.yoshiEggCoins);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.yoshiEggCoins + CONFIG.landingCoins);
     expect(s.current.pendingQueue).toEqual([]);
   });
 
@@ -460,7 +460,7 @@ describe('event space', () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0));
     s = crack(s, 0.9);
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // unchanged
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.landingCoins); // unchanged
   });
 
   it("yoshisEgg: an item into a full bag asks for a swap", () => {
@@ -488,7 +488,7 @@ describe('event space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'booBargain', choice: 'stealCoins', targetId: 'p2' } });
     // steal = min(10, 15) = 10; p1 net = -5+10 = +5; p2 net = -10
-    expect(s.current.players['p1'].coins).toBe(20);
+    expect(s.current.players['p1'].coins).toBe(20 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(5);
   });
 
@@ -496,7 +496,7 @@ describe('event space', () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'booBargain', choice: 'skip' } });
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.landingCoins);
     expect(s.current.pendingQueue).toHaveLength(0);
   });
 
@@ -522,7 +522,7 @@ describe('event space', () => {
     expect(s.current.pendingQueue[0]).toEqual({ type: 'shootingStar' });
     expect(s.current.players['p1'].coins).toBe(15); // nothing yet
     s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
-    expect(s.current.players['p1'].coins).toBe(16); // +1 from p2 (only other player)
+    expect(s.current.players['p1'].coins).toBe(16 + CONFIG.landingCoins); // +1 from p2 (only other player)
     expect(s.current.players['p2'].coins).toBe(14);
     expect(s.current.pendingQueue).toEqual([]);
   });
@@ -532,7 +532,7 @@ describe('event space', () => {
     s = patch(s, 'p2', { coins: 0 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
     s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
-    expect(s.current.players['p1'].coins).toBe(15); // gained nothing
+    expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins); // gained nothing
     expect(s.current.players['p2'].coins).toBe(0);
   });
 
@@ -548,8 +548,8 @@ describe('event space', () => {
     s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0.5, 0, 0));
     const paid = ['p2', 'p3', 'p4'].filter(id => s.current.players[id].coins === CONFIG.startCoins - 1);
     expect(paid).toHaveLength(2);
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2);
-    expect(s.current.log[0].description).toMatch(/Shooting Star: .* pay 1 coin each \(\+2\)/);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
+    expect(s.current.log[1].description).toMatch(/Shooting Star: .* pay 1 coin each \(\+2\)/);
   });
 });
 
@@ -647,7 +647,7 @@ describe('vs space and 1 vs 1 battles', () => {
     let s = inDeathroll();
     s = dispatch(s, { type: 'answerPending', id: 'e4', playerId: 'p1', answer: { type: 'deathroll' } }, seq(0.495)); // 50
     s = dispatch(s, { type: 'answerPending', id: 'e5', playerId: 'p2', answer: { type: 'deathroll' } }, seq(0)); // 1
-    expect(s.current.players['p1'].coins).toBe(17);
+    expect(s.current.players['p1'].coins).toBe(17 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(13);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
@@ -707,7 +707,7 @@ describe('vs space and 1 vs 1 battles', () => {
     // the guesses decide, whatever winner is sent
     s = dispatch(s, { type: 'resolveVsBattle', id: 'pay', winnerId: 'p1' });
     expect(s.current.players['p2'].coins).toBe(17);
-    expect(s.current.players['p1'].coins).toBe(13);
+    expect(s.current.players['p1'].coins).toBe(13 + CONFIG.landingCoins);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
   });
@@ -729,11 +729,11 @@ describe('vs space and 1 vs 1 battles', () => {
   it('both wrong is a tie: no coins move, and undo brings the revealed battle back', () => {
     let s = guess(guess(inQuiz('zoomedPhoto', PHOTO), 'p1', 'Kevin'), 'p2', 'Khoa');
     s = payOut(dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' }));
-    expect(s.current.players['p1'].coins).toBe(15);
+    expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(15);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
-    expect(s.current.log[0].description).toMatch(/nobody guessed right/);
+    expect(s.current.log[1].description).toMatch(/nobody guessed right/);
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
   });
@@ -741,9 +741,9 @@ describe('vs space and 1 vs 1 battles', () => {
   it('both right is a tie too', () => {
     let s = guess(guess(inQuiz(), 'p1', 'Joe'), 'p2', 'Joe');
     s = payOut(dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' }));
-    expect(s.current.players['p1'].coins).toBe(15);
+    expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(15);
-    expect(s.current.log[0].description).toMatch(/both guessed right/);
+    expect(s.current.log[1].description).toMatch(/both guessed right/);
   });
 
   it('reveal without an answer, or twice, changes nothing', () => {
@@ -791,7 +791,7 @@ describe('shop space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } });
     expect(s.current.players['p1'].items).toContain('mushroom');
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - 3); // mushroom costs 3
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins - 3 + CONFIG.landingCoins); // mushroom costs 3
   });
 
   it('cannot buy when player cannot afford the item', () => {
@@ -799,7 +799,7 @@ describe('shop space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } });
     expect(s.current.players['p1'].items).not.toContain('mushroom');
-    expect(s.current.players['p1'].coins).toBe(2);
+    expect(s.current.players['p1'].coins).toBe(2 + CONFIG.landingCoins);
   });
 
   it('passing a shop en route queues a shop visit before the space effect', () => {
@@ -951,7 +951,7 @@ describe('star offer', () => {
     // Then space 12 is 'lucky', rng=0 again → coins +5
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } }, seq(0));
     expect(s.current.players['p1'].stars).toBe(1);
-    expect(s.current.players['p1'].coins).toBe(10); // 25-20+5 (lucky)
+    expect(s.current.players['p1'].coins).toBe(10 + CONFIG.landingCoins); // 25-20+5 (lucky)
     expect(s.current.starSpot).toBe(2); // moved from 1 to 2
   });
 
@@ -1306,7 +1306,8 @@ describe('changes for popups', () => {
   it('a Lucky space result is marked lucky', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
-    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: 10, lucky: true });
+    expect(changesOf(s, 'p1')[1]).toMatchObject({ coins: 10, lucky: true });
+    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: CONFIG.landingCoins, reason: `+${CONFIG.landingCoins} coins for landing` });
   });
 
   it('nothing changed → no popup; undo takes the change back', () => {
@@ -1472,7 +1473,8 @@ describe('Reverse Mushroom', () => {
 // ─── "Your event" popups ──────────────────────────────────────────────────────
 
 describe('event popups', () => {
-  const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1');
+  // The space's own popup (the +3 for landing comes after it, as its own popup)
+  const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1' && !c.reason.endsWith('for landing'));
   const land = (rng: number[]) => dispatch(patch(mk2(), 'p1', { space: 16 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(...rng));
 
   const crackEgg = (s: GameStore, rng: number) =>
@@ -1589,7 +1591,8 @@ describe('popups: one per step', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 54 });
     s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shop', itemId: 'mushroom' } }, seq(0.6, 0)); // Star Shuffle
     const mine = (s.current.changes ?? []).filter(c => c.playerId === 'p1').reverse(); // oldest first, as the phone shows them
-    expect(mine).toHaveLength(2);
+    expect(mine).toHaveLength(3); // purchase, event, then +3 for landing
+    expect(mine[2]).toMatchObject({ coins: CONFIG.landingCoins });
     expect(mine[0]).toMatchObject({ coins: -ITEMS.mushroom.price, itemsGained: ['mushroom'] });
     expect(mine[0].event).toBeUndefined();
     expect(mine[1]).toMatchObject({ event: 'Star Shuffle', coins: 0, itemsGained: [] });
@@ -1835,5 +1838,47 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     const moved = dispatch(patch(s, 'p1', { space: 1 }), { type: 'enterSpace', id: 'e', playerId: 'p1', spaceId: 2 });
     expect(moved.current.announcement).toBeUndefined();
     expect(into(3).current.announcement).toBeUndefined();
+  });
+});
+
+describe('+3 for landing (gift, Lucky, event, VS, shop, Star spot)', () => {
+  const landOn = (from: number, to: number, rng = seq(0.99)) =>
+    dispatch(patch(mk2(), 'p1', { space: from }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: to }, rng);
+
+  it('a Star spot without the Star pays +3 and ends the turn', () => {
+    const t = withStarSpot(patch(mk2(), 'p1', { space: 11 }), 3); // land on Star spot 1; the Star is on spot 3
+    const u = dispatch(t, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 });
+    expect(u.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.landingCoins);
+    expect(u.current.log[0].description).toBe(`+${CONFIG.landingCoins} coins for landing`);
+    expect(u.current.turnIndex).toBe(1);
+  });
+
+  it('red, Bowser and blue spaces pay nothing extra', () => {
+    expect(landOn(13, 14).current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.coinsLoss);       // red
+    expect(landOn(14, 15).current.players['p1'].coins).toBe(CONFIG.startCoins - CONFIG.bowserSleepCost); // Bowser, asleep
+    expect(landOn(3, 4).current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain);          // blue
+  });
+
+  it('comes after everything: the Star offer on the Star spot uses the coins from before the +3', () => {
+    let s = withStarSpot(patch(mk2(), 'p1', { space: 11, coins: CONFIG.starPrice }), 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.starPrice);
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.landingCoins);
+  });
+
+  it('a VS space pays the +3 only after the battle', () => {
+    let s = landOn(9, 10);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // waiting to pick an opponent
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2', stake: 2 } });
+    s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto', submission: { id: 'ph9', kind: 'photo' } } });
+    s = dispatch(s, { type: 'quizGuess', id: 'g', playerId: 'p1', guess: 'Joe' });
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v', answer: 'Joe' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r' });
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
+    expect(s.current.log[0].description).toBe(`+${CONFIG.landingCoins} coins for landing`);
   });
 });
