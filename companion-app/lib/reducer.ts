@@ -1249,29 +1249,23 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
 
     case 'revealQuizAnswer': {
       const step = state.pendingQueue[0];
-      if (!step || step.type !== 'vsBattle' || !step.quiz) return state;
-      if (step.quiz.answer) {
-        // Revealed before the reveal paid out by itself (older games): pay out now.
-        state = { ...state, quizResult: { ...step, at: Date.now() } };
-        return finishVsBattle(state, step, quizWinner(step), rng);
-      }
-      if (!action.answer) return state;
+      if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer || !action.answer) return state;
       const quiz: QuizShown = { ...step.quiz, answer: action.answer };
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
       const guessed = [step.attackerId, step.defenderId]
         .map(id => `${state.players[id]?.realName} guessed ${quiz.guesses?.[id] ?? 'nothing'}`);
       state = addLog(state, logEntry(null, guessed.join(', ')));
-      state = addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
-      // The reveal pays out at once; the TV shows the result for CONFIG.quizResultSeconds.
-      const done = { ...step, quiz };
-      state = { ...state, quizResult: { ...done, at: Date.now() } };
-      return finishVsBattle(state, done, quizWinner(done), rng);
+      return addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
     }
 
     case 'resolveVsBattle': {
-      // A battle the host judges. Quiz battles pay out when the answer is revealed.
+      // The host's "Pay out". Quiz battles: after the reveal, and the guesses decide (quizWinner).
       const step = state.pendingQueue[0];
-      if (!step || step.type !== 'vsBattle' || step.quiz) return state;
+      if (!step || step.type !== 'vsBattle') return state;
+      if (step.quiz) {
+        if (!step.quiz.answer) return state; // reveal the answer first
+        return finishVsBattle(state, step, quizWinner(step), rng);
+      }
       if (action.winnerId !== null && action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
       return finishVsBattle(state, step, action.winnerId, rng);
     }

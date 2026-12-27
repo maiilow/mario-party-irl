@@ -162,8 +162,6 @@ export interface GameState {
   // From CONFIG.sameSpaceBattleFromRound: the space the current player landed on with their own roll,
   // checked for other players once everything from the space is done. Cleared when the turn moves on.
   sameSpaceCheck?: number;
-  // The last quiz battle, as revealed: the TV shows its result for CONFIG.quizResultSeconds.
-  quizResult?: Extract<PendingStep, { type: 'vsBattle' }> & { at: number };
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
@@ -194,8 +192,8 @@ export type Action =
   // twoTeam → 1 for winners, 2 for losers; winnerOnly → 1 for the winner.
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
-  // null: a tie, no coins move. Quiz battles: must match quizWinner() (the guesses decide).
-  | { type: 'resolveVsBattle'; id: string; winnerId: string | null }
+  // The host's "Pay out". null: a tie, no coins move. Quiz battles ignore winnerId: the guesses decide (quizWinner).
+  | { type: 'resolveVsBattle'; id: string; winnerId?: string | null }
   // A duelist locks in who the quote or photo is about (one of GUESTS), before the reveal
   | { type: 'quizGuess'; id: string; playerId: string; guess: string }
   // answer: filled in by the server from the database, never by the host's screen

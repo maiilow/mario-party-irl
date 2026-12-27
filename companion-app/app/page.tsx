@@ -290,19 +290,10 @@ function BowserOverlay({ state }: { state: GameState }) {
   );
 }
 
-/**
- * A quiz VS battle: the quote or photo fills the TV while the players guess, and
- * after the reveal (already paid out) shows the answer and the guesses for
- * CONFIG.quizResultSeconds, then the board comes back.
- */
+/** A quiz VS battle: the quote or photo fills the TV until the host taps "Pay out". */
 function QuizOverlay({ state }: { state: GameState }) {
-  const waiting = state.pendingQueue[0];
-  const result = state.quizResult;
-  const resultLeft = useCountdown(result?.at, CONFIG.quizResultSeconds);
-  const step = waiting?.type === 'vsBattle' && waiting.quiz && state.phase === 'playing'
-    ? waiting
-    : result && resultLeft ? result : null;
-  if (!step?.quiz) return null;
+  const step = state.pendingQueue[0];
+  if (state.phase !== 'playing' || step?.type !== 'vsBattle' || !step.quiz) return null;
   const quiz = step.quiz;
   const battle = VS_BATTLES.find(b => b.id === step.battleId);
   const a = state.players[step.attackerId];

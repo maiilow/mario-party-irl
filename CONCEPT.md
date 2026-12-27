@@ -256,8 +256,8 @@ The app plays Deathroll itself. In the quiz battles both players pick their gues
 - When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
 - A photo submission has two photos: the zoomed-in one (shown while the players guess) and the full one (shown at the reveal; the server only serves it after the host has revealed the answer). Added 26 Dec; the one photo sent before that has no full photo, so the TV keeps showing the zoomed-in one at its reveal.
 - The TV shows the quote or photo full screen with the two players. Each of the two picks a name from `GUESTS` on their phone and locks it in (`quizGuess`; can't be changed). The TV and `/host` show "✓ locked in" but not the guess.
-- The host taps "Reveal the answer and pay out" (only then does the server look up who it is about). The host can reveal before both have guessed; no guess counts as wrong.
-- The reveal pays out at once: the only player who guessed right wins the stake. Both right or both wrong is a tie: no coins move (decided 27 Dec; `quizWinner`). The TV shows "It's Joe!" and both guesses with ✓ or ✗ for 7 s (`CONFIG.quizResultSeconds`, stored as `state.quizResult`), and so do the two players' phones; then the board comes back and the game moves on.
+- The host taps "Reveal the answer" (only then does the server look up who it is about). The host can reveal before both have guessed; no guess counts as wrong. The TV and both phones show "It's Joe!" and both guesses with ✓ or ✗.
+- The host then taps "Pay out" (decided 27 Dec: the host keeps control of how long the reveal stays up): the only player who guessed right wins the stake; both right or both wrong is a tie, no coins move (`quizWinner`; the host can't pick another result). The photo or quote closes and the game goes on.
 - Each submission is shown at most once per game (`QUIZ.noRepeats`, decided 26 Dec). Undo puts it back.
 - The two battles are separate: Guess the quote only draws quotes, Zoomed-in photo only draws photos.
 
