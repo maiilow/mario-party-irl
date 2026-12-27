@@ -444,7 +444,7 @@ function Overview({ state }: { state: GameState }) {
                   </div>
                 </div>
                 {game?.howItWorks && (
-                  <div className="mt-4 pt-4 text-2xl font-semibold text-white/85 leading-snug"
+                  <div className="mt-4 pt-4 text-[1.2rem] font-semibold text-white/85 leading-snug"
                     style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     {game.howItWorks}
                   </div>
