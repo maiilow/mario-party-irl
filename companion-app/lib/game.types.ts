@@ -187,7 +187,7 @@ export type Action =
   // twoTeam → 1 for winners, 2 for losers; winnerOnly → 1 for the winner.
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
-  | { type: 'resolveVsBattle'; id: string; winnerId: string }
+  | { type: 'resolveVsBattle'; id: string; winnerId: string | null } // null: a tie, nobody guessed right, no coins move
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }

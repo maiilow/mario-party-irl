@@ -253,7 +253,7 @@ The app plays Deathroll itself. For the quiz battles the host runs the quiz and 
 **Quiz submissions (`/submit`, decided 26 Dec):** before the party every guest can send any number of quotes/descriptions and zoomed-in photos, each with who sent it and who it is about (both picked from the guest list), about anyone, themselves too. Nobody can see them, not even the host (who plays): the `quiz_submissions` table and the private `quiz-photos` bucket are closed to the public key; only the server reads them.
 - When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
 - A photo submission has two photos: the zoomed-in one (shown while the players guess) and the full one (shown at the reveal; the server only serves it after the host has revealed the answer). Added 26 Dec; the one photo sent before that has no full photo, so the TV keeps showing the zoomed-in one at its reveal.
-- The TV shows the quote or photo full screen with the two players. The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!"), then taps the winner.
+- The TV shows the quote or photo full screen with the two players. The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!"), then taps the winner, or "Nobody got it" when neither guessed right: a tie, no coins move (added 27 Dec).
 - Each submission is shown at most once per game (`QUIZ.noRepeats`, decided 26 Dec). Undo puts it back.
 - The two battles are separate: Guess the quote only draws quotes, Zoomed-in photo only draws photos.
 

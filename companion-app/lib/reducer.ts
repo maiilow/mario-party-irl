@@ -1202,6 +1202,14 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle') return state;
       if (step.quiz && !step.quiz.answer) return state; // reveal the answer first
+      if (action.winnerId === null) {
+        // Neither guessed right: a tie, both keep their stake.
+        const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
+        state = dequeueFirst(state);
+        const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
+        state = addLog(state, logEntry(null, `${battle.name}: nobody guessed right. ${names} tie and keep their coins`));
+        return processQueue(state, rng);
+      }
       if (action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
       const loserId = action.winnerId === step.attackerId ? step.defenderId : step.attackerId;
       const battle = VS_BATTLES.find(b => b.id === step.battleId)!;

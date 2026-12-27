@@ -696,6 +696,22 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(1);
   });
 
+  it('a quiz battle can end in a tie: nobody guessed right, no coins move', () => {
+    let s = inQuiz('zoomedPhoto', PHOTO);
+    const before = { p1: s.current.players['p1'].coins, p2: s.current.players['p2'].coins };
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' }); // answer first
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
+    expect(s.current.players['p1'].coins).toBe(before.p1);
+    expect(s.current.players['p2'].coins).toBe(before.p2);
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.turnIndex).toBe(1);
+    expect(s.current.log[0].description).toMatch(/nobody guessed right/);
+    s = dispatch(s, { type: 'undo', id: 'u1' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
+  });
+
   it('reveal without an answer, or twice, changes nothing', () => {
     let s = inQuiz();
     expect(dispatch(s, { type: 'revealQuizAnswer', id: 'v0' }).current.pendingQueue[0]).not.toHaveProperty('quiz.answer');

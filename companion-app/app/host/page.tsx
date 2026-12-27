@@ -121,6 +121,14 @@ function VsBattleCard({ state, busy, run }: {
           </button>
         ))}
       </div>
+      <button
+        disabled={busy || (!!quiz && !quiz.answer)}
+        onClick={() => run({ type: 'resolveVsBattle', winnerId: null })}
+        className="w-full mt-2 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40"
+        style={{ background: 'rgba(255,255,255,0.12)', color: 'white' }}
+      >
+        🤝 Nobody got it: tie, both keep their coins
+      </button>
     </div>
   );
 }
