@@ -902,7 +902,7 @@ function handleAnswerPending(
 
     case 'booBargain': {
       const ans = answer as { type: 'booBargain'; choice: string; targetId?: string };
-      if (ans.targetId && !isActive(state, ans.targetId)) return state;
+      if (ans.targetId && (!isActive(state, ans.targetId) || ans.targetId === playerId)) return state;
       state = dequeueFirst(state);
       const logBefore = state.log.length;
 

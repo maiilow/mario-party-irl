@@ -492,6 +492,44 @@ describe('event space', () => {
     expect(s.current.players['p2'].coins).toBe(5);
   });
 
+  // Boo's Bargain Star deal (confirmed 27 Dec): pay booBargainStarCost, take one Star from a player who has one.
+  const landOnBoo = (s: GameStore) => dispatch(patch(s, 'p1', { space: 16 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
+  const stealStar = (s: GameStore, targetId = 'p2') =>
+    dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'booBargain', choice: 'stealStar', targetId } });
+
+  it("boosBargain: steal a Star pays the cost and moves one Star", () => {
+    let s = patch(patch(mk2(), 'p1', { coins: 40 }), 'p2', { stars: 2 });
+    s = stealStar(landOnBoo(s));
+    expect(s.current.players['p1'].coins).toBe(40 - CONFIG.booBargainStarCost + CONFIG.landingCoins);
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.players['p2'].stars).toBe(1);
+    expect(s.current.stats?.['p2']?.starsLost).toBe(1); // counts for the Unlucky Star
+    expect(s.current.pendingQueue).toHaveLength(0);
+  });
+
+  it("boosBargain: no Star deal without enough coins or from a player with no Star", () => {
+    let poor = patch(patch(mk2(), 'p1', { coins: CONFIG.booBargainStarCost - 1 }), 'p2', { stars: 1 });
+    poor = stealStar(landOnBoo(poor));
+    expect(poor.current.players['p1'].stars).toBe(0);
+    expect(poor.current.players['p2'].stars).toBe(1);
+    let empty = patch(mk2(), 'p1', { coins: 40 });
+    empty = stealStar(landOnBoo(empty));
+    expect(empty.current.players['p1'].coins).toBe(40 + CONFIG.landingCoins); // nothing paid
+    expect(empty.current.players['p1'].stars).toBe(0);
+  });
+
+  it("boosBargain: you can't steal from yourself", () => {
+    const s = landOnBoo(patch(mk2(), 'p1', { coins: 40, stars: 1 }));
+    expect(stealStar(s, 'p1')).toBe(s);
+  });
+
+  it("boosBargain: undo gives the Star back", () => {
+    const before = landOnBoo(patch(patch(mk2(), 'p1', { coins: 40 }), 'p2', { stars: 1 }));
+    const after = dispatch(stealStar(before), { type: 'undo', id: 'u1' });
+    expect(after.current.players['p2'].stars).toBe(1);
+    expect(after.current.players['p1'].coins).toBe(before.current.players['p1'].coins);
+  });
+
   it("boosBargain: skip leaves coins unchanged", () => {
     let s = patch(mk2(), 'p1', { space: 16 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.3));
