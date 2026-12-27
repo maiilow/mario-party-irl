@@ -133,7 +133,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - As the player types, the top section live-previews the space colour, type name and description
 - Numbers outside 1–60 cannot be confirmed; "Confirm" dispatches `enterSpace`
 - ⭐ key: switches to Star spot entry (⭐ + 1–4)
-- Tabs at the bottom (27 Dec): **Me** (back to the player page), **Enter space** (the numpad) and **Board** (the same board view as the player page, `BoardTab.tsx`). Switching to Board and back keeps the typed number
+- Tabs at the bottom (27 Dec): **Enter space** (the numpad) and **Board** (the same board view as the player page, `BoardTab.tsx`). Switching to Board and back keeps the typed number. No Me tab: "‹ Back" at the top is the one way out
 
 ### `/host` — Host dashboard
 - Behind the host PIN (`/login`, then a cookie); host actions are checked by that cookie (scripts may still send `pin` in the body)

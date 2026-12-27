@@ -18,22 +18,22 @@ const MOVE_ITEMS: Array<{ id: ItemId; extra: number; label: string }> = [
   { id: 'goldenMushroom', extra: CONFIG.goldenRoll, label: '2 throws' },
 ];
 
-/** Tabs at the bottom, like the player page: Me (leave), the numpad, the board. */
+/** Tabs at the bottom: the numpad and the board (‹ Back at the top leaves the page). */
 type View = 'enter' | 'board';
-function Tabs({ view, onMe, onView }: { view: View; onMe: () => void; onView: (v: View) => void }) {
-  const tabs: Array<[View | 'me', string, string]> = [['me', '🏠', 'Me'], ['enter', '🔢', 'Enter space'], ['board', '🗺️', 'Board']];
+function Tabs({ view, onView }: { view: View; onView: (v: View) => void }) {
+  const tabs: Array<[View, string, string]> = [['enter', '🔢', 'Enter space'], ['board', '🗺️', 'Board']];
   return (
     <nav className="shrink-0 flex"
       style={{ background: '#0f1830', borderTop: '1px solid rgba(255,255,255,0.08)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {tabs.map(([key, icon, label]) => {
         const active = view === key;
         return (
-          <button key={key} onClick={() => key === 'me' ? onMe() : onView(key)}
+          <button key={key} onClick={() => onView(key)}
             className="flex-1 flex flex-col items-center gap-0.5 pt-2.5 pb-2 relative"
             style={{ color: active ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
             <span className="text-xl leading-none">{icon}</span>
             <span className="text-xs font-black">{label}</span>
-            {active && <span className="absolute top-0 inset-x-8 h-0.5 rounded-full" style={{ background: '#d4a93e' }} />}
+            {active && <span className="absolute top-0 inset-x-10 h-0.5 rounded-full" style={{ background: '#d4a93e' }} />}
           </button>
         );
       })}
@@ -173,7 +173,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     }
   }
 
-  const tabs = <Tabs view={view} onView={setView} onMe={() => leave(() => router.push(`/play/${token}`))} />;
+  const tabs = <Tabs view={view} onView={setView} />;
 
   if (view === 'board') {
     return (
