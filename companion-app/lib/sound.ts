@@ -107,11 +107,10 @@ export function playStarMoved() {
   note(N.G5, 0.45, 0.9, { type: 'sine', gain: 0.12 });
 }
 
-/** A minigame was drawn: a bright little jingle. */
+/** A minigame was drawn: one small ding. */
 export function playMinigame() {
-  const tune: Array<[string, number, number]> = [['G4', 0, 0.12], ['C5', 0.12, 0.12], ['E5', 0.24, 0.12], ['G5', 0.36, 0.18], ['E5', 0.56, 0.1], ['G5', 0.68, 0.45]];
-  tune.forEach(([n, at, d]) => note(N[n], at, d + 0.08, { type: 'square', gain: 0.12 }));
-  note(N.C4, 0.68, 0.5, { gain: 0.2 });
+  note(N.E6, 0, 0.45, { type: 'sine', gain: 0.22 });
+  note(N.E6 * 2, 0, 0.25, { type: 'sine', gain: 0.05 });
 }
 
 /** A Stadt Land Fluss letter was drawn: one ding. */
