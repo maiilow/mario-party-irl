@@ -564,7 +564,7 @@ function Overview({ state }: { state: GameState }) {
                 </div>
               )}
               {/* Rest */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {rest.map((p, i) => (
                   <div key={p.id} style={riseStyle(i + 4)}>
                     <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} />
