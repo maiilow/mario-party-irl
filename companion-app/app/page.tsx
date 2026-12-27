@@ -472,6 +472,22 @@ function Overview({ state }: { state: GameState }) {
                     {game.howItWorks}
                   </div>
                 )}
+                {game && state.minigameTeams && (
+                  <div className="mt-4 pt-4 grid gap-3" style={{ borderTop: '2px solid rgba(255,255,255,0.12)', gridTemplateColumns: `repeat(${Math.min(state.minigameTeams.length, 5)}, minmax(0, 1fr))` }}>
+                    {state.minigameTeams.map((team, i) => (
+                      <div key={team.join()} className="cc-pop rounded-xl px-3 py-2" style={{ background: '#1b2745' }}>
+                        <div className="text-[0.675rem] font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>Team {i + 1}</div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
+                          {team.map(id => state.players[id] && (
+                            <div key={id} className="flex items-center gap-1.5 font-bold whitespace-nowrap">
+                              <Avatar player={state.players[id]} size={24} />{state.players[id].realName}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {letters && (
                   <div className="mt-4 pt-4 flex items-center gap-6" style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     <div className="flex flex-wrap gap-2 flex-1 min-w-0">

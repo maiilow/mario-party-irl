@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore, quizWinner, removeProblem } from '../reducer';
+import { bonusWinners, dispatch, drawTeams, itemProblem, moveProblem, initialStore, quizWinner, removeProblem } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -1727,5 +1727,58 @@ describe('same-space battles (from CONFIG.sameSpaceBattleFromRound)', () => {
     expect(s.current.players['p1'].space).toBe(3);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.sameSpaceCheck).toBeUndefined();
+  });
+});
+
+describe('minigame teams', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+  const sizes = (t: string[][]) => t.map(x => x.length).sort();
+
+  it('two teams: everyone in exactly one, sizes differ by at most 1', () => {
+    for (const n of [7, 8, 9, 10]) {
+      const t = drawTeams(ids(n), { count: 2 }, Math.random);
+      expect(t).toHaveLength(2);
+      expect(t.flat().sort()).toEqual(ids(n).sort());
+      expect(Math.abs(t[0].length - t[1].length)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('pairs: teams of 2, an odd player makes one team of 3', () => {
+    expect(sizes(drawTeams(ids(10), { size: 2 }, Math.random))).toEqual([2, 2, 2, 2, 2]);
+    expect(sizes(drawTeams(ids(8), { size: 2 }, Math.random))).toEqual([2, 2, 2, 2]);
+    const t = drawTeams(ids(9), { size: 2 }, Math.random);
+    expect(sizes(t)).toEqual([2, 2, 2, 3]);
+    expect(t.flat().sort()).toEqual(ids(9).sort());
+  });
+
+  function inMinigame(): GameStore {
+    let s = initialStore();
+    for (const [i, c] of ['Mario', 'Luigi', 'Peach', 'Yoshi'].entries()) {
+      s = dispatch(s, { type: 'join', id: `j${i}`, playerId: `p${i + 1}`, character: c, realName: `N${i}`, color: '#E63946' });
+    }
+    s = dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3', 'p4'] }, () => 0);
+    return withPhase(s, 'minigame');
+  }
+  const cupFlip = MINIGAMES.findIndex(g => g.id === 'cupFlip');
+  const solo = MINIGAMES.findIndex(g => g.id === 'krillion');
+  const pick = (i: number) => () => (i + 0.5) / MINIGAMES.length; // draws MINIGAMES[i] first
+
+  it('drawing a team game draws teams (not players who went home); a solo game has none; next round clears them', () => {
+    let s = dispatch(inMinigame(), { type: 'removePlayer', id: 'rm', playerId: 'p4' });
+    s = withPhase(s, 'minigame');
+    s = dispatch(s, { type: 'drawMinigame', id: 'd1' }, pick(cupFlip));
+    expect(s.current.minigameId).toBe('cupFlip');
+    expect(s.current.minigameTeams?.flat().sort()).toEqual(['p1', 'p2', 'p3']);
+    expect(s.current.log[0].description).toMatch(/^Team 1: .* · Team 2: /);
+    s = dispatch(s, { type: 'drawTeams', id: 'd2' });
+    expect(s.current.minigameTeams).toHaveLength(2);
+    s = dispatch(s, { type: 'nextRound', id: 'n1' });
+    expect(s.current.minigameTeams).toBeUndefined();
+
+    let t = dispatch(inMinigame(), { type: 'drawMinigame', id: 'd1' }, pick(solo));
+    expect(t.current.minigameId).toBe('krillion');
+    expect(t.current.minigameTeams).toBeUndefined();
+    t = dispatch(t, { type: 'drawTeams', id: 'd2' });
+    expect(t.current.minigameTeams).toBeUndefined();
   });
 });

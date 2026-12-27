@@ -328,6 +328,8 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Dodelido | Solo | — | Dodelido card game | Ranked |
 | 0.1 second song quiz | Solo | Played on musicquizly.com: 10 songs, each for 0.1 seconds; guess the title and artist. Most right answers wins; ties go to whoever was fastest | Speaker or TV with sound | Ranked |
 
+**Teams (added 27 Dec):** when the host draws a team game, the app draws random teams from the players still in the game (`MINIGAME_TEAMS` in the config; logged, undoable). Cup flip, Cup blow and Puzzle relay: 2 teams, sizes differ by at most 1. Candle and plate and Bottle reach: pairs. **OPEN:** with an odd number of players for pairs, one pair becomes a team of 3 (default). The TV banner shows the teams, each phone shows "You are in team N" with the teammates, and `/host` lists them with "🔀 New teams" (draws again). In the payout panel a dragged player's whole team moves with them.
+
 Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 9 (10 players), so every dodger loses 1 for each person caught.
 
 ---

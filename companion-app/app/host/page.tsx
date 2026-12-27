@@ -253,9 +253,22 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
 
   const inZone = (key: string) => players.filter(p => (zoneOf[p.id] ?? POOL) === key);
 
+  // Team games: a player's teammates move with them (one place per team)
+  const teamOf = (id: string) => (gameId === state.minigameId && zones.every(z => z.max !== 1)
+    ? state.minigameTeams?.find(t => t.includes(id)) : undefined) ?? [id];
+
   function drop(playerId: string, key: string) {
     const zone = zones.find(z => z.key === key);
     if (!zone) return;
+    const mates = teamOf(playerId).filter(id => players.some(p => p.id === id));
+    if (mates.length > 1) {
+      setZoneOf(prev => {
+        const next = { ...prev };
+        for (const id of mates) { if (key === POOL) delete next[id]; else next[id] = key; }
+        return next;
+      });
+      return;
+    }
     setZoneOf(prev => {
       const next = { ...prev };
       // A zone that holds one player: the one already there goes back to the pool.
@@ -332,6 +345,22 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
           <div className="font-black text-lg leading-tight">{drawn.name}</div>
           {drawn.howItWorks && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{drawn.howItWorks}</p>}
           {drawn.materials.length > 0 && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.materials.map((m: Material) => `${m.item} (${m.amount})`).join(', ')}</p>}
+          {state.minigameTeams && (
+            <div className="mt-2 flex flex-col gap-1">
+              {state.minigameTeams.map((team, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+                  <span className="font-black" style={{ color: '#d4a93e' }}>Team {i + 1}:</span>
+                  {team.map(id => state.players[id] && (
+                    <span key={id} className="flex items-center gap-1"><Avatar player={state.players[id]} size={16} />{state.players[id].realName}</span>
+                  ))}
+                </div>
+              ))}
+              <button disabled={busy} onClick={() => { run({ type: 'drawTeams' }); reset(); }}
+                className="self-start mt-1 px-3 py-1.5 rounded-lg text-xs font-black disabled:opacity-40" style={{ background: '#1b2745' }}>
+                🔀 New teams
+              </button>
+            </div>
+          )}
           {letterSpec && (
             <div className="mt-2">
               <p className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.7)' }}>Categories: {letterSpec.categories.join(', ')}</p>
@@ -372,7 +401,7 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
         {MINIGAMES.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
       <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.5)' }}>
-        Drag names into place.{game.payout === 'ranked' ? ' Team members share a place.' : ''}
+        Drag names into place.{gameId === state.minigameId && state.minigameTeams ? ' A team moves together.' : game.payout === 'ranked' ? ' Team members share a place.' : ''}
       </p>
 
       <div className="flex flex-col gap-2">

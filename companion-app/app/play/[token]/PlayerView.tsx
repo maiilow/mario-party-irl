@@ -521,6 +521,22 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
                   <div className="text-xs font-bold" style={{ color: '#d4a93e' }}>{game.format}</div>
                   <div className="font-black text-xl leading-tight">{game.name}</div>
                   {game.howItWorks && <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{game.howItWorks}</div>}
+                  {(() => {
+                    const teams = state.minigameTeams;
+                    const i = teams?.findIndex(t => t.includes(playerId)) ?? -1;
+                    if (!teams || i < 0) return null;
+                    const mates = teams[i].filter(id => id !== playerId).map(id => state.players[id]).filter(Boolean);
+                    return (
+                      <div className="mt-3 rounded-xl px-3 py-2" style={{ background: '#1b2745' }}>
+                        <div className="text-xs font-black uppercase" style={{ color: '#d4a93e' }}>You are in team {i + 1}</div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                          {mates.map(p => (
+                            <span key={p.id} className="flex items-center gap-1.5 font-bold"><PlayerAvatar player={p} size={22} />{p.realName}</span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })()}

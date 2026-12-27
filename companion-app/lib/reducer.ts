@@ -27,6 +27,8 @@ import {
   MINIGAME_PAYOUTS,
   LETTERS,
   MINIGAME_LETTERS,
+  MINIGAME_TEAMS,
+  type TeamSpec,
   MINIGAMES,
   QUIZ,
   TWO_TEAM_PAYOUTS,
@@ -540,6 +542,38 @@ function finishVsBattle(state: GameState, step: Extract<PendingStep, { type: 'vs
     state = payStake(state, winnerId, loserId, step.stake, battle.name);
   }
   return processQueue(state, rng);
+}
+
+/**
+ * Random teams for this round's minigame (MINIGAME_TEAMS), from the players still
+ * in the game. { count }: sizes differ by at most 1. { size }: with players left
+ * over, the first teams get one extra each.
+ */
+export function drawTeams(ids: string[], spec: TeamSpec, rng: () => number): string[][] {
+  const pool = [...ids];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const count = Math.max(1, Math.min(pool.length, 'count' in spec ? spec.count : Math.floor(pool.length / spec.size)));
+  const teams: string[][] = Array.from({ length: count }, () => []);
+  if ('count' in spec) {
+    pool.forEach((id, i) => teams[i % count].push(id));
+  } else {
+    // Full teams first; anyone left over joins a team (the first ones), one each.
+    const full = count * spec.size;
+    pool.forEach((id, i) => teams[i < full ? Math.floor(i / spec.size) : (i - full) % count].push(id));
+  }
+  return teams;
+}
+
+function withTeams(state: GameState, rng: () => number): GameState {
+  const spec = state.minigameId ? MINIGAME_TEAMS[state.minigameId] : undefined;
+  if (!spec) return state;
+  const teams = drawTeams(state.turnOrder.filter(id => isActive(state, id)), spec, rng);
+  state = { ...state, minigameTeams: teams };
+  const text = teams.map((t, i) => `Team ${i + 1}: ${t.map(id => state.players[id].realName).join(', ')}`).join(' · ');
+  return addLog(state, logEntry(null, text));
 }
 
 // ─── Enter space ──────────────────────────────────────────────────────────────
@@ -1201,9 +1235,14 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const pool = MINIGAMES.filter(g => !played.includes(g.id));
       if (pool.length === 0) return state;
       const game = pool[Math.floor(rng() * pool.length)];
-      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [] };
-      return addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [], minigameTeams: undefined };
+      state = addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+      return withTeams(state, rng);
     }
+
+    case 'drawTeams':
+      if (state.phase !== 'minigame' || !state.minigameId || !MINIGAME_TEAMS[state.minigameId]) return state;
+      return withTeams(state, rng);
 
     case 'drawLetter': {
       // Letter games: a random starting letter per round, never one already drawn.
@@ -1276,7 +1315,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (nextRound > CONFIG.rounds) {
         return addLog({ ...state, phase: 'finished' }, logEntry(null, 'Game over! Time for the bonus Stars'));
       }
-      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [] };
+      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined };
     }
 
     case 'skipTurn': {

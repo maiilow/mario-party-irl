@@ -152,6 +152,8 @@ export interface GameState {
   minigameId?: MinigameId | null;   // this round's drawn minigame (cleared on nextRound)
   playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
   minigameLetters?: string[];
+  // Team games (MINIGAME_TEAMS): the drawn teams, as player ids. Cleared on nextRound.
+  minigameTeams?: string[][];
   playedChallenges?: BowserChallengeId[]; // Bowser's Challenges drawn so far this game       // letter games (Stadt Land Fluss): letters drawn so far this minigame
   log: LogEntry[];
   processedActionIds: string[];
@@ -199,6 +201,7 @@ export type Action =
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
+  | { type: 'drawTeams'; id: string } // the host draws the teams again
   | { type: 'drawLetter'; id: string }
   | { type: 'startBowserTimer'; id: string }
   | { type: 'resolveBowserChallenge'; id: string; won: boolean }
