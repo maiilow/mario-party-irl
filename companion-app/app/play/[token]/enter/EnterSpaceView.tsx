@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-utils';
+import { getSpace, SPACE_LABEL, SPACE_COLOR, spaceDesc } from '@/lib/board-utils';
 import { newActionId } from '@/lib/actionId';
 import { starNodeId, starSpotOf } from '@/lib/board-utils';
 import { rememberState, useGameState } from '@/lib/useGameState';
@@ -204,7 +204,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             <div>
               <div className="text-lg font-black leading-tight">{SPACE_LABEL[spaceData.type]}</div>
               <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.5)' }}>
-                {SPACE_DESC[spaceData.type]}
+                {spaceDesc(spaceData.type, state?.round ?? 1)}
               </div>
             </div>
           ) : digits ? (

@@ -1,6 +1,6 @@
 import { getSpace as boardSpace, isBoardPosition, previousSpaces, stepsBetween, type Space } from './board';
 import type { SpaceType } from './game.types';
-import { CONFIG } from './game.config';
+import { BOWSER_WHEEL, CONFIG } from './game.config';
 
 export { positionName, previousSpaces, starSpotOf, starNodeId, stepsBetween } from './board';
 
@@ -68,8 +68,8 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
 };
 
 export const SPACE_DESC: Record<SpaceType, string> = {
-  coins:     `Gain ${3} coins.`,
-  loseCoins: `Lose ${3} coins.`,
+  coins:     `Gain ${CONFIG.coinsGain} coins.`,
+  loseCoins: `Lose ${CONFIG.coinsLoss} coins.`,
   event:     'Draw an event card.',
   lucky:     'Spin the lucky wheel — coins or an item.',
   gift:      'Receive a random item.',
@@ -78,3 +78,11 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   bowser:    `Rounds 1–${CONFIG.bowserSleepRounds}: Bowser sleeps, −${CONFIG.bowserSleepCost} coins. From round ${CONFIG.bowserSleepRounds + 1}: spin the Bowser wheel.`,
   star:      'Buy the Star if it is here.',
 };
+
+/** What a space does in this round (Bowser sleeps until round bowserSleepRounds, then the wheel spins). */
+export function spaceDesc(type: SpaceType, round: number): string {
+  if (type !== 'bowser') return SPACE_DESC[type];
+  return round <= CONFIG.bowserSleepRounds
+    ? `Bowser is asleep: lose ${CONFIG.bowserSleepCost} coins.`
+    : `Bowser is awake: the Bowser wheel spins. ${BOWSER_WHEEL.map(e => e.name).join(', ')}.`;
+}
