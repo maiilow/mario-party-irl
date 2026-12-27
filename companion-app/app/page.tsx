@@ -34,9 +34,9 @@ function Crowned({ player, size, crowned }: { player: Player; size: number; crow
 /** The bonus Stars a player has won, as small badges. */
 function BonusBadges({ names, starFor, compact }: { names: string[]; starFor?: string; compact?: boolean }) {
   return (
-    <div className={`flex flex-wrap gap-1 ${compact ? 'min-h-[20px]' : 'justify-center gap-1.5 min-h-[28px]'}`} data-star-for={starFor}>
+    <div className={`flex flex-wrap gap-1 ${compact ? 'min-h-[24px]' : 'justify-center gap-1.5 min-h-[28px]'}`} data-star-for={starFor}>
       {names.map(n => (
-        <span key={n} className={`cc-pop rounded-full font-black ${compact ? 'px-2 py-0.5 text-[0.65rem]' : 'px-2.5 py-1 text-xs'}`}
+        <span key={n} className={`cc-pop rounded-full font-black ${compact ? 'px-2 py-1 text-[0.7rem]' : 'px-2.5 py-1 text-xs'}`}
           style={{ background: 'rgba(212,169,62,0.18)', color: '#f3cf6a' }}>
           ⭐ {n}
         </span>
@@ -124,13 +124,13 @@ function SecretCard({ player, badges, glow, showStats }: {
 }) {
   // Compact, so every player fits on the TV: photo left, name and numbers right, badges below
   return (
-    <div className={`cc-card flex flex-col gap-1.5 px-3 py-2.5 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card flex flex-col gap-2 px-3.5 py-3.5 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
       style={{ background: '#2d3f7a' }}>
-      <div className="flex items-center gap-2.5 min-w-0">
-        <Avatar player={player} size={36} />
+      <div className="flex items-center gap-3 min-w-0">
+        <Avatar player={player} size={46} />
         <div className="min-w-0">
-          <div className="font-black text-base leading-tight truncate">{player.realName}{player.left && <WentHome />}</div>
-          <div className="flex gap-3 h-5 items-center">
+          <div className="font-black text-lg leading-tight truncate">{player.realName}{player.left && <WentHome />}</div>
+          <div className="flex gap-3 h-6 items-center">
             {showStats && (
               <div className="flex gap-3 cc-pop">
                 <StatBadge icon="⭐" value={player.stars} />
