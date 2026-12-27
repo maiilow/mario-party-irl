@@ -1792,3 +1792,15 @@ describe('minigame teams', () => {
     expect(t.current.minigameTeams).toBeUndefined();
   });
 });
+
+describe('order of a move', () => {
+  it('passing the Star and landing on red: the Star offer comes first, with the coins from before the red space', () => {
+    let s = withStarSpot(patch(mk2(), 'p1', { space: 25, coins: CONFIG.starPrice + 1 }), 2); // Star spot 2 lies between 26 and 27 (red)
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 27 });
+    expect(s.current.pendingQueue.map(p => p.type)).toEqual(['starOffer', 'applySpace']);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.starPrice + 1);
+    s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
+    expect(s.current.players['p1'].stars).toBe(1);
+    expect(s.current.players['p1'].coins).toBe(Math.max(0, 1 - CONFIG.coinsLoss));
+  });
+});
