@@ -113,6 +113,11 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - One small card per guest (`GUESTS`, 5 × 2): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
 - "Scan to join" QR code beside the cards, pointing at `/` on this site (drawn in the browser with `qrcode.react`); hidden once all 10 have joined
 
+### `/display` — Sound (27 Dec)
+- Synthesised in the browser (Web Audio, `lib/sound.ts`): no sound files, nothing borrowed
+- Plays for the big moments only: the Star moves, a minigame is drawn (a ding for each Stadt Land Fluss letter), the round 5 / round 8 announcement, the Bowser wheel (a click per slice edge, slowing with the wheel, then a sting when it stops), a quiz answer revealed. Never for what is already on screen when the page opens (`app/display/SoundCues.tsx`)
+- Off until someone taps "🔇 Tap for sound" in the bottom-right corner (browsers need a tap); the TV remembers it, but after a reload the browser may need the tap again ("Tap to turn sound back on"). Once on it shows a faint 🔊 that turns it off. Loudness `CONFIG.tvSoundVolume`, plus the TV's own volume
+
 ### `/display` — Overview (TV screen, during the game)
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
 - Top 3 get larger featured cards; ranks 4–11 in a compact two-column grid

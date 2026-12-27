@@ -7,6 +7,7 @@ import { BowserWheelOverlay } from '../BowserWheel';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import LobbyDisplay from './LobbyDisplay';
+import SoundCues from './SoundCues';
 import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -655,7 +656,7 @@ export default function OverviewPage() {
     );
   }
 
-  if (state.phase === 'lobby') return <LobbyDisplay state={state} />;
+  if (state.phase === 'lobby') return <><LobbyDisplay state={state} /><SoundCues state={state} /></>;
 
   return (
     <>
@@ -665,6 +666,7 @@ export default function OverviewPage() {
       <AnnouncementOverlay state={state} />
       <BowserWheelOverlay state={state} />
       <StarMovedOverlay state={state} />
+      <SoundCues state={state} />
       {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
     </>
   );

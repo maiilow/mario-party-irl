@@ -8,11 +8,13 @@ import { BOWSER_WHEEL, CONFIG } from '@/lib/game.config';
 import type { GameState } from '@/lib/game.types';
 import { PlayerAvatar } from './PlayerAvatar';
 import { serverNow } from '@/lib/serverClock';
+import { playBowserResult, playWheelClicks, wheelClickTimes } from '@/lib/sound';
 
 const SPIN_MS = CONFIG.bowserWheelSpinSeconds * 1000;
 const SHOW_MS = SPIN_MS + CONFIG.bowserWheelResultSeconds * 1000;
 const COLORS = ['#7a1f2b', '#3b2a6b', '#a3471c', '#24324f', '#8a2a5c', '#4a3a12'];
 const R = 230; // wheel radius in SVG units
+const EASING: [number, number, number, number] = [0.12, 0.8, 0.2, 1];
 
 /** Each outcome's slice of the wheel, in degrees clockwise from the top. */
 const SLICES = (() => {
@@ -62,6 +64,14 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
     const f = requestAnimationFrame(() => setRotation(final));
     return () => cancelAnimationFrame(f);
   }, [final]);
+  // Sound (if the TV has it on): a click as each slice edge passes the pointer, then a sting when it stops.
+  // Only for a spin still turning when the wheel appears.
+  useEffect(() => {
+    if (!duration) return;
+    playWheelClicks(wheelClickTimes(final, duration, SLICES.map(sl => sl.start), EASING));
+    playBowserResult(duration / 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per spin (the component is keyed by it)
+  }, []);
 
   const stopped = elapsed >= SPIN_MS;
   const player = state.players[spin.playerId];
@@ -77,7 +87,7 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
       <div className="relative shrink-0" style={{ width: '56vh', height: '56vh' }}>
         <svg viewBox={`${-R - 12} ${-R - 12} ${2 * R + 24} ${2 * R + 24}`} className="w-full h-full">
           <circle r={R + 8} fill="#d4a93e" />
-          <g style={{ transform: `rotate(${rotation}deg)`, transition: duration ? `transform ${duration}ms cubic-bezier(0.12, 0.8, 0.2, 1)` : undefined }}>
+          <g style={{ transform: `rotate(${rotation}deg)`, transition: duration ? `transform ${duration}ms cubic-bezier(${EASING.join(', ')})` : undefined }}>
             {SLICES.map(s => {
               const [tx, ty] = point(s.start + s.size / 2, R * 0.6);
               return (
