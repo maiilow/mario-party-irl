@@ -103,8 +103,9 @@ Costume idea: one accessory in the character's colour is enough. Players pick ch
 Before the game starts (`lobby`), `/` is the join screen: players pick a free character, type their name and land on their own `/play/<token>` page. The phone remembers the link, so reopening `/` shows "Open my page". Once the game has started, `/` sends a phone straight to its own page, or to `/rejoin` if it has no link for this game. The host sets the turn order and starts the game on `/host` (which links to the TV screen).
 
 ### `/display` — Lobby (TV screen, before the game)
-- "Race to Midnight", "Join on your phone: <this site's address>" and "N of 10 joined"
-- One card per guest (`GUESTS`, 5 × 2): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
+- Fits one screen (no scrolling). Title on one line with "N of 10 joined" beside it; underneath, small: "Join on your phone: scan the code or open <this site's address>"
+- One small card per guest (`GUESTS`, 5 × 2): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
+- "Scan to join" QR code beside the cards, pointing at `/` on this site (drawn in the browser with `qrcode.react`); hidden once all 10 have joined
 
 ### `/display` — Overview (TV screen, during the game)
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒

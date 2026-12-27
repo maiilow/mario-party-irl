@@ -1,15 +1,17 @@
 'use client';
 // The TV (`/display`) before the game starts: who has joined so far, and where
-// to join. Nothing to tap here; guests join on their phones at `/`.
+// to join (a QR code and the address). Nothing to tap here; guests join on
+// their phones at `/`. Sized to fit one screen without scrolling.
 import { useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { GUESTS } from '@/lib/game.config';
 import { Avatar, PlayerAvatar } from '../PlayerAvatar';
 import type { GameState } from '@/lib/game.types';
 
 export default function LobbyDisplay({ state }: { state: GameState }) {
-  // The address guests type on their phone: this site's own host, without /display.
-  const [joinAt, setJoinAt] = useState('');
-  useEffect(() => setJoinAt(window.location.host), []);
+  // Where guests join: this site's own address, without /display.
+  const [site, setSite] = useState<{ host: string; url: string } | null>(null);
+  useEffect(() => setSite({ host: window.location.host, url: `${window.location.origin}/` }), []);
 
   const players = Object.values(state.players);
   const byName = new Map(players.map(p => [p.realName, p]));
@@ -17,39 +19,48 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
   const everyone = joined >= GUESTS.length;
 
   return (
-    <div className="min-h-screen flex flex-col px-16 py-12" style={{ background: '#1b2745' }}>
-      <div className="flex items-end justify-between gap-8 mb-10">
-        <div>
-          <h1 className="text-7xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
-          <p className="text-3xl font-bold text-white/70 mt-3">
-            {everyone ? 'Everyone is in. The game starts soon!' : 'Join on your phone:'}{' '}
-            {!everyone && joinAt && <span className="font-black text-white">{joinAt}</span>}
-          </p>
-        </div>
-        <span className="px-8 py-3 rounded-full font-black text-3xl shrink-0" style={{ background: '#0f1830', color: 'white' }}>
+    <div className="h-screen overflow-hidden flex flex-col px-12 py-8" style={{ background: '#1b2745' }}>
+      <div className="flex items-center justify-between gap-6">
+        <h1 className="text-5xl font-black whitespace-nowrap" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
+        <span className="px-6 py-2 rounded-full font-black text-2xl shrink-0" style={{ background: '#0f1830', color: 'white' }}>
           {joined} of {GUESTS.length} joined
         </span>
       </div>
+      <p className="text-lg font-bold text-white/60 mt-2">
+        {everyone ? 'Everyone is in. The game starts soon!'
+          : <>Join on your phone: scan the code or open <span className="text-white">{site?.host}</span></>}
+      </p>
 
-      <div className="flex-1 grid grid-cols-5 gap-6 content-center">
-        {GUESTS.map(g => {
-          const p = byName.get(g);
-          return (
-            <div key={g}
-              className={`cc-card flex flex-col items-center gap-3 py-7 px-4 ${p ? 'cc-pop' : ''}`}
-              style={{ background: p ? '#223060' : '#18223f', color: 'white' }}>
-              <div style={{ opacity: p ? 1 : 0.3 }}>
-                {p
-                  ? <PlayerAvatar player={p} size={150} ring={4} />
-                  : <Avatar realName={g} character={g} color="#5b6684" size={150} ring={4} />}
+      <div className="flex-1 min-h-0 flex items-center justify-center gap-10">
+        <div className="grid grid-cols-5 gap-4">
+          {GUESTS.map(g => {
+            const p = byName.get(g);
+            return (
+              <div key={g}
+                className={`cc-card w-40 flex flex-col items-center gap-1.5 py-4 px-2 ${p ? 'cc-pop' : ''}`}
+                style={{ background: p ? '#223060' : '#18223f', color: 'white' }}>
+                <div style={{ opacity: p ? 1 : 0.3 }}>
+                  {p
+                    ? <PlayerAvatar player={p} size={76} ring={3} />
+                    : <Avatar realName={g} character={g} color="#5b6684" size={76} ring={3} />}
+                </div>
+                <div className="font-black text-xl leading-tight truncate max-w-full" style={{ opacity: p ? 1 : 0.35 }}>{g}</div>
+                <div className="text-sm font-bold truncate max-w-full" style={{ opacity: p ? 0.7 : 0.3 }}>
+                  {p ? p.character : 'not joined yet'}
+                </div>
               </div>
-              <div className="font-black text-4xl leading-tight truncate max-w-full" style={{ opacity: p ? 1 : 0.35 }}>{g}</div>
-              <div className="text-2xl font-bold truncate max-w-full" style={{ opacity: p ? 0.7 : 0.3 }}>
-                {p ? p.character : 'not joined yet'}
-              </div>
+            );
+          })}
+        </div>
+
+        {!everyone && site && (
+          <div className="cc-card flex flex-col items-center gap-3 p-5 shrink-0" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+            <div className="font-black text-xl">Scan to join</div>
+            <div className="bg-white p-3 rounded-xl">
+              <QRCodeSVG value={site.url} size={200} level="M" />
             </div>
-          );
-        })}
+          </div>
+        )}
       </div>
     </div>
   );
