@@ -1882,3 +1882,25 @@ describe('+3 for landing (gift, Lucky, event, VS, shop, Star spot)', () => {
     expect(s.current.log[0].description).toBe(`+${CONFIG.landingCoins} coins for landing`);
   });
 });
+
+describe('shops closed in the last round', () => {
+  it('landing on a shop in the last round: no shop, just the coins for landing', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 50 }), CONFIG.rounds);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
+    expect(s.current.pendingQueue).toHaveLength(0);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.landingCoins);
+    expect(s.current.log[1].description).toBe('Shop 1 is closed in the last round');
+    expect(s.current.turnIndex).toBe(1);
+  });
+
+  it('passing a shop in the last round opens nothing; the round before it still does', () => {
+    const pass = (round: number) => dispatch(withRound(patch(mk2(), 'p1', { space: 50 }), round), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 52 });
+    expect(pass(CONFIG.rounds).current.pendingQueue.some(p => p.type === 'shop')).toBe(false);
+    expect(pass(CONFIG.rounds - 1).current.pendingQueue[0]).toMatchObject({ type: 'shop', shopId: 1 });
+  });
+
+  it('the last round announces it', () => {
+    const s = dispatch(withPhase(withRound(mk2(), CONFIG.rounds - 1), 'minigame'), { type: 'nextRound', id: 'n' });
+    expect(s.current.announcement?.ids).toContain('shopsClosed');
+  });
+});

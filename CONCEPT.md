@@ -204,6 +204,8 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 
 **Coins for landing (decided 27 Dec):** landing with your own roll on a gift, Lucky, event, VS, shop or Star spot pays +3 coins (`CONFIG.landingCoins`, `LANDING_COINS_SPACES`) on top of what the space does, after everything else that move brings (purchases, the space's result, battles, a same-space battle). It is its own popup ("+3 coins for landing"). Blue spaces keep their +3; red and Bowser spaces pay nothing extra.
 
+**Shops closed in the last round (decided 27 Dec):** in round 8 (`CONFIG.shopsClosedLastRound`) no shop opens, passed or landed on (landing still pays the +3); items already held can still be used. The round-8 announcement says so (`RULE_CHANGES`), and the numpad shows "Closed in the last round".
+
 ## 6. Items
 
 | Item | Price | Effect | Sold at | Gift weight |

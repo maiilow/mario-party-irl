@@ -5,6 +5,7 @@ export const CONFIG = {
   startCoins: 15,
   starPrice: 20,
   coinsGain: 3,
+  shopsClosedLastRound: true, // in the last round (rounds) no shop opens, passed or landed on: items can't be used after it
   landingCoins: 3,     // landing (own roll) on a space in LANDING_COINS_SPACES: +3, after everything else that move brings
   coinsLoss: 3,
   itemLimit: 3,
@@ -149,6 +150,8 @@ export const RULE_CHANGES = [
     text: `Land on Bowser's space (15) and the Bowser wheel spins: lose half your coins, lose a Star, Bowser Tax for everyone, Bowser Revolution, Bowser's Challenge or a Fake Gift.` },
   { id: 'sameSpaceBattle', fromRound: CONFIG.sameSpaceBattleFromRound, icon: '⚔️', title: '1 vs 1 on the same space',
     text: 'Land with your own roll on a space where someone already stands and you challenge them to a VS battle.' },
+  { id: 'shopsClosed', fromRound: CONFIG.shopsClosedLastRound ? CONFIG.rounds : Infinity, icon: '🔒', title: 'Last round: the shops are closed',
+    text: 'Items can’t be used after this round, so no shop opens, passed or landed on. Use the items you have now!' },
 ] as const;
 export type RuleChangeId = typeof RULE_CHANGES[number]['id'];
 

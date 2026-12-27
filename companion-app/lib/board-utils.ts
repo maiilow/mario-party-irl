@@ -81,6 +81,7 @@ export const SPACE_DESC: Record<SpaceType, string> = {
 
 /** What a space does in this round (Bowser sleeps until round bowserSleepRounds, then the wheel spins). */
 export function spaceDesc(type: SpaceType, round: number): string {
+  if (type === 'shop' && CONFIG.shopsClosedLastRound && round >= CONFIG.rounds) return `Closed in the last round. +${CONFIG.landingCoins} coins.`;
   if ((LANDING_COINS_SPACES as readonly string[]).includes(type)) return `${SPACE_DESC[type]} Then +${CONFIG.landingCoins} coins.`;
   if (type !== 'bowser') return SPACE_DESC[type];
   return round <= CONFIG.bowserSleepRounds

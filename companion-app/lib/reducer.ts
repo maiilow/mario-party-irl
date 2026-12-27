@@ -365,7 +365,15 @@ function applyVsSpace(state: GameState): GameState {
   return enqueue(state, { type: 'chooseVsOpponent' });
 }
 
+/** Shops open in every round but the last (CONFIG.shopsClosedLastRound). */
+export function shopsOpen(round: number): boolean {
+  return !(CONFIG.shopsClosedLastRound && round >= CONFIG.rounds);
+}
+
 function applyShopSpace(state: GameState, shopId: 1 | 2 | 3): GameState {
+  if (!shopsOpen(state.round)) {
+    return addLog(state, logEntry(currentPlayerId(state), `Shop ${shopId} is closed in the last round`));
+  }
   return enqueue(state, { type: 'shop', shopId });
 }
 
@@ -728,7 +736,7 @@ function handleEnterSpace(
   }
 
   // Check shops passed en route (not the landing space)
-  const passedShops = shopsPassedEnRoute(fromId, spaceId, maxSteps, reverse);
+  const passedShops = shopsOpen(state.round) ? shopsPassedEnRoute(fromId, spaceId, maxSteps, reverse) : [];
   for (const shopId of passedShops) {
     queue.push({ type: 'shop', shopId });
   }
