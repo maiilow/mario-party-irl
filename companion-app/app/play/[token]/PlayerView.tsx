@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { BONUS_STARS, EVENTS, ITEMS, CONFIG, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, getMinigame } from '@/lib/game.config';
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
@@ -526,6 +526,15 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
                     const i = teams?.findIndex(t => t.includes(playerId)) ?? -1;
                     if (!teams || i < 0) return null;
                     const mates = teams[i].filter(id => id !== playerId).map(id => state.players[id]).filter(Boolean);
+                    const spec = MINIGAME_TEAMS[game.id];
+                    if (spec && 'catcher' in spec) {
+                      const catcher = state.players[teams[0][0]];
+                      return (
+                        <div className="mt-3 rounded-xl px-3 py-2 font-black" style={{ background: '#1b2745', color: '#d4a93e' }}>
+                          {i === 0 ? '📸 You are the catcher!' : `🏃 You are a dodger. ${catcher?.realName ?? 'Someone'} is the catcher.`}
+                        </div>
+                      );
+                    }
                     return (
                       <div className="mt-3 rounded-xl px-3 py-2" style={{ background: '#1b2745' }}>
                         <div className="text-xs font-black uppercase" style={{ color: '#d4a93e' }}>You are in team {i + 1}</div>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   BONUS_STARS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  MINIGAME_LETTERS, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, type Material, type MinigameId,
+  MINIGAME_LETTERS, MINIGAME_TEAMS, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, teamName, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
@@ -242,14 +242,27 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
   const letterSpec = drawn ? MINIGAME_LETTERS[drawn.id] : undefined;
   const left = MINIGAMES.length - (state.playedMinigames?.length ?? 0);
   const [gameId, setGameId] = useState<MinigameId>(drawn?.id ?? MINIGAMES[0].id);
-  const [zoneOf, setZoneOf] = useState<Record<string, string>>({}); // playerId → zone key (missing = pool)
+  // The drawn catcher starts in the Catcher zone (the host can still drag someone else there)
+  const drawnCatcher = (id: MinigameId) => {
+    const spec = MINIGAME_TEAMS[id];
+    const c = id === state.minigameId && spec && 'catcher' in spec ? state.minigameTeams?.[0]?.[0] : undefined;
+    return c ? { [c]: 'catcher' } : {};
+  };
+  const [zoneOf, setZoneOf] = useState<Record<string, string>>(() => drawnCatcher(drawn?.id ?? MINIGAMES[0].id)); // playerId → zone key (missing = pool)
   const [caught, setCaught] = useState(0);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; over: string | null } | null>(null);
   const draggingId = useRef<string | null>(null);
   const game = MINIGAMES.find(g => g.id === gameId)!;
   const zones = zonesFor(game.payout);
 
-  function reset() { setZoneOf({}); setCaught(0); }
+  function reset(id: MinigameId = gameId) { setZoneOf(drawnCatcher(id)); setCaught(0); }
+  // A new draw (or New catcher) puts the drawn catcher in place
+  const teamsKey = `${state.minigameId}:${JSON.stringify(state.minigameTeams ?? null)}`;
+  const [seenTeams, setSeenTeams] = useState(teamsKey);
+  if (seenTeams !== teamsKey) {
+    setSeenTeams(teamsKey);
+    if (state.minigameId) { setGameId(state.minigameId); setZoneOf(drawnCatcher(state.minigameId)); setCaught(0); }
+  }
 
   const inZone = (key: string) => players.filter(p => (zoneOf[p.id] ?? POOL) === key);
 
@@ -349,15 +362,15 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
             <div className="mt-2 flex flex-col gap-1">
               {state.minigameTeams.map((team, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                  <span className="font-black" style={{ color: '#d4a93e' }}>Team {i + 1}:</span>
+                  <span className="font-black" style={{ color: '#d4a93e' }}>{teamName(state.minigameId, i)}:</span>
                   {team.map(id => state.players[id] && (
                     <span key={id} className="flex items-center gap-1"><Avatar player={state.players[id]} size={16} />{state.players[id].realName}</span>
                   ))}
                 </div>
               ))}
-              <button disabled={busy} onClick={() => { run({ type: 'drawTeams' }); reset(); }}
+              <button disabled={busy} onClick={() => run({ type: 'drawTeams' })}
                 className="self-start mt-1 px-3 py-1.5 rounded-lg text-xs font-black disabled:opacity-40" style={{ background: '#1b2745' }}>
-                🔀 New teams
+                🔀 {drawn && MINIGAME_TEAMS[drawn.id] && 'catcher' in MINIGAME_TEAMS[drawn.id]! ? 'New catcher' : 'New teams'}
               </button>
             </div>
           )}
@@ -394,7 +407,7 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
       <div className="font-black text-sm mb-2">Payout</div>
       <select
         value={gameId}
-        onChange={e => { setGameId(e.target.value as MinigameId); reset(); }}
+        onChange={e => { setGameId(e.target.value as MinigameId); reset(e.target.value as MinigameId); }}
         className="w-full mb-2 px-3 py-2 rounded-xl font-bold text-sm text-white"
         style={{ background: '#2d3f7a', border: 'none', outline: 'none' }}
       >
@@ -446,7 +459,7 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
       <div className="flex gap-2 mt-3">
         <button
           disabled={busy || placed === 0}
-          onClick={reset}
+          onClick={() => reset()}
           className="cc-btn-outline px-4 py-2 text-sm font-black disabled:opacity-40"
         >
           Clear

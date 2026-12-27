@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, BOWSER_CHALLENGES, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, BOWSER_CHALLENGES, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame, teamName } from '@/lib/game.config';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
@@ -476,7 +476,7 @@ function Overview({ state }: { state: GameState }) {
                   <div className="mt-4 pt-4 grid gap-3" style={{ borderTop: '2px solid rgba(255,255,255,0.12)', gridTemplateColumns: `repeat(${Math.min(state.minigameTeams.length, 5)}, minmax(0, 1fr))` }}>
                     {state.minigameTeams.map((team, i) => (
                       <div key={team.join()} className="cc-pop rounded-xl px-3 py-2" style={{ background: '#1b2745' }}>
-                        <div className="text-[0.675rem] font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>Team {i + 1}</div>
+                        <div className="text-[0.675rem] font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>{teamName(game.id, i)}</div>
                         <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {team.map(id => state.players[id] && (
                             <div key={id} className="flex items-center gap-1.5 font-bold whitespace-nowrap">

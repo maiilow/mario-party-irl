@@ -29,6 +29,7 @@ import {
   MINIGAME_LETTERS,
   MINIGAME_TEAMS,
   type TeamSpec,
+  teamName,
   MINIGAMES,
   QUIZ,
   TWO_TEAM_PAYOUTS,
@@ -555,6 +556,7 @@ export function drawTeams(ids: string[], spec: TeamSpec, rng: () => number): str
     const j = Math.floor(rng() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
+  if ('catcher' in spec) return pool.length ? [[pool[0]], pool.slice(1)] : [];
   const count = Math.max(1, Math.min(pool.length, 'count' in spec ? spec.count : Math.floor(pool.length / spec.size)));
   const teams: string[][] = Array.from({ length: count }, () => []);
   if ('count' in spec) {
@@ -572,7 +574,7 @@ function withTeams(state: GameState, rng: () => number): GameState {
   if (!spec) return state;
   const teams = drawTeams(state.turnOrder.filter(id => isActive(state, id)), spec, rng);
   state = { ...state, minigameTeams: teams };
-  const text = teams.map((t, i) => `Team ${i + 1}: ${t.map(id => state.players[id].realName).join(', ')}`).join(' · ');
+  const text = teams.map((t, i) => `${teamName(state.minigameId, i)}: ${t.map(id => state.players[id].realName).join(', ')}`).join(' · ');
   return addLog(state, logEntry(null, text));
 }
 

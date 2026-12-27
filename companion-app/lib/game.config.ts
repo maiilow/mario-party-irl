@@ -217,15 +217,24 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 // Team games: the app draws random teams from the players still in the game when
 // the minigame is drawn (the host can draw again). count: that many teams, sizes
 // differ by at most 1. size: teams of that size; OPEN (default): with an odd number
-// of players for pairs, one team gets the extra player.
-export type TeamSpec = { count: number } | { size: number };
+// of players for pairs, one team gets the extra player. catcher: one random catcher
+// (the first "team") against everyone else.
+export type TeamSpec = { count: number } | { size: number } | { catcher: true };
 export const MINIGAME_TEAMS: Partial<Record<MinigameId, TeamSpec>> = {
   cupFlip: { count: 2 },
   cupBlow: { count: 2 },
   puzzleRelay: { count: 2 },
   candlePlate: { size: 2 },
   bottleReach: { size: 2 },
+  dontGetCaught: { catcher: true },
 };
+
+/** What the screens call team i of this round's minigame. */
+export function teamName(gameId: MinigameId | null | undefined, i: number): string {
+  const spec = gameId ? MINIGAME_TEAMS[gameId] : undefined;
+  if (spec && 'catcher' in spec) return i === 0 ? 'Catcher' : 'Dodgers';
+  return `Team ${i + 1}`;
+}
 
 export function getMinigame(id: string | null | undefined) {
   return MINIGAMES.find(g => g.id === id) ?? null;

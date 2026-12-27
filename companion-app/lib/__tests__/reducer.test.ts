@@ -1751,6 +1751,12 @@ describe('minigame teams', () => {
     expect(t.flat().sort()).toEqual(ids(9).sort());
   });
 
+  it('catcher: one random catcher against everyone else', () => {
+    const t = drawTeams(ids(8), { catcher: true }, Math.random);
+    expect(t.map(x => x.length)).toEqual([1, 7]);
+    expect(t.flat().sort()).toEqual(ids(8).sort());
+  });
+
   function inMinigame(): GameStore {
     let s = initialStore();
     for (const [i, c] of ['Mario', 'Luigi', 'Peach', 'Yoshi'].entries()) {
@@ -1774,6 +1780,10 @@ describe('minigame teams', () => {
     expect(s.current.minigameTeams).toHaveLength(2);
     s = dispatch(s, { type: 'nextRound', id: 'n1' });
     expect(s.current.minigameTeams).toBeUndefined();
+
+    const c = dispatch(inMinigame(), { type: 'drawMinigame', id: 'd1' }, pick(MINIGAMES.findIndex(g => g.id === 'dontGetCaught')));
+    expect(c.current.minigameTeams?.map(x => x.length)).toEqual([1, 3]);
+    expect(c.current.log[0].description).toMatch(/^Catcher: .* · Dodgers: /);
 
     let t = dispatch(inMinigame(), { type: 'drawMinigame', id: 'd1' }, pick(solo));
     expect(t.current.minigameId).toBe('krillion');
