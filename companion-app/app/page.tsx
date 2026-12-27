@@ -32,11 +32,11 @@ function Crowned({ player, size, crowned }: { player: Player; size: number; crow
 }
 
 /** The bonus Stars a player has won, as small badges. */
-function BonusBadges({ names, starFor }: { names: string[]; starFor?: string }) {
+function BonusBadges({ names, starFor, compact }: { names: string[]; starFor?: string; compact?: boolean }) {
   return (
-    <div className="flex flex-wrap justify-center gap-1.5 min-h-[28px]" data-star-for={starFor}>
+    <div className={`flex flex-wrap gap-1 ${compact ? 'min-h-[20px]' : 'justify-center gap-1.5 min-h-[28px]'}`} data-star-for={starFor}>
       {names.map(n => (
-        <span key={n} className="cc-pop px-2.5 py-1 rounded-full text-xs font-black"
+        <span key={n} className={`cc-pop rounded-full font-black ${compact ? 'px-2 py-0.5 text-[0.65rem]' : 'px-2.5 py-1 text-xs'}`}
           style={{ background: 'rgba(212,169,62,0.18)', color: '#f3cf6a' }}>
           ⭐ {n}
         </span>
@@ -122,21 +122,26 @@ function FeaturedCard({ player, rank, glow, crowned, badges }: {
 function SecretCard({ player, badges, glow, showStats }: {
   player: Player; badges: string[]; glow?: boolean; showStats: boolean;
 }) {
+  // Compact, so every player fits on the TV: photo left, name and numbers right, badges below
   return (
-    <div className={`cc-card flex flex-col items-center gap-1.5 px-3 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card flex flex-col gap-1.5 px-3 py-2.5 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
       style={{ background: '#2d3f7a' }}>
-      <Avatar player={player} size={40} />
-      <div className="font-black text-base text-center leading-tight">{player.realName}{player.left && <WentHome />}</div>
-      <BonusBadges names={badges} starFor={player.id} />
-      <div className="flex gap-4 h-6 items-center">
-        {showStats && (
-          <div className="flex gap-4 cc-pop">
-            <StatBadge icon="⭐" value={player.stars} />
-            <StatBadge icon="🪙" value={player.coins} />
-            <ItemIcons player={player} />
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Avatar player={player} size={36} />
+        <div className="min-w-0">
+          <div className="font-black text-base leading-tight truncate">{player.realName}{player.left && <WentHome />}</div>
+          <div className="flex gap-3 h-5 items-center">
+            {showStats && (
+              <div className="flex gap-3 cc-pop">
+                <StatBadge icon="⭐" value={player.stars} />
+                <StatBadge icon="🪙" value={player.coins} />
+                <ItemIcons player={player} />
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
+      <BonusBadges names={badges} starFor={player.id} compact />
     </div>
   );
 }
@@ -159,9 +164,9 @@ function FinishedBanner({ state, pending, finalStage }: {
   const def = latest && BONUS_STARS.find(b => b.id === latest.id);
 
   // min height: the banner never changes size, so the board below never jumps
-  const box = 'cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6 min-h-[132px]';
+  const box = 'cc-card cc-pop mb-3 px-5 py-4 flex items-center gap-5 min-h-[106px]';
   const style = { background: '#2d3f7a', outline: '3px solid #d4a93e' };
-  const label = 'text-sm font-black uppercase tracking-wide';
+  const label = 'text-[0.7rem] font-black uppercase tracking-wide';
 
   if (finalStage !== 'none') {
     const winners = finalWinners(state);
@@ -169,17 +174,17 @@ function FinishedBanner({ state, pending, finalStage }: {
     const crowned = finalStage === 'crowned';
     return (
       <div key="final" className={box} style={style}>
-        <span key={crowned ? 'cup' : 'drum'} className="text-6xl shrink-0 cc-fade-in">{crowned ? '🏆' : '🥁'}</span>
+        <span key={crowned ? 'cup' : 'drum'} className="text-[3rem] shrink-0 cc-fade-in">{crowned ? '🏆' : '🥁'}</span>
         <div key={crowned ? 'won' : 'wait'} className="flex-1 min-w-0 cc-fade-in">
           <div className={label} style={{ color: '#d4a93e' }}>
             {crowned ? (winners.length > 1 ? 'The winners' : 'The winner') : 'The final result'}
           </div>
-          <div className="text-4xl font-black leading-tight">
+          <div className="text-[1.8rem] font-black leading-tight">
             {crowned ? winners.map(p => p.realName).join(' & ') : 'And the winner is…'}
           </div>
-          {crowned && top && <div className="text-lg font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
+          {crowned && top && <div className="text-[0.9rem] font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
         </div>
-        {crowned && <div className="flex -space-x-3 cc-fade-in">{winners.map(p => <Avatar key={p.id} player={p} size={64} />)}</div>}
+        {crowned && <div className="flex -space-x-3 cc-fade-in">{winners.map(p => <Avatar key={p.id} player={p} size={51} />)}</div>}
       </div>
     );
   }
@@ -189,11 +194,11 @@ function FinishedBanner({ state, pending, finalStage }: {
       // Same key as the result below: when the Star lands only the text changes,
       // the banner doesn't pop in again (that made the board jump)
       <div key={latest.id} className={box} style={style}>
-        <span className="text-5xl shrink-0">⭐</span>
+        <span className="text-[2.4rem] shrink-0">⭐</span>
         <div className="flex-1 min-w-0">
           <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
-          <div className="text-3xl font-black leading-tight">{def.name}</div>
-          <div className="text-xl font-bold text-white/60 mt-1">Who gets it…?</div>
+          <div className="text-[1.5rem] font-black leading-tight">{def.name}</div>
+          <div className="text-base font-bold text-white/60 mt-1">Who gets it…?</div>
         </div>
       </div>
     );
@@ -202,25 +207,25 @@ function FinishedBanner({ state, pending, finalStage }: {
     const ws = latest.winners.map(id => state.players[id]).filter(Boolean);
     return (
       <div key={latest.id} className={box} style={style}>
-        <span className="text-5xl shrink-0">⭐</span>
+        <span className="text-[2.4rem] shrink-0">⭐</span>
         <div className="flex-1 min-w-0">
           <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
-          <div className="text-3xl font-black leading-tight">{def.name}</div>
-          <div className="text-xl font-bold text-white/80 mt-1">
+          <div className="text-[1.5rem] font-black leading-tight">{def.name}</div>
+          <div className="text-base font-bold text-white/80 mt-1">
             {ws.length ? `${ws.map(p => p.realName).join(' & ')} · ${latest.score} ${def.unit}` : 'Nobody qualified'}
           </div>
         </div>
-        <div className="flex -space-x-3">{ws.map(p => <Avatar key={p.id} player={p} size={56} />)}</div>
+        <div className="flex -space-x-3">{ws.map(p => <Avatar key={p.id} player={p} size={45} />)}</div>
       </div>
     );
   }
   return (
     <div key="over" className={box} style={style}>
-      <span className="text-5xl shrink-0">🏁</span>
+      <span className="text-[2.4rem] shrink-0">🏁</span>
       <div>
         <div className={label} style={{ color: '#d4a93e' }}>Game over</div>
-        <div className="text-3xl font-black leading-tight">Time for the bonus Stars!</div>
-        <div className="text-lg font-bold text-white/60 mt-1">{BONUS_STARS.map(b => b.name).join(' · ')}</div>
+        <div className="text-[1.5rem] font-black leading-tight">Time for the bonus Stars!</div>
+        <div className="text-[0.9rem] font-bold text-white/60 mt-1">{BONUS_STARS.map(b => b.name).join(' · ')}</div>
       </div>
     </div>
   );
