@@ -10,7 +10,6 @@ import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
 import { starSpotOf } from '@/lib/board-utils';
 import { quizWinner } from '@/lib/reducer';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -495,15 +494,7 @@ function BonusStarsPanel({ state, busy, run }: {
 }) {
   const shown = state.bonusAwards ?? [];
   const next = BONUS_STARS[shown.length];
-  // The next reveal unlocks as soon as the Star has landed on the TV
-  const racingUntil = (shown[shown.length - 1]?.at ?? 0) + BONUS_REVEAL_MS;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (racingUntil <= now) return;
-    const t = setTimeout(() => setNow(Date.now()), racingUntil - now + 50);
-    return () => clearTimeout(t);
-  }, [racingUntil, now]);
-  const racing = racingUntil > now;
+  // No waiting for the TV: the host decides when the next reveal comes
   const ranking = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
   const top = ranking[0];
   const winners = top ? ranking.filter(p => p.stars === top.stars && p.coins === top.coins) : [];
@@ -528,11 +519,11 @@ function BonusStarsPanel({ state, busy, run }: {
       {next ? (
         <>
           <button
-            disabled={busy || racing}
+            disabled={busy}
             onClick={() => run({ type: 'revealBonusStar' })}
             className="cc-btn w-full py-3 font-black disabled:opacity-40"
           >
-            {racing ? 'Star on its way…' : `Reveal ${next.name}`}
+            Reveal {next.name}
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
             {next.description}. {shown.length + 1} of {BONUS_STARS.length}.
@@ -541,11 +532,11 @@ function BonusStarsPanel({ state, busy, run }: {
       ) : !state.winnerRevealedAt ? (
         <>
           <button
-            disabled={busy || racing}
+            disabled={busy}
             onClick={() => run({ type: 'revealWinner' })}
             className="cc-btn w-full py-3 font-black disabled:opacity-40"
           >
-            {racing ? 'Star on its way…' : '👑 Reveal the winner'}
+            👑 Reveal the winner
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
             The TV shows everyone&apos;s Stars and coins again, card by card, then crowns the winner.

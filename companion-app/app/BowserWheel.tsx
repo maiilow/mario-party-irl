@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { BOWSER_WHEEL, CONFIG } from '@/lib/game.config';
 import type { GameState } from '@/lib/game.types';
 import { PlayerAvatar } from './PlayerAvatar';
+import { serverNow } from '@/lib/serverClock';
 
 const SPIN_MS = CONFIG.bowserWheelSpinSeconds * 1000;
 const SHOW_MS = SPIN_MS + CONFIG.bowserWheelResultSeconds * 1000;
@@ -38,10 +39,10 @@ function slicePath(start: number, size: number) {
 
 export function BowserWheelOverlay({ state }: { state: GameState }) {
   const spin = state.bowserSpin;
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     if (!spin) return;
-    const t = setInterval(() => setNow(Date.now()), 200);
+    const t = setInterval(() => setNow(serverNow()), 200);
     return () => clearInterval(t);
   }, [spin]);
   if (!spin || now - spin.at >= SHOW_MS || now < spin.at - 5000) return null;

@@ -7,6 +7,7 @@ import type { BonusAward, GameState } from '@/lib/game.types';
 import {
   BONUS_RESULT_MS, BONUS_REVEAL_MS, FLY_FINAL_MS, FLY_HOP_MS, FLY_HOPS, FLY_INTRO_MS, flyDecoys,
 } from '@/lib/bonusRace';
+import { serverNow } from '@/lib/serverClock';
 
 const TOTAL_MS = BONUS_REVEAL_MS + BONUS_RESULT_MS;
 
@@ -28,10 +29,10 @@ export type Playback = { status: 'none' | 'waiting' | 'playing' | 'done'; elapse
 export function usePlayback(key: string | null, at: number | undefined, totalMs: number): Playback {
   const [shown, setShown] = useState<{ key: string | null; at: number; past: boolean }>(() => {
     // Already over before this page opened: done. Otherwise it starts on the first tick.
-    const past = !!key && Date.now() - (at ?? 0) > totalMs;
+    const past = !!key && serverNow() - (at ?? 0) > totalMs;
     return { key: past ? key : null, at: 0, past };
   });
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const playing = useRef(false);
   const isPlaying = !!key && shown.key === key && !shown.past && now - shown.at <= totalMs;
   useEffect(() => { playing.current = isPlaying; }, [isPlaying]);
@@ -40,7 +41,7 @@ export function usePlayback(key: string | null, at: number | undefined, totalMs:
     let raf = 0;
     let last = 0;
     function tick(force = false) {
-      const t = Date.now();
+      const t = serverNow();
       // every frame while playing; otherwise a few times a second is plenty
       if (force || playing.current || t - last > 250) { last = t; setNow(t); }
       if (document.visibilityState === 'visible') {

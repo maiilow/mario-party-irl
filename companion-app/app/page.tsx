@@ -13,6 +13,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
 import { finalRanking, finalWinners } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
+import { serverNow } from '@/lib/serverClock';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
   return <PlayerAvatar player={player} size={size} />;
@@ -241,13 +242,13 @@ function StarMovedOverlay({ state }: { state: GameState }) {
   // for STAR_MOVED_MS from the moment this page is on screen (a TV tab in the
   // background shows it when it comes back).
   const [shown, setShown] = useState<{ id: string | null; at: number }>(() => ({
-    id: latest && Date.now() - latest.timestamp > STAR_MOVED_MS ? latest.id : null,
+    id: latest && serverNow() - latest.timestamp > STAR_MOVED_MS ? latest.id : null,
     at: 0,
   }));
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     function tick() {
-      const t = Date.now();
+      const t = serverNow();
       setNow(t);
       if (document.visibilityState !== 'visible') return;
       setShown(prev => (latestId && prev.id !== latestId ? { id: latestId, at: t } : prev));

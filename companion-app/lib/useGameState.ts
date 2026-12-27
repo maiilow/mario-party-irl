@@ -8,6 +8,7 @@
 //    A live update that arrives without the state (e.g. cut off) fetches it at once.
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { noteServerDate } from './serverClock';
 import type { GameState } from './game.types';
 
 // How often to re-check the server in case a live update was missed.
@@ -38,7 +39,7 @@ export function useGameState(resyncMs: number = RESYNC_MS) {
     function refetch() {
       const seenAt = live;
       fetch('/api/state', { cache: 'no-store' })
-        .then(r => r.json())
+        .then(r => { noteServerDate(r.headers.get('date')); return r.json(); })
         .then((s: GameState) => {
           if (closed) return;
           if (live === seenAt) setState(s);

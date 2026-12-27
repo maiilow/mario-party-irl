@@ -8,6 +8,7 @@ import { bonusScore } from '@/lib/reducer';
 import type { GameState, Player } from '@/lib/game.types';
 import { RACE_INTRO_MS, RACE_RESULT_MS, RACE_RUN_MS, raceKeyframes, raceProgress } from '@/lib/bonusRace';
 import { PlayerAvatar } from './PlayerAvatar';
+import { serverNow } from '@/lib/serverClock';
 
 const TOTAL_MS = RACE_INTRO_MS + RACE_RUN_MS + RACE_RESULT_MS;
 const RACERS = 3;
@@ -28,15 +29,15 @@ export default function BonusRace({ state }: { state: GameState }) {
   // A reveal from before this page opened is old news; a new one is raced from
   // the moment this page is on screen.
   const [shown, setShown] = useState<{ key: string | null; at: number }>(() => ({
-    key: award && Date.now() - (award.at ?? 0) > TOTAL_MS ? key : null,
+    key: award && serverNow() - (award.at ?? 0) > TOTAL_MS ? key : null,
     at: 0,
   }));
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     // Every screen frame (smooth movement); browsers pause this in hidden tabs
     let raf = 0;
     function tick() {
-      const t = Date.now();
+      const t = serverNow();
       setNow(t);
       if (document.visibilityState === 'visible') {
         setShown(prev => (key && prev.key !== key ? { key, at: t } : prev));

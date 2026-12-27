@@ -14,6 +14,7 @@ import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import { newActionId } from '@/lib/actionId';
 import { pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
 import { PlayerAvatar } from '../../PlayerAvatar';
+import { serverNow } from '@/lib/serverClock';
 
 
 function useCountUp(value: number, duration = 400) {
@@ -255,14 +256,14 @@ const LOSS_RED = '#c24848';
 
 function useChangePopups(state: GameState | null, playerId: string) {
   const key = `rtm-seen-changes-${playerId}`;
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => serverNow());
   const [seen, setSeen] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; }
   });
 
   // A bonus Star pops up only once the TV race is over, so the phone doesn't spoil it
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   const all = (state?.changes ?? [])
     .filter(c => c.playerId === playerId && !seen.includes(c.id) && c.timestamp > openedAt - POPUP_MAX_AGE);
   // …and a Bowser wheel result only once the TV wheel has stopped
@@ -271,7 +272,7 @@ function useChangePopups(state: GameState | null, playerId: string) {
   const heldUntil = Math.max(0, ...all.map(holdUntil));
   useEffect(() => {
     if (heldUntil <= now) return;
-    const t = setTimeout(() => setNow(Date.now()), heldUntil - now + 50);
+    const t = setTimeout(() => setNow(serverNow()), heldUntil - now + 50);
     return () => clearTimeout(t);
   }, [heldUntil, now]);
   const waiting = all.filter(c => holdUntil(c) <= now).reverse(); // oldest first
@@ -391,14 +392,14 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   const [using, setUsing] = useState<ItemId | null>(null);
   const [tab, setTab] = useState<'home' | 'board'>('home');
   // Bonus Stars count as revealed on the phone once the TV race is over
-  const [clock, setClock] = useState(() => Date.now());
+  const [clock, setClock] = useState(() => serverNow());
   const winnerShownAt = state?.winnerRevealedAt ? state.winnerRevealedAt + finalRevealMs(Object.keys(state.players).length) : 0;
   const racingUntil = Math.max(winnerShownAt, ...(state?.bonusAwards ?? []).map(a => (a.at ?? 0) + BONUS_REVEAL_MS));
   // The final place shows once the TV has crowned the winner
   const winnerShown = winnerShownAt > 0 && clock >= winnerShownAt;
   useEffect(() => {
     if (racingUntil <= clock) return;
-    const t = setTimeout(() => setClock(Date.now()), racingUntil - clock + 50);
+    const t = setTimeout(() => setClock(serverNow()), racingUntil - clock + 50);
     return () => clearTimeout(t);
   }, [racingUntil, clock]);
 
