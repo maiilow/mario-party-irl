@@ -14,6 +14,11 @@ export interface StarSpot {
   beforeSpace: number;
 }
 
+/** The space each shop is on (from board.json), e.g. { 1: 12, 2: 33, 3: 58 }. */
+export const SHOP_SPACES: Partial<Record<1 | 2 | 3, number>> = Object.fromEntries(
+  (boardJson.spaces as Space[]).filter(s => s.type === 'shop' && s.shop != null).map(s => [s.shop, s.id]),
+);
+
 // Virtual ID for the start position (not a real board space).
 export const START_ID = 0;
 

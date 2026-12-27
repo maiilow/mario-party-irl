@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_CHANGES, getMinigame } from '@/lib/game.config';
+import { ALL_ITEM_IDS, BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_CHANGES, getMinigame } from '@/lib/game.config';
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
-import { getStarSpot } from '@/lib/board';
+import { SHOP_SPACES, getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
@@ -84,6 +84,49 @@ function ItemInfo({ itemId, onClose }: { itemId: ItemId; onClose: () => void }) 
           </p>
         )}
         <button onClick={onClose} className="cc-btn w-full py-3.5 text-base">Got it</button>
+      </div>
+    </div>
+  );
+}
+
+/** Every item in the game, opened from "All items" next to Your items. */
+function AllItems({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center" style={{ background: 'rgba(10,16,32,0.75)' }} onClick={onClose}>
+      <div className="cc-pop w-full max-w-md rounded-t-3xl flex flex-col"
+        style={{ background: '#223060', maxHeight: '88dvh' }}
+        onClick={e => e.stopPropagation()}>
+        <div className="px-5 pt-5 pb-3">
+          <div className="font-black text-xl">All items</div>
+          <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.6)' }}>
+            You can carry {CONFIG.itemLimit}. Buy them at a shop you pass or land on, or win them on a gift space.
+          </div>
+        </div>
+        <div className="overflow-y-auto px-5 flex flex-col gap-2.5">
+          {ALL_ITEM_IDS.map(id => {
+            const def = ITEMS[id];
+            return (
+              <div key={id} className="cc-card p-3 flex gap-3" style={{ background: '#2d3f7a' }}>
+                <span className="text-3xl shrink-0 w-10 text-center">{ITEM_ICON[id]}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-black leading-tight">{def.name}</span>
+                    <span className="text-sm font-black shrink-0" style={{ color: '#d4a93e' }}>🪙 {def.price}</span>
+                  </div>
+                  <p className="text-sm font-semibold mt-0.5"><ItemEffect itemId={id} /></p>
+                  {ITEM_HOW[id] && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>{ITEM_HOW[id]}</p>}
+                  {id === 'superShield' && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>Works by itself: it blocks the next attack on you.</p>}
+                  <p className="text-xs font-bold mt-1" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                    {def.shops.map(n => SHOP_SPACES[n as 1 | 2 | 3] ? `Shop ${n} (space ${SHOP_SPACES[n as 1 | 2 | 3]})` : `Shop ${n}`).join(' · ')}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="px-5 pt-3" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+          <button onClick={onClose} className="cc-btn w-full py-3.5 text-base">Close</button>
+        </div>
       </div>
     </div>
   );
@@ -391,6 +434,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   const popups = useChangePopups(state, playerId);
   const [using, setUsing] = useState<ItemId | null>(null);
   const [tab, setTab] = useState<'home' | 'board'>('home');
+  const [allItems, setAllItems] = useState(false);
   // Bonus Stars count as revealed on the phone once the TV race is over
   const [clock, setClock] = useState(() => serverNow());
   const winnerShownAt = state?.winnerRevealedAt ? state.winnerRevealedAt + finalRevealMs(Object.keys(state.players).length) : 0;
@@ -623,7 +667,16 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
       {/* Items */}
       <div className="mx-5 mb-4">
-        <div className="font-black mb-3">Your items</div>
+        <div className="flex items-center justify-between mb-3">
+          <div className="font-black">Your items</div>
+          <button onClick={() => setAllItems(true)}
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black"
+            style={{ background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.8)' }}>
+            <span className="w-4 h-4 rounded-full flex items-center justify-center text-[10px]" style={{ background: 'rgba(255,255,255,0.15)' }}>i</span>
+            All items
+          </button>
+        </div>
+        {allItems && <AllItems onClose={() => setAllItems(false)} />}
         <div className="flex gap-3">
           {itemSlots.map((itemId, i) =>
             itemId
