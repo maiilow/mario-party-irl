@@ -170,23 +170,14 @@ function FinishedBanner({ state, pending, finalStage }: {
 
   // Once the winner is crowned their card says it all: no banner
   if (finalStage === 'crowned') return null;
-  if (finalStage !== 'none') {
-    const winners = finalWinners(state);
-    const top = winners[0];
-    const crowned = finalStage === 'crowned';
+  if (finalStage === 'suspense') {
     return (
       <div key="final" className={box} style={style}>
-        <span key={crowned ? 'cup' : 'drum'} className="text-[3rem] shrink-0 cc-fade-in">{crowned ? '🏆' : '🥁'}</span>
-        <div key={crowned ? 'won' : 'wait'} className="flex-1 min-w-0 cc-fade-in">
-          <div className={label} style={{ color: '#d4a93e' }}>
-            {crowned ? (winners.length > 1 ? 'The winners' : 'The winner') : 'The final result'}
-          </div>
-          <div className="text-[1.8rem] font-black leading-tight">
-            {crowned ? winners.map(p => p.realName).join(' & ') : 'And the winner is…'}
-          </div>
-          {crowned && top && <div className="text-[0.9rem] font-bold text-white/60 mt-1">⭐ {top.stars} · 🪙 {top.coins}</div>}
+        <span className="text-[3rem] shrink-0 cc-fade-in">🥁</span>
+        <div className="flex-1 min-w-0 cc-fade-in">
+          <div className={label} style={{ color: '#d4a93e' }}>The final result</div>
+          <div className="text-[1.8rem] font-black leading-tight">And the winner is…</div>
         </div>
-        {crowned && <div className="flex -space-x-3 cc-fade-in">{winners.map(p => <Avatar key={p.id} player={p} size={51} />)}</div>}
       </div>
     );
   }
