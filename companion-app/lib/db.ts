@@ -11,15 +11,20 @@ function serverClient() {
   );
 }
 
+// The current state lives in game_state (Realtime sends that row to every screen);
+// the undo history in game_history, which only the server reads. Older versions kept
+// the history inside game_state.store, which is still read as a fallback.
 export async function loadStore(): Promise<GameStore> {
-  const { data } = await serverClient()
-    .from('game_state')
-    .select('store')
-    .eq('id', 1)
-    .single();
-
-  if (!data?.store?.current) return initialStore();
-  return data.store as GameStore;
+  const db = serverClient();
+  const [stateRes, historyRes] = await Promise.all([
+    db.from('game_state').select('store').eq('id', 1).single(),
+    db.from('game_history').select('history').eq('id', 1).maybeSingle(),
+  ]);
+  const store = stateRes.data?.store as { current?: GameStore['current']; history?: GameStore['history'] } | undefined;
+  if (!store?.current) return initialStore();
+  // A history inside game_state was written by an older version (it never is now), so it is the newest
+  const history = store.history ?? (historyRes.data?.history as GameStore['history'] | undefined) ?? [];
+  return { current: store.current, history };
 }
 
 /** Only the current state, without the undo history (much smaller). */
@@ -44,9 +49,13 @@ export async function loadGameId(): Promise<string | undefined> {
 }
 
 export async function saveStore(store: GameStore): Promise<void> {
-  await serverClient()
-    .from('game_state')
-    .upsert({ id: 1, store, updated_at: new Date().toISOString() });
+  const db = serverClient();
+  const now = new Date().toISOString();
+  // History first: once game_state changes, every screen hears about it.
+  const h = await db.from('game_history').upsert({ id: 1, history: store.history, updated_at: now });
+  if (h.error) throw new Error(`Saving the undo history failed: ${h.error.message}`);
+  const s = await db.from('game_state').upsert({ id: 1, store: { current: store.current }, updated_at: now });
+  if (s.error) throw new Error(`Saving the game failed: ${s.error.message}`);
 }
 
 // A session is stored as "<gameId>:<playerId>" so a link only works in the game it was made for.

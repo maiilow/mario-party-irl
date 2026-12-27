@@ -32,3 +32,18 @@ ALTER TABLE player_sessions DISABLE ROW LEVEL SECURITY;
 -- Clients subscribe to game_state changes to stay in sync without polling.
 -- Run once; Supabase ignores duplicates.
 ALTER PUBLICATION supabase_realtime ADD TABLE game_state;
+
+-- ── Undo history (added 27 Dec) ───────────────────────────────────────────────
+-- The undo snapshots live in their own row, so Realtime (which sends the whole
+-- game_state row to every screen on every action) only carries the current state.
+-- Only the server reads it: RLS on, no policies.
+CREATE TABLE IF NOT EXISTS game_history (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  history JSONB NOT NULL DEFAULT '[]'::JSONB,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE game_history ENABLE ROW LEVEL SECURITY;
+-- Move an existing history over (once): game_state keeps only the current state.
+INSERT INTO game_history (id, history)
+SELECT 1, COALESCE(store->'history', '[]'::JSONB) FROM game_state WHERE id = 1
+ON CONFLICT (id) DO NOTHING;
