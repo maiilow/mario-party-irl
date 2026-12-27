@@ -123,10 +123,10 @@ function SecretCard({ player, badges, glow, showStats }: {
   player: Player; badges: string[]; glow?: boolean; showStats: boolean;
 }) {
   return (
-    <div className={`cc-card flex flex-col items-center gap-2 p-4 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card flex flex-col items-center gap-1.5 px-3 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}
       style={{ background: '#2d3f7a' }}>
-      <Avatar player={player} size={48} />
-      <div className="font-black text-lg text-center leading-tight">{player.realName}{player.left && <WentHome />}</div>
+      <Avatar player={player} size={40} />
+      <div className="font-black text-base text-center leading-tight">{player.realName}{player.left && <WentHome />}</div>
       <BonusBadges names={badges} starFor={player.id} />
       <div className="flex gap-4 h-6 items-center">
         {showStats && (
@@ -545,7 +545,7 @@ function Overview({ state }: { state: GameState }) {
           {finished && <FinishedBanner state={state} pending={fly && reveal.flying} finalStage={finalStage} />}
 
           {secret ? (
-            <div className="grid grid-cols-4 gap-4"
+            <div className="grid grid-cols-5 gap-3"
               style={{ opacity: secretOpacity, transform: `scale(${0.97 + 0.03 * secretOpacity})`, transformOrigin: 'top center' }}>
               {turnOrder.map(p => (
                 <SecretCard key={p.id} player={p} badges={badgesOf(p.id)} glow={glowing.includes(p.id)} showStats={statsShown(p.id)} />
@@ -577,8 +577,8 @@ function Overview({ state }: { state: GameState }) {
           )}
         </div>
 
-        {/* Right sidebar */}
-        <div className="w-64 shrink-0 flex flex-col gap-4">
+        {/* Right sidebar (not at the end: the bonus Stars and the winner get the full width) */}
+        {!finished && <div className="w-64 shrink-0 flex flex-col gap-4">
           {/* Star */}
           {state.phase !== 'finished' && <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
             <div className="flex items-center gap-3">
@@ -628,7 +628,7 @@ function Overview({ state }: { state: GameState }) {
               </div>
             </div>
           )}
-        </div>
+        </div>}
       </div>
       {fly && <StarFlyer state={state} reveal={reveal} />}
     </div>
