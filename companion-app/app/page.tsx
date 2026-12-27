@@ -71,15 +71,18 @@ function WentHome() {
 }
 
 function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: number; glow?: boolean; crowned?: boolean }) {
+  // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center gap-3 px-4 py-3 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
+    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Crowned player={player} size={36} crowned={crowned} />
-      <span className="flex-1 font-bold truncate">{player.realName}{player.left && <WentHome />}</span>
-      <div className="flex gap-3 text-sm font-bold text-white/80">
-        <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
-        <StatBadge icon="🪙" value={player.coins} />
-        <ItemIcons player={player} />
+      <div className="flex-1 min-w-0">
+        <div className="font-bold truncate leading-tight">{player.realName}{player.left && <WentHome />}</div>
+        <div className="flex items-center gap-3 mt-0.5 text-sm font-bold text-white/80">
+          <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
+          <StatBadge icon="🪙" value={player.coins} />
+          <ItemIcons player={player} />
+        </div>
       </div>
     </div>
   );
