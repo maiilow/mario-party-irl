@@ -270,7 +270,9 @@ The app plays Deathroll itself. In the quiz battles both players pick their gues
 
 In rounds 1–4 Bowser is asleep: the landing player loses 5 coins.
 
-From round 5, every landing spins the Bowser wheel:
+From round 5, every landing spins the Bowser wheel. **On the TV (added 27 Dec):** "Joe landed on Bowser!" and a wheel with the six outcomes (slices sized by chance) that spins for 6 s and stops on the result the server drew, which then shows for 4 s (`bowserWheelSpinSeconds`, `bowserWheelResultSeconds`; `app/BowserWheel.tsx`). The phones hold back the result popup until the wheel has stopped.
+
+**New rules announced (added 27 Dec):** when a round starts in which a rule from `RULE_CHANGES` begins (round 5: Bowser is awake, and 1 vs 1 on the same space, §8), the TV shows them full screen, every phone shows a card, and `/host` has "Close announcement". It also closes when the first player moves.
 
 | Event | What happens | Chance |
 |---|---|---|

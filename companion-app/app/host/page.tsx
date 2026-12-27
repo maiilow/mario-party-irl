@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   BONUS_STARS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  MINIGAME_LETTERS, MINIGAME_TEAMS, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, teamName, type Material, type MinigameId,
+  MINIGAME_LETTERS, MINIGAME_TEAMS, RULE_CHANGES, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, teamName, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
@@ -822,6 +822,17 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
           </div>
         </div>
 
+        {state.announcement && state.phase === 'playing' && (
+          <div className="cc-card p-4" style={{ outline: '2px solid #d4a93e' }}>
+            <div className="font-black mb-1">📣 New rules announced (round {state.announcement.round})</div>
+            <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              {RULE_CHANGES.filter(r => (state.announcement!.ids as readonly string[]).includes(r.id)).map(r => r.title).join(' · ')}. On the TV and every phone until you close it or the first player moves.
+            </p>
+            <button disabled={busy} onClick={() => run({ type: 'dismissAnnouncement' })} className="cc-btn w-full py-2 text-sm font-black disabled:opacity-40">
+              Close announcement
+            </button>
+          </div>
+        )}
         <VsBattleCard state={state} busy={busy} run={run} />
         <BowserChallengeCard state={state} busy={busy} run={run} />
 

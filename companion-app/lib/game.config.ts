@@ -12,6 +12,8 @@ export const CONFIG = {
   mushRoll: 3,         // extra spaces from Mushroom
   goldenRoll: 10,      // Golden Mushroom: a second throw of the die, so up to maxRoll extra spaces
   vsMinStake: 1,       // VS: the challenger picks a stake from this up to the poorer player's coins
+  bowserWheelSpinSeconds: 6,   // the TV spins the Bowser wheel this long (from round bowserSleepRounds + 1)…
+  bowserWheelResultSeconds: 4, // …then shows where it stopped this long; phones hold the result popup until then
   sameSpaceBattleFromRound: 5, // from this round on, landing (own roll) where someone stands starts a VS battle after the space
   deathrollStart: 100,
   bowserSleepRounds: 4,
@@ -134,6 +136,16 @@ export const BOWSER_WHEEL = [
 ] as const;
 
 export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
+
+// Rules that start in a later round. When that round starts, the TV, /host and every
+// phone announce them, until the host closes it or the first player moves.
+export const RULE_CHANGES = [
+  { id: 'bowserAwake', fromRound: CONFIG.bowserSleepRounds + 1, icon: '🔥', title: 'Bowser is awake!',
+    text: `Land on Bowser's space (15) and the Bowser wheel spins: lose half your coins, lose a Star, Bowser Tax for everyone, Bowser Revolution, Bowser's Challenge or a Fake Gift.` },
+  { id: 'sameSpaceBattle', fromRound: CONFIG.sameSpaceBattleFromRound, icon: '⚔️', title: '1 vs 1 on the same space',
+    text: 'Land with your own roll on a space where someone already stands and you challenge them to a VS battle.' },
+] as const;
+export type RuleChangeId = typeof RULE_CHANGES[number]['id'];
 
 // Bowser's Challenge (decided 26 Dec): the app draws one at random, never one
 // already played this game (once all are played, any can come again). The TV

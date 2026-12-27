@@ -28,6 +28,7 @@ import {
   LETTERS,
   MINIGAME_LETTERS,
   MINIGAME_TEAMS,
+  RULE_CHANGES,
   type TeamSpec,
   teamName,
   MINIGAMES,
@@ -375,7 +376,12 @@ function applyBowserSpace(state: GameState, playerId: string, rng: () => number)
   }
 
   const spin = weightedPick(BOWSER_WHEEL, rng);
-  return applyBowserEvent(state, playerId, spin.id, rng);
+  // The TV spins the wheel to this result; phones wait for it (log lines tagged bowser)
+  state = { ...state, bowserSpin: { playerId, eventId: spin.id, at: Date.now() } };
+  const before = state.log.length;
+  state = applyBowserEvent(state, playerId, spin.id, rng);
+  const added = state.log.length - before;
+  return added > 0 ? { ...state, log: [...state.log.slice(0, added).map(e => ({ ...e, bowser: true })), ...state.log.slice(added)] } : state;
 }
 
 function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEventId, rng: () => number): GameState {
@@ -684,6 +690,7 @@ function handleEnterSpace(
   if (currentPlayerId(state) !== playerId) return state;
   if (state.pendingQueue.length > 0) return state;
   if (moveProblem(state, playerId, spaceId)) return state;
+  state = { ...state, announcement: undefined }; // the first move closes the new-rules announcement
 
   const player = state.players[playerId];
   const fromId = player.space ?? START_ID;
@@ -1242,6 +1249,9 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return withTeams(state, rng);
     }
 
+    case 'dismissAnnouncement':
+      return state.announcement ? { ...state, announcement: undefined } : state;
+
     case 'drawTeams':
       if (state.phase !== 'minigame' || !state.minigameId || !MINIGAME_TEAMS[state.minigameId]) return state;
       return withTeams(state, rng);
@@ -1317,7 +1327,12 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (nextRound > CONFIG.rounds) {
         return addLog({ ...state, phase: 'finished' }, logEntry(null, 'Game over! Time for the bonus Stars'));
       }
-      return { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined };
+      state = { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined, announcement: undefined };
+      // Rules that start this round are announced on every screen
+      const starting = RULE_CHANGES.filter(r => r.fromRound === nextRound);
+      if (starting.length === 0) return state;
+      state = { ...state, announcement: { round: nextRound, ids: starting.map(r => r.id) } };
+      return addLog(state, logEntry(null, `New from round ${nextRound}: ${starting.map(r => r.title).join(' · ')}`));
     }
 
     case 'skipTurn': {
@@ -1432,6 +1447,7 @@ function stepChanges(
     const reversed = !!p.reversed && !before.reversed;
     const event = newLog.find(e => e.playerId === p.id && e.event)?.event;
     const bonusStar = newLog.find(e => e.bonusStar)?.bonusStar;
+    const bowserSpin = newLog.some(e => e.bowser);
     if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
@@ -1448,6 +1464,7 @@ function stepChanges(
       ...(event ? { event } : {}),
       ...(bonusStar && stars > 0 ? { bonusStar } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
+      ...(bowserSpin ? { bowserSpin } : {}),
     });
   }
   return found;

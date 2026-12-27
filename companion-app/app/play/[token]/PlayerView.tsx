@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
-import { BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, getMinigame } from '@/lib/game.config';
+import { BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_CHANGES, getMinigame } from '@/lib/game.config';
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
@@ -265,13 +265,16 @@ function useChangePopups(state: GameState | null, playerId: string) {
   const [now, setNow] = useState(() => Date.now());
   const all = (state?.changes ?? [])
     .filter(c => c.playerId === playerId && !seen.includes(c.id) && c.timestamp > openedAt - POPUP_MAX_AGE);
-  const heldUntil = Math.max(0, ...all.filter(c => c.bonusStar).map(c => c.timestamp + BONUS_REVEAL_MS));
+  // …and a Bowser wheel result only once the TV wheel has stopped
+  const holdUntil = (c: PlayerChange) => c.bonusStar ? c.timestamp + BONUS_REVEAL_MS
+    : c.bowserSpin ? c.timestamp + CONFIG.bowserWheelSpinSeconds * 1000 + 500 : 0;
+  const heldUntil = Math.max(0, ...all.map(holdUntil));
   useEffect(() => {
     if (heldUntil <= now) return;
     const t = setTimeout(() => setNow(Date.now()), heldUntil - now + 50);
     return () => clearTimeout(t);
   }, [heldUntil, now]);
-  const waiting = all.filter(c => !c.bonusStar || c.timestamp + BONUS_REVEAL_MS <= now).reverse(); // oldest first
+  const waiting = all.filter(c => holdUntil(c) <= now).reverse(); // oldest first
 
   function dismiss() {
     const c = waiting[0];
@@ -505,6 +508,26 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
           </div>
         );
       })()}
+
+      {/* New rules from this round, until the host closes it or the first player moves */}
+      {state.announcement && state.phase === 'playing' && (
+        <div className="mx-5 mb-4 cc-pop">
+          <div className="cc-card p-4" style={{ outline: '2px solid #d4a93e' }}>
+            <div className="font-black text-lg">New from round {state.announcement.round}!</div>
+            <div className="flex flex-col gap-2 mt-3">
+              {RULE_CHANGES.filter(r => (state.announcement!.ids as readonly string[]).includes(r.id)).map(r => (
+                <div key={r.id} className="rounded-xl p-3 flex gap-3" style={{ background: '#2d3f7a' }}>
+                  <span className="text-3xl shrink-0">{r.icon}</span>
+                  <div>
+                    <div className="font-black">{r.title}</div>
+                    <div className="text-sm font-semibold mt-0.5" style={{ color: 'rgba(255,255,255,0.7)' }}>{r.text}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Between rounds: minigame time */}
       {state.phase === 'minigame' && (

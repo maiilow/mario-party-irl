@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
-import { BONUS_STARS, BOWSER_CHALLENGES, CONFIG, ITEMS, MINIGAME_LETTERS, VS_BATTLES, getMinigame, teamName } from '@/lib/game.config';
+import { BONUS_STARS, BOWSER_CHALLENGES, CONFIG, ITEMS, MINIGAME_LETTERS, RULE_CHANGES, VS_BATTLES, getMinigame, teamName } from '@/lib/game.config';
+import { BowserWheelOverlay } from './BowserWheel';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import JoinScreen from './JoinScreen';
@@ -261,6 +262,31 @@ function StarMovedOverlay({ state }: { state: GameState }) {
         <div className="text-9xl my-4">⭐</div>
         <div className="text-6xl font-black">Star spot {latest.starMovedTo}</div>
         {latest.reason && <div className="text-2xl font-bold text-white/70 mt-3">{latest.reason}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** New rules from this round (RULE_CHANGES): full screen until the host closes it or the first player moves. */
+function AnnouncementOverlay({ state }: { state: GameState }) {
+  const a = state.announcement;
+  if (!a || state.phase !== 'playing') return null;
+  const rules = RULE_CHANGES.filter(r => (a.ids as readonly string[]).includes(r.id));
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-8 p-12" style={{ background: 'rgba(10,16,32,0.94)' }}>
+      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>Round {a.round} of {CONFIG.rounds}</div>
+      <div className="text-6xl font-black">New from now on!</div>
+      <div className="flex flex-col gap-5 w-full max-w-5xl">
+        {rules.map((r, i) => (
+          <div key={r.id} className="cc-card cc-pop flex items-center gap-8 px-10 py-7"
+            style={{ background: '#fbf1dc', color: '#1b2745', animationDelay: `${0.3 + i * 0.5}s`, animationFillMode: 'both' }}>
+            <span className="text-7xl shrink-0">{r.icon}</span>
+            <div>
+              <div className="text-4xl font-black">{r.title}</div>
+              <div className="text-2xl font-semibold mt-2 leading-snug">{r.text}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -631,6 +657,8 @@ export default function OverviewPage() {
       <Overview state={state} />
       <QuizOverlay state={state} />
       <BowserOverlay state={state} />
+      <AnnouncementOverlay state={state} />
+      <BowserWheelOverlay state={state} />
       <StarMovedOverlay state={state} />
       {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
     </>

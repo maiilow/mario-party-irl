@@ -1,4 +1,4 @@
-import type { BonusStarId, BowserChallengeId, MinigameId, QuizKind, VsBattleId } from './game.config';
+import type { BonusStarId, BowserChallengeId, BowserEventId, MinigameId, QuizKind, RuleChangeId, VsBattleId } from './game.config';
 
 export type ItemId =
   | 'mushroom'
@@ -94,6 +94,7 @@ export interface LogEntry {
   // Set on the result of an Event space, so the phone can title the popup "Your event: …".
   event?: string;
   bonusStar?: string;     // set on a bonus Star reveal (its Star name)
+  bowser?: boolean;       // the result of a Bowser wheel spin (the TV spins the wheel first)
   winner?: boolean;       // the winner reveal
 }
 
@@ -113,6 +114,7 @@ export interface PlayerChange {
   reversed?: boolean;     // hit by a Reverse Mushroom: next move goes backwards
   event?: string;         // the result of this player's Event space (its name)
   bonusStar?: string;     // won this bonus Star at the end of the game
+  bowserSpin?: boolean;   // from a Bowser wheel spin: the phone waits until the TV wheel has stopped
   starMovedTo?: 1 | 2 | 3 | 4; // the Star moved (shown to every player)
 }
 
@@ -164,6 +166,10 @@ export interface GameState {
   // From CONFIG.sameSpaceBattleFromRound: the space the current player landed on with their own roll,
   // checked for other players once everything from the space is done. Cleared when the turn moves on.
   sameSpaceCheck?: number;
+  // The last Bowser wheel spin (from round bowserSleepRounds + 1): the TV spins to eventId.
+  bowserSpin?: { playerId: string; eventId: BowserEventId; at: number };
+  // Rules starting this round (RULE_CHANGES), announced until the host closes it or the first move.
+  announcement?: { round: number; ids: RuleChangeId[] };
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
@@ -202,6 +208,7 @@ export type Action =
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
   | { type: 'drawTeams'; id: string } // the host draws the teams again
+  | { type: 'dismissAnnouncement'; id: string } // the host closes the new-rules announcement
   | { type: 'drawLetter'; id: string }
   | { type: 'startBowserTimer'; id: string }
   | { type: 'resolveBowserChallenge'; id: string; won: boolean }

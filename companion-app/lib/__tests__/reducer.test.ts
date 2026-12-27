@@ -3,7 +3,7 @@ import { bonusWinners, dispatch, drawTeams, itemProblem, moveProblem, initialSto
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  ALL_ITEM_IDS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CONFIG, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
+  ALL_ITEM_IDS, BOWSER_CHALLENGES, CATCHER_PAYOUTS, CONFIG, RULE_CHANGES, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1802,5 +1802,33 @@ describe('order of a move', () => {
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
     expect(s.current.players['p1'].stars).toBe(1);
     expect(s.current.players['p1'].coins).toBe(Math.max(0, 1 - CONFIG.coinsLoss));
+  });
+});
+
+describe('Bowser wheel on the TV, and new-rules announcements', () => {
+  it('a wheel spin is recorded for the TV and its popups wait for it; asleep Bowser has no spin', () => {
+    let s = withRound(patch(mk2(), 'p1', { space: 14 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.35)); // Bowser Tax
+    expect(s.current.bowserSpin).toMatchObject({ playerId: 'p1', eventId: 'bowserTax' });
+    expect(s.current.log[0].bowser).toBe(true);
+    const popups = (s.current.changes ?? []).filter(c => c.id.startsWith('e1'));
+    expect(popups.map(c => c.playerId).sort()).toEqual(['p1', 'p2']);
+    expect(popups.every(c => c.bowserSpin)).toBe(true);
+
+    let a = withRound(patch(mk2(), 'p1', { space: 14 }), CONFIG.bowserSleepRounds);
+    a = dispatch(a, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });
+    expect(a.current.bowserSpin).toBeUndefined();
+  });
+
+  it('the round where rules start announces them; the host or the first move closes it', () => {
+    const into = (round: number) => dispatch(withPhase(withRound(mk2(), round - 1), 'minigame'), { type: 'nextRound', id: 'n' });
+    const s = into(CONFIG.sameSpaceBattleFromRound);
+    const expected = RULE_CHANGES.filter(r => r.fromRound === CONFIG.sameSpaceBattleFromRound).map(r => r.id);
+    expect(s.current.announcement).toEqual({ round: CONFIG.sameSpaceBattleFromRound, ids: expected });
+    expect(s.current.log[0].description).toMatch(/^New from round/);
+    expect(dispatch(s, { type: 'dismissAnnouncement', id: 'd' }).current.announcement).toBeUndefined();
+    const moved = dispatch(patch(s, 'p1', { space: 1 }), { type: 'enterSpace', id: 'e', playerId: 'p1', spaceId: 2 });
+    expect(moved.current.announcement).toBeUndefined();
+    expect(into(3).current.announcement).toBeUndefined();
   });
 });
