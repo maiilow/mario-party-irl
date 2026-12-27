@@ -89,14 +89,14 @@ function FeaturedCard({ player, rank, glow, crowned, badges }: {
   player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[];
 }) {
   return (
-    <div className={`cc-card flex flex-col items-center gap-2.5 p-4 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
       style={{ background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
-      <span className="absolute top-3 right-4 font-black text-3xl text-white/20">{rank}</span>
-      <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={50} crowned={crowned} /></div>
-      <div className="font-black text-lg text-center leading-tight">{player.realName}</div>
+      <span className="absolute top-2 right-3 font-black text-2xl text-white/20">{rank}</span>
+      <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={38} crowned={crowned} /></div>
+      <div className="font-black text-base text-center leading-tight">{player.realName}</div>
       <div className="text-xs text-white/50 font-bold">{player.character}{player.left && <WentHome />}</div>
-      <div className="flex gap-4 mt-1">
+      <div className="flex gap-4">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
         <ItemIcons player={player} />
