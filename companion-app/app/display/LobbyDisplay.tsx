@@ -57,7 +57,7 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           <div className="cc-card flex flex-col items-center gap-2 p-3 shrink-0" style={{ background: '#fbf1dc', color: '#1b2745' }}>
             <div className="font-black text-base">Scan to join</div>
             <div className="bg-white p-2 rounded-lg">
-              <QRCodeSVG value={site.url} size={134} level="M" />
+              <QRCodeSVG value={site.url} size={150} level="M" />
             </div>
           </div>
         )}
