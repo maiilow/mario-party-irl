@@ -304,7 +304,7 @@ function BowserOverlay({ state }: { state: GameState }) {
     <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-10" style={{ background: 'rgba(20,8,32,0.94)' }}>
       <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#9b4de0' }}>🔥 Bowser&apos;s Challenge</div>
       {player && <div className="flex items-center gap-4 text-4xl font-black"><Avatar player={player} size={64} /> {player.realName}</div>}
-      <div className="cc-card cc-pop max-w-4xl px-14 py-10 text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+      <div className="cc-card cc-pop max-w-4xl px-14 py-10 text-center" style={{ background: '#2d1f45', color: 'white', outline: '2px solid rgba(155,77,224,0.7)' }}>
         <div className="text-6xl font-black">{challenge?.name ?? "Bowser's Challenge"}</div>
         {challenge && <div className="text-3xl font-bold mt-3">{challenge.howItWorks}</div>}
       </div>
@@ -336,7 +336,7 @@ function QuizOverlay({ state }: { state: GameState }) {
       </div>
       {quiz.kind === 'quote' ? (
         <div className="cc-card cc-pop max-w-5xl px-14 py-12 text-center text-5xl font-black leading-tight"
-          style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          style={{ background: '#2d3f7a', color: 'white', outline: '2px solid rgba(212,169,62,0.6)' }}>
           “{quiz.quote}”
         </div>
       ) : (

@@ -102,9 +102,9 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
           </div>
         )}
         {stopped ? (
-          <div key="result" className="cc-card cc-pop px-10 py-8" style={{ background: '#fbf1dc', color: '#1b2745' }}>
-            <div className="text-5xl font-black">{slice.name}</div>
-            <div className="text-2xl font-bold mt-3">{slice.description}</div>
+          <div key="result" className="cc-card cc-pop px-10 py-8" style={{ background: '#2d1f45', color: 'white', outline: '2px solid rgba(155,77,224,0.7)' }}>
+            <div className="text-5xl font-black" style={{ color: '#d4a93e' }}>{slice.name}</div>
+            <div className="text-2xl font-bold mt-3 text-white/80">{slice.description}</div>
           </div>
         ) : (
           <div className="text-4xl font-black text-white/70">The wheel is spinning…</div>
