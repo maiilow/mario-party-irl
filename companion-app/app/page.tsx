@@ -77,7 +77,11 @@ function PlayerRow({ player, rank, glow, crowned }: { player: Player; rank: numb
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Crowned player={player} size={36} crowned={crowned} />
       <div className="flex-1 min-w-0">
-        <div className="font-bold truncate leading-tight">{player.realName}{player.left && <WentHome />}</div>
+        <div className="font-bold truncate leading-tight">
+          {player.realName}
+          <span className="ml-2 text-xs font-bold text-white/50">{player.character}</span>
+          {player.left && <WentHome />}
+        </div>
         <div className="flex items-center gap-3 mt-0.5 text-sm font-bold text-white/80">
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
           <StatBadge icon="🪙" value={player.coins} />
