@@ -33,6 +33,16 @@ export async function loadCurrent(): Promise<GameStore['current']> {
   return current ?? initialStore().current;
 }
 
+/** Only the game id (a few bytes): enough for the player pages to check a link. */
+export async function loadGameId(): Promise<string | undefined> {
+  const { data } = await serverClient()
+    .from('game_state')
+    .select('gameId:store->current->gameId')
+    .eq('id', 1)
+    .single();
+  return (data as { gameId?: string } | null)?.gameId ?? undefined;
+}
+
 export async function saveStore(store: GameStore): Promise<void> {
   await serverClient()
     .from('game_state')

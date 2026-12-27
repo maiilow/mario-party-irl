@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { getSpace, SPACE_LABEL, SPACE_DESC, SPACE_COLOR } from '@/lib/board-utils';
 import { newActionId } from '@/lib/actionId';
 import { starNodeId, starSpotOf } from '@/lib/board-utils';
-import { useGameState } from '@/lib/useGameState';
+import { rememberState, useGameState } from '@/lib/useGameState';
 import { CONFIG, ITEMS } from '@/lib/game.config';
 import { positionName, stepsBetween } from '@/lib/board-utils';
 import type { ItemId } from '@/lib/game.types';
@@ -97,7 +97,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: { id: newActionId(), playerId, ...action }, token }),
     });
-    if (res.ok) return true;
+    if (res.ok) { rememberState((await res.json()).state); return true; }
     setError((await res.json()).error ?? 'Something went wrong');
     return false;
   }
@@ -137,6 +137,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
         setSubmitting(false);
         return;
       }
+      rememberState(data.state); // the player page opens with the new state at once
       leave(() => router.push(`/play/${token}`));
     } catch {
       // Never leave the button stuck on "Saving…"

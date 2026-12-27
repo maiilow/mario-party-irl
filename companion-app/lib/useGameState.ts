@@ -13,9 +13,20 @@ import type { GameState } from './game.types';
 // How often to re-check the server in case a live update was missed.
 const RESYNC_MS = 15000;
 
+// The last state this browser tab has seen. A page opened from another one (the
+// numpad from the player page and back) shows it at once instead of a loading
+// screen, then catches up as usual.
+let lastState: GameState | null = null;
+
+/** Keep a state the server just sent back (e.g. after an action), for the next page. */
+export function rememberState(s: GameState | null | undefined) {
+  if (s) lastState = s;
+}
+
 export function useGameState(resyncMs: number = RESYNC_MS) {
-  const [state, setState] = useState<GameState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setStateRaw] = useState<GameState | null>(lastState);
+  const [loading, setLoading] = useState(lastState === null);
+  const setState = (s: GameState) => { lastState = s; setStateRaw(s); };
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
