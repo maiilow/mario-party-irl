@@ -334,7 +334,7 @@ function QuizOverlay({ state }: { state: GameState }) {
         </div>
       )}
       {quiz.answer
-        ? <div key="answer" className="cc-pop text-6xl font-black" style={{ color: '#d4a93e' }}>It’s {quiz.answer}!</div>
+        ? <div key="answer" className="cc-pop text-[2.625rem] font-black" style={{ color: '#d4a93e' }}>It’s {quiz.answer}!</div>
         : <div className="text-4xl font-black text-white/70">{quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is it about?'}</div>}
       {/* Locked in (guesses hidden until the reveal), then each guess right or wrong */}
       <div className="flex gap-10 text-2xl font-black">
