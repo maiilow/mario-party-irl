@@ -131,7 +131,7 @@ function ShootingStarSpin({ others, onDone, disabled }: {
 // ── Yoshi's Egg ──────────────────────────────────────────────────────────────
 // Tap the egg: it wobbles and cracks for CRACK_MS, then the answer is sent and
 // the server draws what's inside. The change popup opens the egg with the prize.
-const CRACK_MS = 3000;
+const CRACK_MS = 1500;
 
 function YoshiEggCrack({ onDone, disabled }: { onDone: () => void; disabled: boolean }) {
   const [cracking, setCracking] = useState(false);
