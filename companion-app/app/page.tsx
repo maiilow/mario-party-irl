@@ -440,7 +440,7 @@ function Overview({ state }: { state: GameState }) {
                     <div className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
                       Minigame · round {state.round}{game && <span className="text-white/50"> · {game.format}</span>}
                     </div>
-                    <div className="text-4xl font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
+                    <div className="text-[1.9rem] font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
                   </div>
                 </div>
                 {game?.howItWorks && (
