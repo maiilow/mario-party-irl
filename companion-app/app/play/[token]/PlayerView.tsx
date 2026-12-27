@@ -7,7 +7,7 @@ import { ALL_ITEM_IDS, BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
-import { SHOP_SPACES, getStarSpot } from '@/lib/board';
+import { getStarSpot } from '@/lib/board';
 import type { ItemId, GameState, Player, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
@@ -116,9 +116,6 @@ function AllItems({ onClose }: { onClose: () => void }) {
                   <p className="text-sm font-semibold mt-0.5"><ItemEffect itemId={id} /></p>
                   {ITEM_HOW[id] && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>{ITEM_HOW[id]}</p>}
                   {id === 'superShield' && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>Works by itself: it blocks the next attack on you.</p>}
-                  <p className="text-xs font-bold mt-1" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                    {def.shops.map(n => SHOP_SPACES[n as 1 | 2 | 3] ? `Shop ${n} (space ${SHOP_SPACES[n as 1 | 2 | 3]})` : `Shop ${n}`).join(' · ')}
-                  </p>
                 </div>
               </div>
             );

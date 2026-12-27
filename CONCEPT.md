@@ -124,7 +124,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Header: avatar, real name, rank ("3rd of 11"), round pill
 - Stats card: Stars and coins (coins animate up/down)
 - Three item slots (name, effect, icon); empty slots shown as dashed outlines
-- "ⓘ All items" next to "Your items" opens a list of every item: icon, price, effect, how to use it, and which shops sell it with their space numbers (`SHOP_SPACES`, from `board.json`). Everything comes from `ITEMS` in the config (27 Dec)
+- "ⓘ All items" next to "Your items" opens a list of every item: icon, price, effect and how to use it (not which shops sell it: players don't need that, decided 27 Dec). Everything comes from `ITEMS` in the config (27 Dec)
 - Recent personal log entries with coin deltas
 - "Enter my new space" CTA — only shown when it is this player's turn and no pending step is waiting
 
