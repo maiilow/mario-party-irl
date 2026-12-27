@@ -67,6 +67,11 @@ function ItemIcons({ player }: { player: Player }) {
   );
 }
 
+/** A player who went home mid-game: the whole card in grey and dimmed (unless they still won). */
+function goneStyle(player: Player, crowned?: boolean): React.CSSProperties {
+  return player.left && !crowned ? { filter: 'grayscale(1)', opacity: 0.45 } : {};
+}
+
 /** Shown next to a player who went home mid-game (score frozen). */
 function WentHome() {
   return <span className="ml-2 text-xs font-bold text-white/50 whitespace-nowrap">🏠 went home</span>;
@@ -75,7 +80,7 @@ function WentHome() {
 function PlayerRow({ player, rank, glow, crowned, hideItems }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id}>
+    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={goneStyle(player, crowned)}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Crowned player={player} size={36} crowned={crowned} />
       <div className="flex-1 min-w-0">
@@ -100,7 +105,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges, hideItems }: {
   return (
     <div className={`cc-card h-full flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
-      style={{ background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
+      style={{ ...goneStyle(player, crowned), background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
       <span className="absolute top-2 right-3 font-black text-2xl text-white/20">{rank}</span>
       <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={38} crowned={crowned} /></div>
       <div className="font-black text-base text-center leading-tight">{player.realName}</div>
@@ -126,7 +131,7 @@ function SecretCard({ player, badges, glow, showStats }: {
   // Compact, so every player fits on the TV: photo left, name and numbers right, badges below
   return (
     <div className={`cc-card flex flex-col gap-2.5 px-4 py-[1.125rem] ${glow ? 'cc-glow' : ''}`} data-player={player.id}
-      style={{ background: '#2d3f7a' }}>
+      style={{ ...goneStyle(player), background: '#2d3f7a' }}>
       <div className="flex items-center gap-3 min-w-0">
         <Avatar player={player} size={56} />
         <div className="min-w-0">
@@ -447,7 +452,9 @@ function Overview({ state }: { state: GameState }) {
 
   const currentPlayerId = state.turnOrder[state.turnIndex];
   const currentPlayer = currentPlayerId ? state.players[currentPlayerId] : null;
-  const nextIds = [1, 2].map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
+  // The next two players, never the one rolling (with only one or two players left, fewer names)
+  const nextIds = [1, 2].slice(0, Math.max(0, state.turnOrder.length - 1))
+    .map(i => state.turnOrder[(state.turnIndex + i) % state.turnOrder.length]).filter(Boolean);
 
   // While a bonus Star is on its way, its log line would give the winner away
   // …and the winner's until the crown drops
