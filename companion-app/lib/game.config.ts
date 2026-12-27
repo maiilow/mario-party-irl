@@ -13,7 +13,7 @@ export const CONFIG = {
   goldenRoll: 10,      // Golden Mushroom: a second throw of the die, so up to maxRoll extra spaces
   vsMinStake: 1,       // VS: the challenger picks a stake from this up to the poorer player's coins
   bowserWheelSpinSeconds: 6,   // the TV spins the Bowser wheel this long (from round bowserSleepRounds + 1)…
-  bowserWheelResultSeconds: 4, // …then shows where it stopped this long; phones hold the result popup until then
+  bowserWheelResultSeconds: 7, // …then shows where it stopped this long; phones hold the result popup until then
   sameSpaceBattleFromRound: 5, // from this round on, landing (own roll) where someone stands starts a VS battle after the space
   deathrollStart: 100,
   bowserSleepRounds: 4,

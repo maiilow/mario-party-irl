@@ -64,6 +64,12 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
 
   const stopped = elapsed >= SPIN_MS;
   const player = state.players[spin.playerId];
+  // What the spin did to each player (its popups), shown once the wheel stops
+  const effects = (state.changes ?? [])
+    .filter(c => c.bowserSpin && Math.abs(c.timestamp - spin.at) < 3000 && (c.coins || c.stars))
+    .map(c => ({ player: state.players[c.playerId], coins: c.coins, stars: c.stars }))
+    .filter(e => e.player);
+  const challengeNext = spin.eventId === 'bowsersChallenge';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center gap-16 p-10" style={{ background: 'rgba(20,8,32,0.95)' }}>
@@ -105,6 +111,22 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
           <div key="result" className="cc-card cc-pop px-10 py-8" style={{ background: '#2d1f45', color: 'white', outline: '2px solid rgba(155,77,224,0.7)' }}>
             <div className="text-5xl font-black" style={{ color: '#d4a93e' }}>{slice.name}</div>
             <div className="text-2xl font-bold mt-3 text-white/80">{slice.description}</div>
+            {effects.length > 0 && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5">
+                {effects.map(e => (
+                  <span key={e.player.id} className="flex items-center gap-2 text-xl font-black">
+                    <PlayerAvatar player={e.player} size={30} />
+                    {e.player.realName}
+                    <span style={{ color: e.coins + e.stars > 0 ? '#7fd37f' : '#e87a7a' }}>
+                      {e.stars ? `${e.stars > 0 ? '+' : '−'}${Math.abs(e.stars)} ⭐ ` : ''}
+                      {e.coins ? `${e.coins > 0 ? '+' : '−'}${Math.abs(e.coins)} 🪙` : ''}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+            {effects.length === 0 && !challengeNext && <div className="text-xl font-bold mt-4 text-white/60">No coins changed hands.</div>}
+            {challengeNext && <div className="text-xl font-bold mt-4" style={{ color: '#d4a93e' }}>The challenge comes up next…</div>}
           </div>
         ) : (
           <div className="text-4xl font-black text-white/70">The wheel is spinning…</div>
