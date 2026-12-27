@@ -431,24 +431,26 @@ function Overview({ state }: { state: GameState }) {
             const game = getMinigame(state.minigameId);
             const letters = game ? MINIGAME_LETTERS[game.id] : undefined;
             return (
-              <div className="cc-card cc-pop mb-4 px-6 py-5 flex items-center gap-6"
+              <div className="cc-card cc-pop mb-4 px-8 py-6"
                 style={{ background: '#2d3f7a', outline: '3px solid #d4a93e' }}>
-                <span className="text-5xl shrink-0">🎉</span>
-                <div className="shrink-0">
-                  <div className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
-                    Minigame · round {state.round}
+                {/* Title on top, the description gets the full width below */}
+                <div className="flex items-center gap-5">
+                  <span className="text-5xl shrink-0">🎉</span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
+                      Minigame · round {state.round}{game && <span className="text-white/50"> · {game.format}</span>}
+                    </div>
+                    <div className="text-4xl font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
                   </div>
-                  <div className="text-3xl font-black leading-tight">{game ? game.name : 'Drawing the minigame…'}</div>
-                  {game && <div className="text-sm font-bold text-white/50 mt-0.5">{game.format}</div>}
                 </div>
-                {game?.howItWorks && !letters && (
-                  <div className="flex-1 min-w-0 pl-6 text-lg font-semibold text-white/80 leading-snug"
-                    style={{ borderLeft: '2px solid rgba(255,255,255,0.12)' }}>
+                {game?.howItWorks && (
+                  <div className="mt-4 pt-4 text-2xl font-semibold text-white/85 leading-snug"
+                    style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     {game.howItWorks}
                   </div>
                 )}
                 {letters && (
-                  <div className="flex-1 min-w-0 pl-6 flex items-center gap-6" style={{ borderLeft: '2px solid rgba(255,255,255,0.12)' }}>
+                  <div className="mt-4 pt-4 flex items-center gap-6" style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     <div className="flex flex-wrap gap-2 flex-1 min-w-0">
                       {letters.categories.map(c => (
                         <span key={c} className="px-3 py-1 rounded-full text-lg font-black" style={{ background: '#1b2745' }}>{c}</span>
