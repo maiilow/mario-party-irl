@@ -168,6 +168,8 @@ function FinishedBanner({ state, pending, finalStage }: {
   const style = { background: '#2d3f7a', outline: '3px solid #d4a93e' };
   const label = 'text-[0.7rem] font-black uppercase tracking-wide';
 
+  // Once the winner is crowned their card says it all: no banner
+  if (finalStage === 'crowned') return null;
   if (finalStage !== 'none') {
     const winners = finalWinners(state);
     const top = winners[0];
