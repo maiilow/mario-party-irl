@@ -1,7 +1,7 @@
 'use client';
-// Lobby screen at `/`, in two steps: first pick who you are (the guest list, with
-// photos), then pick a character; you then get your own player link. On the TV
-// the same screen shows who has joined so far.
+// Lobby screen at `/` (phones), in two steps: first pick who you are (the guest list, with
+// photos), then pick a character; you then get your own player link. The TV
+// (`/display`) has its own lobby screen, `display/LobbyDisplay.tsx`.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CHARACTERS, GUESTS } from '@/lib/game.config';
@@ -102,7 +102,7 @@ export default function JoinScreen({ state }: { state: GameState }) {
           </div>
         )}
 
-        {/* Step 1: who are you (also what the TV shows in the lobby) */}
+        {/* Step 1: who are you */}
         {(step === 'who' || mePlayer) && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {GUESTS.map(g => {

@@ -1,7 +1,7 @@
 'use client';
 // /rejoin: a guest who lost their player link during the game (closed the tab,
 // other phone) taps their own photo and gets back to their page. In the lobby
-// `/` does the same, so this page is for when `/` is showing the TV board.
+// `/` does the same; once the game has started `/` sends phones without a link here.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';

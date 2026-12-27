@@ -599,6 +599,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-2xl font-black">Host dashboard</h1>
           <div className="flex gap-2">
+            <a href="/display" target="_blank" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
             <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button
@@ -611,7 +612,7 @@ function Lobby({ state, pin }: { state: GameState; pin: string }) {
           </div>
         </div>
         <p className="text-sm font-bold mb-5" style={{ color: 'rgba(255,255,255,0.5)' }}>
-          Waiting for players · {ids.length} of {CHARACTERS.length} joined. Players join on the start page.
+          Waiting for players · {ids.length} of {CHARACTERS.length} joined. Players join on their phones at / (the TV, /display, shows who has joined).
           A guest who lost their link taps their photo there (during the game: /rejoin).
         </p>
 
@@ -697,6 +698,7 @@ function Dashboard({ state, pin }: { state: GameState; pin: string }) {
             </p>
           </div>
           <div className="flex gap-2">
+            <a href="/display" target="_blank" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
             <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button

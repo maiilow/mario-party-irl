@@ -94,14 +94,19 @@ Costume idea: one accessory in the character's colour is enough. Players pick ch
 
 | Route | Device | Access | Status |
 |---|---|---|---|
-| `/` | TV / projector, 16:9 | Public | ✅ Built |
+| `/` | Guests' phones: join (lobby), then sends you to your page | Public | ✅ Built |
+| `/display` | TV / projector, 16:9 | Public | ✅ Built |
 | `/play/[token]` | Player's phone | Anyone with the token | ✅ Built |
 | `/play/[token]/enter` | Player's phone | Anyone with the token | ✅ Built |
 | `/host` | Laptop / tablet | Host PIN | ✅ Built |
 
-Before the game starts (`lobby`), `/` is the join screen: players pick a free character, type their name and land on their own `/play/<token>` page. The phone remembers the link, so reopening `/` shows "Open my page". The host sets the turn order and starts the game on `/host`.
+Before the game starts (`lobby`), `/` is the join screen: players pick a free character, type their name and land on their own `/play/<token>` page. The phone remembers the link, so reopening `/` shows "Open my page". Once the game has started, `/` sends a phone straight to its own page, or to `/rejoin` if it has no link for this game. The host sets the turn order and starts the game on `/host` (which links to the TV screen).
 
-### `/` — Overview (TV screen)
+### `/display` — Lobby (TV screen, before the game)
+- "Race to Midnight", "Join on your phone: <this site's address>" and "N of 10 joined"
+- One card per guest (`GUESTS`, 5 × 2): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
+
+### `/display` — Overview (TV screen, during the game)
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
 - Top 3 get larger featured cards; ranks 4–11 in a compact two-column grid
 - Right sidebar: active Star spot and price, whose turn it is and the next two players, latest 5 log entries
@@ -561,6 +566,8 @@ Fourth session (26 Dec), all committed and pushed (last commit `8aaa6ac`):
 - Open for the user to confirm: a player who goes home is out at once (not from the next round), and stays in the final ranking with frozen totals (no bonus Stars).
 
 Fifth session (27 Dec), all committed and pushed. Rules and flows (details in §5–§11): quiz battles where both players lock in a guess on their phone, the host reveals, then taps "Pay out" (both right or both wrong is a tie); same-space battles from round 5; random teams and catcher for team minigames; +3 for landing on gift, Lucky, event, VS, shop and Star spaces (last in the move); shops closed in round 8; round-5 and round-8 announcements; Bowser wheel on the TV; board fix 28 → 32. Speed: functions in Dublin, undo history in `game_history`, pages read only the game id, phones keep the state between pages, screens use the server's clock (`lib/serverClock.ts`). TV: smaller minigame banner, shorter top 3 cards (same height), places 4+ in 3 columns on two lines with the character, dark cards instead of cream, end-of-game screen without the sidebar, compact reveal cards, no items at the end, no banner after the crown, no wait between bonus Star reveals on `/host`. The user tested most of it on phones and the TV during the session. Still open: passwords on every page (To do 8, and `player_sessions` is readable with the public key), Phase 6 full test with 10 players.
+
+Sixth session (27 Dec): **the TV has its own URL, `/display`.** `/` is now only for phones (join in the lobby; during the game it sends the phone to its own page or to `/rejoin`). Before the game the TV shows a lobby screen with who has joined (§3). `/host` links to it ("TV screen"). **Open the TV at https://mario-party-irl.vercel.app/display.**
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the four env vars from `.env.local`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
