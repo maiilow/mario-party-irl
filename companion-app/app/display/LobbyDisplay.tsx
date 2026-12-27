@@ -55,9 +55,13 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           })}
         </div>
 
-        <div className="flex-1 min-w-[230px] flex justify-center">
+        <div className="@container flex-1 min-w-[230px] flex justify-center">
         {!everyone && site && (
-          <div className="cc-card flex flex-col items-center gap-2 p-3" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          <div className="cc-card flex flex-col items-center gap-2 p-3" style={{
+            background: '#fbf1dc', color: '#1b2745',
+            // Half its own width to the right of centre, but never closer than 16 px to the screen's edge.
+            transform: 'translateX(min(50%, max(0px, calc((100cqw - 100%) / 2 - 16px))))',
+          }}>
             <div className="font-black text-base">Scan to join</div>
             <div className="bg-white p-2 rounded-lg">
               <QRCodeSVG value={site.url} size={150} level="M" />
