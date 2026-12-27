@@ -34,7 +34,7 @@
     {"id": 25, "type": "coins",     "next": [26]},
     {"id": 26, "type": "gift",      "next": [27]},
     {"id": 27, "type": "loseCoins", "next": [28]},
-    {"id": 28, "type": "coins",     "next": [29]},
+    {"id": 28, "type": "coins",     "next": [32]},
     {"id": 29, "type": "coins",     "next": [30]},
     {"id": 30, "type": "event",     "next": [31]},
     {"id": 31, "type": "coins",     "next": [32]},

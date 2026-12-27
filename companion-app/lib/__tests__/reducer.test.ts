@@ -63,10 +63,15 @@ describe('findPaths', () => {
   });
 
   it('finds indirect path through outer loop from fork 3', () => {
-    // 3 → 4 → 5 → 6 → 25 → 26 → Star spot 2 → 27 → 28 → 29 (9 steps: the Star spot counts)
-    const paths = findPaths(3, 29, 20);
-    const indirect = [3, 4, 5, 6, 25, 26, 102, 27, 28, 29];
+    // 3 → 4 → 5 → 6 → 25 → 26 → Star spot 2 → 27 → 28 → 32 (9 steps: the Star spot counts)
+    const paths = findPaths(3, 32, 20);
+    const indirect = [3, 4, 5, 6, 25, 26, 102, 27, 28, 32];
     expect(paths.some(p => JSON.stringify(p) === JSON.stringify(indirect))).toBe(true);
+  });
+
+  it('28 leads straight to 32, as on the printed board (not down to 29)', () => {
+    expect(findPaths(26, 32, 10)).toContainEqual([26, 102, 27, 28, 32]);
+    expect(findPaths(28, 29, 10)).toEqual([]);
   });
 
   it('finds fork at space 6 (7 or 25)', () => {
@@ -146,13 +151,13 @@ describe('checkStarPass', () => {
 
   it('returns "some" when only some paths cross the star spot', () => {
     // Star 2: afterSpace=26, beforeSpace=27.
-    // From 24 to 29: direct path [24,29] skips star; indirect [24,4,5,6,25,26,27,28,29] crosses it.
-    expect(checkStarPass(24, 29, getStarSpot(2), 20)).toBe('some');
+    // From 24 to 32: [24,29,30,31,32] skips star; [24,4,5,6,25,26,⭐2,27,28,32] crosses it.
+    expect(checkStarPass(24, 32, getStarSpot(2), 20)).toBe('some');
   });
 
-  it('returns "some" from space 47 to 29 (same fork)', () => {
+  it('returns "some" from space 47 to 32 (same fork)', () => {
     // Space 47 also forks to [4, 29], same "some" situation.
-    expect(checkStarPass(47, 29, getStarSpot(2), 20)).toBe('some');
+    expect(checkStarPass(47, 32, getStarSpot(2), 20)).toBe('some');
   });
 
   it('returns "none" when no path crosses the star spot', () => {
@@ -918,9 +923,9 @@ describe('star offer', () => {
   });
 
   it('shows star offer when some routes cross the star (some)', () => {
-    // Star 2 (between 26→27). From 24 to 29: direct path skips star, indirect crosses.
+    // Star 2 (between 26→27). From 24 to 32: via 29–31 skips star, via 4…28 crosses (9 steps).
     let s = withStarSpot(patch(mk2(), 'p1', { space: 24, coins: 25 }), 2);
-    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 29 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 32 });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'starOffer', starSpot: 2 });
   });
 
@@ -1338,8 +1343,8 @@ describe('move limit (die goes to 10)', () => {
   it('a Golden Mushroom means 2 throws: up to 20 steps', () => {
     let s = patch(mk2(), 'p1', { space: 4, items: ['goldenMushroom'] });
     s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'goldenMushroom' });
-    expect(moveProblem(s.current, 'p1', 57)).toBeNull();           // 20 steps
-    expect(moveProblem(s.current, 'p1', 58)).toContain('at most 20'); // 21 steps
+    expect(moveProblem(s.current, 'p1', 42)).toBeNull();           // 20 steps
+    expect(moveProblem(s.current, 'p1', 43)).toContain('at most 20'); // 21 steps
   });
 
   it('the first move from the start counts from before space 1', () => {
