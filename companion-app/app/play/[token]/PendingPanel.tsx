@@ -8,6 +8,7 @@ import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import type { VsBattleId } from '@/lib/game.config';
 import { newActionId } from '@/lib/actionId';
+import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import Egg from './Egg';
 import { Avatar, PlayerAvatar } from '../../PlayerAvatar';
@@ -196,7 +197,26 @@ export default function PendingPanel({ state, playerId, token }: {
   // Quiz battle: the name picked, before locking it in
   const [quizPick, setQuizPick] = useState<string | null>(null);
 
+  // After a quiz battle's reveal (already paid out): the answer and both guesses for a few seconds
+  const result = state.quizResult;
+  const resultLeft = useCountdown(result?.at, CONFIG.quizResultSeconds);
+
   const step = state.pendingQueue[0];
+  if (result?.quiz?.answer && resultLeft && (result.attackerId === playerId || result.defenderId === playerId)) {
+    const q = result.quiz;
+    const oppId = result.attackerId === playerId ? result.defenderId : result.attackerId;
+    const mark = (g?: string) => g ? `${g} ${g === q.answer ? '✓' : '✗'}` : 'no guess ✗';
+    const right = [result.attackerId, result.defenderId].filter(id => q.guesses?.[id] === q.answer);
+    const outcome = right.length === 1
+      ? (right[0] === playerId ? `You win ${result.stake} coins!` : `${state.players[oppId]?.realName} wins ${result.stake} coins`)
+      : 'A tie: you both keep your coins';
+    return (
+      <Panel title={`⚔️ It’s ${q.answer}!`} subtitle={outcome} accent="#c94dab">
+        <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>You: {mark(q.guesses?.[playerId])}</div>
+        <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>{state.players[oppId]?.realName}: {mark(q.guesses?.[oppId])}</div>
+      </Panel>
+    );
+  }
   if (!step || state.phase !== 'playing') return null;
 
   const me = state.players[playerId];
@@ -345,16 +365,7 @@ export default function PendingPanel({ state, playerId, token }: {
       const mine = quiz.guesses?.[playerId];
       const theirs = quiz.guesses?.[opp];
       const question = quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is the quote about?';
-      if (quiz.answer) {
-        // After the reveal: both guesses, right or wrong
-        const mark = (g?: string) => g ? `${g} ${g === quiz.answer ? '✓' : '✗'}` : 'no guess ✗';
-        body = (
-          <Panel title={`⚔️ It’s ${quiz.answer}!`} subtitle={`Stake: ${step.stake} coins. The host pays out.`} accent="#c94dab">
-            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>You: {mark(mine)}</div>
-            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>{name(opp)}: {mark(theirs)}</div>
-          </Panel>
-        );
-      } else if (mine) {
+      if (mine) {
         body = (
           <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`}
             subtitle={`You guessed ${mine}. ${theirs ? 'Both have guessed: the host reveals the answer.' : `Waiting for ${name(opp)} to guess…`} Stake: ${step.stake} coins.`}

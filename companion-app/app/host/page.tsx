@@ -11,7 +11,6 @@ import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
-import { quizWinner } from '@/lib/reducer';
 import { starSpotOf } from '@/lib/board-utils';
 import { PlayerAvatar } from '../PlayerAvatar';
 
@@ -96,15 +95,13 @@ function VsBattleCard({ state, busy, run }: {
   const quiz = step.quiz;
   const guesses = quiz?.guesses ?? {};
   const waitingFor = duelists.filter(p => !guesses[p.id]);
-  const winnerId = quizWinner(step);
-  const winner = winnerId ? state.players[winnerId] : null;
 
   return (
     <div className="cc-card p-4" style={{ outline: '2px solid #c94dab' }}>
       <div className="font-black mb-1">VS battle: {battle.name}</div>
       <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
         {quiz && !quiz.answer
-          ? `The TV shows the ${quiz.kind}. Both pick their guess on their phone, then reveal the answer. Stake ${step.stake} coins.`
+          ? `The TV shows the ${quiz.kind}. Both pick their guess on their phone, then reveal: the right guess wins the stake (${step.stake} coins), both right or both wrong is a tie.`
           : `${battle.howItWorks}. Stake ${step.stake} coins.`}
       </p>
       {/* Each duelist: guessing, locked in (hidden until the reveal), or their guess right or wrong */}
@@ -123,17 +120,11 @@ function VsBattleCard({ state, busy, run }: {
           );
         })}
       </div>
-      {quiz && (quiz.answer
-        ? <>
-            <div className="mb-3 px-3 py-2 rounded-xl font-black text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>Answer: {quiz.answer}</div>
-            <button disabled={busy} onClick={() => run({ type: 'resolveVsBattle', winnerId })}
-              className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
-              {winner ? `Pay out: ${winner.realName} wins ${step.stake} coins` : '🤝 Tie: both keep their coins'}
-            </button>
-          </>
-        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
-            {waitingFor.length === 0 ? 'Reveal the answer' : `Reveal now (${waitingFor.map(p => p.realName).join(' and ')} not guessed yet)`}
-          </button>)}
+      {quiz && (
+        <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
+          {waitingFor.length === 0 ? 'Reveal the answer and pay out' : `Reveal now (${waitingFor.map(p => p.realName).join(' and ')} not guessed yet)`}
+        </button>
+      )}
     </div>
   );
 }

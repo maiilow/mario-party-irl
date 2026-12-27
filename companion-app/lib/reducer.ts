@@ -526,6 +526,22 @@ function processQueue(state: GameState, rng: () => number): GameState {
   return state;
 }
 
+/** Ends the VS battle at the front of the queue: the winner takes the stake, or a tie (null) moves no coins. */
+function finishVsBattle(state: GameState, step: Extract<PendingStep, { type: 'vsBattle' }>, winnerId: string | null, rng: () => number): GameState {
+  const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
+  state = dequeueFirst(state);
+  if (winnerId === null) {
+    const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
+    const both = !!step.quiz?.answer && step.quiz.guesses?.[step.attackerId] === step.quiz.answer;
+    const why = step.quiz ? (both ? 'both guessed right' : 'nobody guessed right') : 'a tie';
+    state = addLog(state, logEntry(null, `${battle.name}: ${why}. ${names} tie and keep their coins`));
+  } else {
+    const loserId = winnerId === step.attackerId ? step.defenderId : step.attackerId;
+    state = payStake(state, winnerId, loserId, step.stake, battle.name);
+  }
+  return processQueue(state, rng);
+}
+
 // ─── Enter space ──────────────────────────────────────────────────────────────
 
 /** A Reverse Mushroom sends this move backwards (not from the start, where there is no backwards). */
@@ -1233,36 +1249,31 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
 
     case 'revealQuizAnswer': {
       const step = state.pendingQueue[0];
-      if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer || !action.answer) return state;
+      if (!step || step.type !== 'vsBattle' || !step.quiz) return state;
+      if (step.quiz.answer) {
+        // Revealed before the reveal paid out by itself (older games): pay out now.
+        state = { ...state, quizResult: { ...step, at: Date.now() } };
+        return finishVsBattle(state, step, quizWinner(step), rng);
+      }
+      if (!action.answer) return state;
       const quiz: QuizShown = { ...step.quiz, answer: action.answer };
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
       const guessed = [step.attackerId, step.defenderId]
         .map(id => `${state.players[id]?.realName} guessed ${quiz.guesses?.[id] ?? 'nothing'}`);
       state = addLog(state, logEntry(null, guessed.join(', ')));
-      return addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
+      state = addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
+      // The reveal pays out at once; the TV shows the result for CONFIG.quizResultSeconds.
+      const done = { ...step, quiz };
+      state = { ...state, quizResult: { ...done, at: Date.now() } };
+      return finishVsBattle(state, done, quizWinner(done), rng);
     }
 
     case 'resolveVsBattle': {
+      // A battle the host judges. Quiz battles pay out when the answer is revealed.
       const step = state.pendingQueue[0];
-      if (!step || step.type !== 'vsBattle') return state;
-      if (step.quiz && !step.quiz.answer) return state; // reveal the answer first
-      // Quiz battles: the guesses decide; the host's tap only confirms it.
-      if (step.quiz && action.winnerId !== quizWinner(step)) return state;
-      if (action.winnerId === null) {
-        // A tie (both right or both wrong): both keep their stake.
-        const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
-        state = dequeueFirst(state);
-        const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
-        const both = step.quiz?.guesses?.[step.attackerId] === step.quiz?.answer;
-        state = addLog(state, logEntry(null, `${battle.name}: ${both ? 'both guessed right' : 'nobody guessed right'}. ${names} tie and keep their coins`));
-        return processQueue(state, rng);
-      }
-      if (action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
-      const loserId = action.winnerId === step.attackerId ? step.defenderId : step.attackerId;
-      const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
-      state = dequeueFirst(state);
-      state = payStake(state, action.winnerId, loserId, step.stake, battle.name);
-      return processQueue(state, rng);
+      if (!step || step.type !== 'vsBattle' || step.quiz) return state;
+      if (action.winnerId !== null && action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
+      return finishVsBattle(state, step, action.winnerId, rng);
     }
 
     case 'nextRound': {

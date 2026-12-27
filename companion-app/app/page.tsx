@@ -290,10 +290,19 @@ function BowserOverlay({ state }: { state: GameState }) {
   );
 }
 
-/** A quiz VS battle: the quote or photo fills the TV until the host taps the winner. */
+/**
+ * A quiz VS battle: the quote or photo fills the TV while the players guess, and
+ * after the reveal (already paid out) shows the answer and the guesses for
+ * CONFIG.quizResultSeconds, then the board comes back.
+ */
 function QuizOverlay({ state }: { state: GameState }) {
-  const step = state.pendingQueue[0];
-  if (state.phase !== 'playing' || step?.type !== 'vsBattle' || !step.quiz) return null;
+  const waiting = state.pendingQueue[0];
+  const result = state.quizResult;
+  const resultLeft = useCountdown(result?.at, CONFIG.quizResultSeconds);
+  const step = waiting?.type === 'vsBattle' && waiting.quiz && state.phase === 'playing'
+    ? waiting
+    : result && resultLeft ? result : null;
+  if (!step?.quiz) return null;
   const quiz = step.quiz;
   const battle = VS_BATTLES.find(b => b.id === step.battleId);
   const a = state.players[step.attackerId];
@@ -315,9 +324,9 @@ function QuizOverlay({ state }: { state: GameState }) {
         </div>
       ) : (
         // After the reveal the full photo (if sent) replaces the zoomed-in one.
-        // eslint-disable-next-line @next/next/no-img-element -- served by our own API, only once shown in a battle
         // The photo gets whatever height is left, so the names, answer and guesses always fit.
         <div className="relative w-full flex-1 min-h-0">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own API, only once shown in a battle */}
           <img key={quiz.answer && quiz.hasFull ? 'full' : 'zoomed'}
             src={quiz.answer && quiz.hasFull ? `/api/quiz/photo/${quiz.id}?full=1` : `/api/quiz/photo/${quiz.id}`}
             alt="Who is it?" className="cc-pop absolute inset-0 m-auto rounded-2xl"

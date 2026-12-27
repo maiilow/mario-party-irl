@@ -162,6 +162,8 @@ export interface GameState {
   // From CONFIG.sameSpaceBattleFromRound: the space the current player landed on with their own roll,
   // checked for other players once everything from the space is done. Cleared when the turn moves on.
   sameSpaceCheck?: number;
+  // The last quiz battle, as revealed: the TV shows its result for CONFIG.quizResultSeconds.
+  quizResult?: Extract<PendingStep, { type: 'vsBattle' }> & { at: number };
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
