@@ -20,6 +20,7 @@ describe('passwords', () => {
   it('the host PIN gives host, the party password guest, anything else nothing', () => {
     expect(roleFor('4242')).toBe('host');
     expect(roleFor(' midnight ')).toBe('guest');
+    expect(roleFor('Midnight')).toBe('guest'); // capitals don't matter for the party password
     expect(roleFor('wrong')).toBeNull();
     expect(roleFor('')).toBeNull();
   });

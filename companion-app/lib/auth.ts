@@ -44,8 +44,9 @@ export function roleFor(password: string): Role | null {
   const typed = password.trim();
   if (!typed) return null;
   if (process.env.HOST_PIN && typed === process.env.HOST_PIN) return 'host';
+  // Capitals don't matter for the party password (phones capitalise the first letter).
   const party = partyPassword();
-  if (party && typed === party) return 'guest';
+  if (party && typed.toLowerCase() === party.trim().toLowerCase()) return 'guest';
   return null;
 }
 

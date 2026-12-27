@@ -46,6 +46,9 @@ function LoginForm() {
           type="password"
           autoFocus
           autoComplete="current-password"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder={host ? 'Host PIN' : 'Party password'}
           value={password}
           onChange={e => { setPassword(e.target.value); setError(''); }}
