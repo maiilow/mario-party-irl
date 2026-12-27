@@ -31,8 +31,10 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           : <>Join on your phone: scan the code or open <span className="text-white">{site?.host}</span></>}
       </p>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center gap-16">
-        <div className="grid grid-cols-5 gap-4 shrink-0">
+      {/* Cards in the middle; the QR code centred in the space to their right. */}
+      <div className="flex-1 min-h-0 grid items-center gap-x-8 grid-cols-[minmax(0,1fr)_auto_minmax(230px,1fr)]">
+        <div />
+        <div className="grid grid-cols-5 gap-4">
           {GUESTS.map(g => {
             const p = byName.get(g);
             return (
@@ -54,7 +56,7 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
         </div>
 
         {!everyone && site && (
-          <div className="cc-card flex flex-col items-center gap-2 p-3 shrink-0" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          <div className="cc-card justify-self-center flex flex-col items-center gap-2 p-3" style={{ background: '#fbf1dc', color: '#1b2745' }}>
             <div className="font-black text-base">Scan to join</div>
             <div className="bg-white p-2 rounded-lg">
               <QRCodeSVG value={site.url} size={150} level="M" />
