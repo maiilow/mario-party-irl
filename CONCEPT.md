@@ -532,7 +532,7 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 | 5. Join screen | Players can join from `/` without a curl command | ✅ Done |
 | 6. Party test | A full 8-round game completes without a wrong total | — |
 
-### Where we left off (26 Dec 2026, end of the fourth session)
+### Where we left off (27 Dec 2026, end of the sixth session: see "Sixth session" below)
 
 Phase 5 is done:
 - `/` in the lobby is the join screen (pick a character, type a name, get your player link). Taken characters show who has them. A phone that has joined sees "Open my page".
@@ -581,11 +581,21 @@ Fourth session (26 Dec), all committed and pushed (last commit `8aaa6ac`):
 
 Fifth session (27 Dec), all committed and pushed. Rules and flows (details in §5–§11): quiz battles where both players lock in a guess on their phone, the host reveals, then taps "Pay out" (both right or both wrong is a tie); same-space battles from round 5; random teams and catcher for team minigames; +3 for landing on gift, Lucky, event, VS, shop and Star spaces (last in the move); shops closed in round 8; round-5 and round-8 announcements; Bowser wheel on the TV; board fix 28 → 32. Speed: functions in Dublin, undo history in `game_history`, pages read only the game id, phones keep the state between pages, screens use the server's clock (`lib/serverClock.ts`). TV: smaller minigame banner, shorter top 3 cards (same height), places 4+ in 3 columns on two lines with the character, dark cards instead of cream, end-of-game screen without the sidebar, compact reveal cards, no items at the end, no banner after the crown, no wait between bonus Star reveals on `/host`. The user tested most of it on phones and the TV during the session. Still open: passwords on every page (To do 8, and `player_sessions` is readable with the public key), Phase 6 full test with 10 players.
 
-Sixth session (27 Dec): **the TV has its own URL, `/display`.** `/` is now only for phones (join in the lobby; during the game it sends the phone to its own page or to `/rejoin`). Before the game the TV shows a lobby screen with who has joined (§3). `/host` links to it ("TV screen"). **Open the TV at https://mario-party-irl.vercel.app/display.** Passwords are live (§3): party password for guests, host PIN for `/host` and `/materials`. The went-home rules are confirmed. The user did a full test run on 27 Dec and will do another on 28 Dec.
+Sixth session (27 Dec, evening), all committed and pushed. **Start here tomorrow.**
+- **TV at its own URL:** https://mario-party-irl.vercel.app/display. `/` is phones only (join in the lobby; during the game it sends the phone to its own page or to `/rejoin`). Before the game the TV shows a lobby screen: who has joined (5 × 2 small cards) and a "Scan to join" QR code (§3). `/host` links to it ("TV screen").
+- **Passwords live** (§3): party password for guests (env `PARTY_PASSWORD`, set on Vercel by the user; capitals don't matter), host PIN for `/host` and `/materials`, 7 days per device. The QR code carries the party password. `player_sessions` has RLS on. Fixed: unlocking `/host` used to send an undo.
+- **TV sounds** (synthesised, `lib/sound.ts`, off until "Tap for sound"): Star moved, Star bought, minigame draw (small ding), Stadt Land Fluss letters, round 5/8 announcements, Bowser wheel clicks + sting, quiz reveal, each bonus Star landing (small), winner fanfare. The user heard the Star sounds; the rest are untested by ear.
+- **Star moves always reach the TV:** every Star move adds a notice for the TV (`TV_ONLY`); before, a Star Shuffle with one player made none.
+- **Player phone:** "ⓘ All items" list next to "Your items" (no shop info, by request); the numpad page has Enter space / Board tabs (no Me tab; "‹ Back" leaves); Yoshi's Egg cracks for 1.5 s; "Blocked!" popup for both players when a Super Shield blocks an attack (tested by the user on phones).
+- **TV:** players who went home are greyed out; "Then …" never repeats the player rolling.
+- **Rules confirmed:** went-home (out at once; ranked, frozen, no bonus Stars); Boo's Bargain keeps the 35-coin Star deal (it was already built; now documented and tested).
+- 232 tests pass; `npm run build` passes.
+- **Test game:** round 6, after the Bottle reach payout (players include Kidus/Mario and Manu/Wario). Test data; reset freely (back up first).
+- **Next (28 Dec):** the user's second full test run. Ask what they found and fix it.
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
-**Next:** Phase 6, the full 8-round party test (due 28 Dec): play a whole game through the API with test players checking every total, then give the user player links to click through on phones and the TV.
+**Next:** the user runs a second full test on 28 Dec (they did one on 27 Dec and everything they noticed was fixed). Fix what they report. The party is on 31 Dec.
 
 **Testing:** the Supabase database only holds test data and may be reset or overwritten freely. Player tokens are in the `player_sessions` table.
 
