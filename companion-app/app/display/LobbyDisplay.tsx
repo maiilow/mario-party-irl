@@ -31,13 +31,13 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           : <>Join on your phone: scan the code or open <span className="text-white">{site?.host}</span></>}
       </p>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center gap-10">
-        <div className="grid grid-cols-5 gap-4">
+      <div className="flex-1 min-h-0 flex items-center justify-center gap-16">
+        <div className="grid grid-cols-5 gap-4 shrink-0">
           {GUESTS.map(g => {
             const p = byName.get(g);
             return (
               <div key={g}
-                className={`cc-card w-40 flex flex-col items-center gap-1.5 py-4 px-2 ${p ? 'cc-pop' : ''}`}
+                className={`cc-card w-[min(10rem,12vw)] flex flex-col items-center gap-1.5 py-4 px-2 ${p ? 'cc-pop' : ''}`}
                 style={{ background: p ? '#223060' : '#18223f', color: 'white' }}>
                 <div style={{ opacity: p ? 1 : 0.3 }}>
                   {p
@@ -54,10 +54,10 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
         </div>
 
         {!everyone && site && (
-          <div className="cc-card flex flex-col items-center gap-3 p-5 shrink-0" style={{ background: '#fbf1dc', color: '#1b2745' }}>
-            <div className="font-black text-xl">Scan to join</div>
-            <div className="bg-white p-3 rounded-xl">
-              <QRCodeSVG value={site.url} size={200} level="M" />
+          <div className="cc-card flex flex-col items-center gap-2 p-3 shrink-0" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+            <div className="font-black text-base">Scan to join</div>
+            <div className="bg-white p-2 rounded-lg">
+              <QRCodeSVG value={site.url} size={134} level="M" />
             </div>
           </div>
         )}
