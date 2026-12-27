@@ -1022,7 +1022,8 @@ function handleUseItem(
   if (targetId && targetId !== playerId && TARGET_ITEMS.includes(itemId) && state.players[targetId].items.includes('superShield')) {
     state = removeItem(state, targetId, 'superShield');
     const target = state.players[targetId];
-    return addLog(state, logEntry(playerId, `${ITEMS[itemId].name} on ${target.character} blocked by a Super Shield`));
+    const blocked = { itemId, attackerId: playerId, attackerName: p.realName, targetId, targetName: target.realName };
+    return addLog(state, { ...logEntry(playerId, `${ITEMS[itemId].name} on ${target.character} blocked by a Super Shield`), blocked });
   }
 
   switch (itemId) {
@@ -1477,6 +1478,7 @@ function stepChanges(
     const event = newLog.find(e => e.playerId === p.id && e.event)?.event;
     const bonusStar = newLog.find(e => e.bonusStar)?.bonusStar;
     const bowserSpin = newLog.some(e => e.bowser);
+    const blocked = newLog.find(e => e.blocked && (e.blocked.attackerId === p.id || e.blocked.targetId === p.id))?.blocked;
     if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
@@ -1494,6 +1496,7 @@ function stepChanges(
       ...(bonusStar && stars > 0 ? { bonusStar } : {}),
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
       ...(bowserSpin ? { bowserSpin } : {}),
+      ...(blocked ? { blocked } : {}),
     });
   }
   return found;

@@ -1440,6 +1440,20 @@ describe('item use rules', () => {
     expect(s.current.log[0].description).toContain('blocked');
   });
 
+  it('a blocked attack tells both players: the attacker and the one it protected', () => {
+    let s = patch(patch(mk2(), 'p1', { items: ['booBell'] }), 'p2', { items: ['superShield'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'booBell', targetId: 'p2' });
+    const blocked = (s.current.changes ?? []).filter(c => c.blocked);
+    expect(blocked.map(c => c.playerId).sort()).toEqual(['p1', 'p2']);
+    expect(blocked[0].blocked).toEqual({ itemId: 'booBell', attackerId: 'p1', attackerName: 'Mia', targetId: 'p2', targetName: 'Bob' });
+  });
+
+  it('an attack that goes through is not marked as blocked', () => {
+    let s = patch(mk2(), 'p1', { items: ['shell'] });
+    s = dispatch(s, { type: 'useItem', id: 'u1', playerId: 'p1', itemId: 'shell', targetId: 'p2' });
+    expect((s.current.changes ?? []).some(c => c.blocked)).toBe(false);
+  });
+
   it('the Super Shield cannot be used directly', () => {
     const s = patch(mk2(), 'p1', { items: ['superShield'] });
     expect(itemProblem(s.current, 'p1', 'superShield')).toContain('works by itself');

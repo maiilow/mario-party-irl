@@ -96,7 +96,11 @@ export interface LogEntry {
   bonusStar?: string;     // set on a bonus Star reveal (its Star name)
   bowser?: boolean;       // the result of a Bowser wheel spin (the TV spins the wheel first)
   winner?: boolean;       // the winner reveal
+  // A Super Shield blocked an attack (Shell, Boo Bell, Warp Card, Reverse Mushroom): both players get a popup
+  blocked?: ShieldBlock;
 }
+
+export interface ShieldBlock { itemId: ItemId; attackerId: string; attackerName: string; targetId: string; targetName: string }
 
 // What one action did to one player's coins, Stars and items. Recorded by
 // dispatch for every action, so each phone can pop up what changed for them.
@@ -116,6 +120,7 @@ export interface PlayerChange {
   bonusStar?: string;     // won this bonus Star at the end of the game
   bowserSpin?: boolean;   // from a Bowser wheel spin: the phone waits until the TV wheel has stopped
   starMovedTo?: 1 | 2 | 3 | 4; // the Star moved (shown to every player)
+  blocked?: ShieldBlock;  // a Super Shield blocked an attack this player made or received
 }
 
 export type GamePhase = 'lobby' | 'playing' | 'minigame' | 'finished';
