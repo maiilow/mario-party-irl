@@ -273,17 +273,17 @@ function AnnouncementOverlay({ state }: { state: GameState }) {
   if (!a || state.phase !== 'playing') return null;
   const rules = RULE_CHANGES.filter(r => (a.ids as readonly string[]).includes(r.id));
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-8 p-12" style={{ background: 'rgba(10,16,32,0.94)' }}>
-      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>Round {a.round} of {CONFIG.rounds}</div>
-      <div className="text-6xl font-black">New from now on!</div>
-      <div className="flex flex-col gap-5 w-full max-w-5xl">
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-5 p-12" style={{ background: 'rgba(10,16,32,0.94)' }}>
+      <div className="text-base font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>Round {a.round} of {CONFIG.rounds}</div>
+      <div className="text-4xl font-black">New from now on!</div>
+      <div className="flex flex-col gap-3 w-full max-w-3xl">
         {rules.map((r, i) => (
-          <div key={r.id} className="cc-card cc-pop flex items-center gap-8 px-10 py-7"
-            style={{ background: '#fbf1dc', color: '#1b2745', animationDelay: `${0.3 + i * 0.5}s`, animationFillMode: 'both' }}>
-            <span className="text-7xl shrink-0">{r.icon}</span>
+          <div key={r.id} className="cc-card cc-pop flex items-center gap-5 px-6 py-4"
+            style={{ background: '#2d3f7a', color: 'white', outline: '2px solid rgba(212,169,62,0.6)', animationDelay: `${0.3 + i * 0.5}s`, animationFillMode: 'both' }}>
+            <span className="text-4xl shrink-0">{r.icon}</span>
             <div>
-              <div className="text-4xl font-black">{r.title}</div>
-              <div className="text-2xl font-semibold mt-2 leading-snug">{r.text}</div>
+              <div className="text-2xl font-black" style={{ color: '#d4a93e' }}>{r.title}</div>
+              <div className="text-lg font-semibold mt-1 leading-snug text-white/80">{r.text}</div>
             </div>
           </div>
         ))}
