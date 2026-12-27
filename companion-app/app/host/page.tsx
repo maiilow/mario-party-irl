@@ -11,6 +11,7 @@ import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import { BONUS_REVEAL_MS } from '@/lib/bonusRace';
+import { quizWinner } from '@/lib/reducer';
 import { starSpotOf } from '@/lib/board-utils';
 import { PlayerAvatar } from '../PlayerAvatar';
 
@@ -93,42 +94,46 @@ function VsBattleCard({ state, busy, run }: {
   const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
   const duelists = [state.players[step.attackerId], state.players[step.defenderId]];
   const quiz = step.quiz;
+  const guesses = quiz?.guesses ?? {};
+  const waitingFor = duelists.filter(p => !guesses[p.id]);
+  const winnerId = quizWinner(step);
+  const winner = winnerId ? state.players[winnerId] : null;
 
   return (
     <div className="cc-card p-4" style={{ outline: '2px solid #c94dab' }}>
       <div className="font-black mb-1">VS battle: {battle.name}</div>
       <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
         {quiz && !quiz.answer
-          ? `The TV shows the ${quiz.kind}. When both have guessed, reveal the answer. Stake ${step.stake} coins.`
-          : `${battle.howItWorks}. Stake ${step.stake} coins. Tap the winner.`}
+          ? `The TV shows the ${quiz.kind}. Both pick their guess on their phone, then reveal the answer. Stake ${step.stake} coins.`
+          : `${battle.howItWorks}. Stake ${step.stake} coins.`}
       </p>
-      {quiz && (quiz.answer
-        ? <div className="mb-3 px-3 py-2 rounded-xl font-black text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>Answer: {quiz.answer}</div>
-        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 mb-3 font-black disabled:opacity-40">
-            Reveal the answer
-          </button>)}
-      <div className="flex gap-2">
-        {duelists.map(p => (
-          <button
-            key={p.id}
-            disabled={busy || (!!quiz && !quiz.answer)}
-            onClick={() => run({ type: 'resolveVsBattle', winnerId: p.id })}
-            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40"
-            style={{ background: '#2d3f7a', color: 'white' }}
-          >
-            <Avatar player={p} size={20} />
-            {p.realName}
-          </button>
-        ))}
+      {/* Each duelist: guessing, locked in (hidden until the reveal), or their guess right or wrong */}
+      <div className="flex flex-col gap-1.5 mb-3">
+        {duelists.map(p => {
+          const g = guesses[p.id];
+          const right = quiz?.answer && g === quiz.answer;
+          return (
+            <div key={p.id} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold" style={{ background: '#2d3f7a' }}>
+              <Avatar player={p} size={20} />
+              <span className="flex-1">{p.realName}</span>
+              <span style={{ color: quiz?.answer ? (right ? '#7fd37f' : '#e87a7a') : g ? '#7fd37f' : 'rgba(255,255,255,0.5)' }}>
+                {quiz?.answer ? `${g ?? 'no guess'} ${right ? '✓' : '✗'}` : g ? '✓ locked in' : 'guessing…'}
+              </span>
+            </div>
+          );
+        })}
       </div>
-      <button
-        disabled={busy || (!!quiz && !quiz.answer)}
-        onClick={() => run({ type: 'resolveVsBattle', winnerId: null })}
-        className="w-full mt-2 px-3 py-2 rounded-xl text-sm font-black disabled:opacity-40"
-        style={{ background: 'rgba(255,255,255,0.12)', color: 'white' }}
-      >
-        🤝 Nobody got it: tie, both keep their coins
-      </button>
+      {quiz && (quiz.answer
+        ? <>
+            <div className="mb-3 px-3 py-2 rounded-xl font-black text-center" style={{ background: '#fbf1dc', color: '#1b2745' }}>Answer: {quiz.answer}</div>
+            <button disabled={busy} onClick={() => run({ type: 'resolveVsBattle', winnerId })}
+              className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
+              {winner ? `Pay out: ${winner.realName} wins ${step.stake} coins` : '🤝 Tie: both keep their coins'}
+            </button>
+          </>
+        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
+            {waitingFor.length === 0 ? 'Reveal the answer' : `Reveal now (${waitingFor.map(p => p.realName).join(' and ')} not guessed yet)`}
+          </button>)}
     </div>
   );
 }

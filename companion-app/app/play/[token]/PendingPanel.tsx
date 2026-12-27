@@ -3,14 +3,17 @@
 // part of) and sends the answer to the server. The server decides what happens;
 // this component only offers the choices.
 import { useEffect, useState } from 'react';
-import { BOWSER_CHALLENGES, CONFIG, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
+import { BOWSER_CHALLENGES, CONFIG, GUESTS, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
 import { pendingResponder, vsMaxStake } from '@/lib/reducer';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import type { VsBattleId } from '@/lib/game.config';
 import { newActionId } from '@/lib/actionId';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import Egg from './Egg';
-import { PlayerAvatar } from '../../PlayerAvatar';
+import { Avatar, PlayerAvatar } from '../../PlayerAvatar';
+
+// Quiz battles: every guest can be the answer
+const QUIZ_NAMES: readonly string[] = GUESTS;
 
 // ── Building blocks ──────────────────────────────────────────────────────────
 
@@ -190,6 +193,8 @@ export default function PendingPanel({ state, playerId, token }: {
   // VS: the picked opponent and stake, before sending the challenge
   const [vsTarget, setVsTarget] = useState<string | null>(null);
   const [stake, setStake] = useState<number>(CONFIG.vsMinStake);
+  // Quiz battle: the name picked, before locking it in
+  const [quizPick, setQuizPick] = useState<string | null>(null);
 
   const step = state.pendingQueue[0];
   if (!step || state.phase !== 'playing') return null;
@@ -202,16 +207,17 @@ export default function PendingPanel({ state, playerId, token }: {
   const name = (id: string) => state.players[id]?.realName ?? id;
 
   async function answer(a: PendingAnswer) {
+    return send({ type: 'answerPending', id: newActionId(), playerId, answer: a });
+  }
+
+  async function send(action: Record<string, unknown>) {
     setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: { type: 'answerPending', id: newActionId(), playerId, answer: a },
-          token,
-        }),
+        body: JSON.stringify({ action, token }),
       });
       if (!res.ok) setError((await res.json()).error ?? 'Something went wrong');
     } catch {
@@ -220,6 +226,7 @@ export default function PendingPanel({ state, playerId, token }: {
     setBusy(false);
     setBooDeal(null);
     setVsTarget(null);
+    setQuizPick(null);
   }
 
   let body: React.ReactNode = null;
@@ -325,15 +332,47 @@ export default function PendingPanel({ state, playerId, token }: {
       if (step.attackerId !== playerId && step.defenderId !== playerId) return null;
       const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
       const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
-      body = (
-        <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`}
-          subtitle={step.quiz
-            ? (step.quiz.answer
-              ? `The answer: ${step.quiz.answer}. The host taps the winner. Stake: ${step.stake} coins.`
-              : `Look at the TV: ${step.quiz.kind === 'photo' ? 'who is in the photo?' : 'who is the quote about?'} Stake: ${step.stake} coins.`)
-            : `${battle.howItWorks}. Stake: ${step.stake} coins. The host runs it and taps the winner.`}
-          accent="#c94dab" />
-      );
+      const quiz = step.quiz;
+      if (!quiz) {
+        body = <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`} subtitle={`${battle.howItWorks}. Stake: ${step.stake} coins. The host runs it.`} accent="#c94dab" />;
+        break;
+      }
+      const mine = quiz.guesses?.[playerId];
+      const theirs = quiz.guesses?.[opp];
+      const question = quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is the quote about?';
+      if (quiz.answer) {
+        // After the reveal: both guesses, right or wrong
+        const mark = (g?: string) => g ? `${g} ${g === quiz.answer ? '✓' : '✗'}` : 'no guess ✗';
+        body = (
+          <Panel title={`⚔️ It’s ${quiz.answer}!`} subtitle={`Stake: ${step.stake} coins. The host pays out.`} accent="#c94dab">
+            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>You: {mark(mine)}</div>
+            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>{name(opp)}: {mark(theirs)}</div>
+          </Panel>
+        );
+      } else if (mine) {
+        body = (
+          <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`}
+            subtitle={`You guessed ${mine}. ${theirs ? 'Both have guessed: the host reveals the answer.' : `Waiting for ${name(opp)} to guess…`} Stake: ${step.stake} coins.`}
+            accent="#c94dab" />
+        );
+      } else {
+        body = (
+          <Panel title={`⚔️ ${question}`} subtitle={`Look at the TV and pick a name. You can’t change it once locked in. Stake: ${step.stake} coins vs ${name(opp)}.`} accent="#c94dab">
+            <div className="grid grid-cols-2 gap-2">
+              {QUIZ_NAMES.map(g => (
+                <button key={g} onClick={() => setQuizPick(g)} disabled={busy}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-2xl font-black text-left disabled:opacity-35"
+                  style={{ background: quizPick === g ? '#d4a93e' : '#2d3f7a', color: quizPick === g ? '#1b2745' : 'white' }}>
+                  <Avatar realName={g} character={g} color={quizPick === g ? '#1b2745' : '#3d518f'} size={28} />
+                  {g}
+                </button>
+              ))}
+            </div>
+            <Choice primary label={quizPick ? `Lock in: ${quizPick}` : 'Pick a name'} disabled={busy || !quizPick}
+              onClick={() => quizPick && send({ type: 'quizGuess', id: newActionId(), playerId, guess: quizPick })} />
+          </Panel>
+        );
+      }
       break;
     }
 

@@ -78,6 +78,7 @@ export interface QuizPick {
 
 export interface QuizShown extends QuizPick {
   answer?: string;    // the guest it is about, once the host has revealed it
+  guesses?: Record<string, string>; // playerId → the guest they guessed (locked once picked)
 }
 
 export interface LogEntry {
@@ -187,7 +188,10 @@ export type Action =
   // twoTeam → 1 for winners, 2 for losers; winnerOnly → 1 for the winner.
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
-  | { type: 'resolveVsBattle'; id: string; winnerId: string | null } // null: a tie, nobody guessed right, no coins move
+  // null: a tie, no coins move. Quiz battles: must match quizWinner() (the guesses decide).
+  | { type: 'resolveVsBattle'; id: string; winnerId: string | null }
+  // A duelist locks in who the quote or photo is about (one of GUESTS), before the reveal
+  | { type: 'quizGuess'; id: string; playerId: string; guess: string }
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }

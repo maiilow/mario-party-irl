@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore, removeProblem } from '../reducer';
+import { bonusWinners, dispatch, itemProblem, moveProblem, initialStore, quizWinner, removeProblem } from '../reducer';
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
@@ -682,13 +682,23 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsBattle' });
   });
 
-  it('the winner can only be tapped after the answer is revealed', () => {
+  const guess = (s: GameStore, playerId: string, g: string) =>
+    dispatch(s, { type: 'quizGuess', id: `g-${playerId}`, playerId, guess: g });
+
+  it('the right guess wins the stake, once the answer is revealed', () => {
     let s = inQuiz('zoomedPhoto', PHOTO);
+    s = guess(s, 'p1', 'Kevin');
+    s = guess(s, 'p2', 'Joe');
+    expect(s.current.pendingQueue[0]).toMatchObject({ quiz: { guesses: { p1: 'Kevin', p2: 'Joe' } } });
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p2' });
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' });
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' }); // reveal first
     s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
     expect(s.current.log[0].description).toBe('The photo shows Joe');
+    expect(s.current.log[1].description).toMatch(/guessed Kevin, .* guessed Joe/);
+    expect(quizWinner(s.current.pendingQueue[0] as never)).toBe('p2');
+    // the host can only confirm what the guesses say
+    expect(dispatch(s, { type: 'resolveVsBattle', id: 'r0', winnerId: 'p1' }).current.pendingQueue).toHaveLength(1);
+    expect(dispatch(s, { type: 'resolveVsBattle', id: 'r0', winnerId: null }).current.pendingQueue).toHaveLength(1);
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: 'p2' });
     expect(s.current.players['p2'].coins).toBe(17);
     expect(s.current.players['p1'].coins).toBe(13);
@@ -696,20 +706,40 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(1);
   });
 
-  it('a quiz battle can end in a tie: nobody guessed right, no coins move', () => {
-    let s = inQuiz('zoomedPhoto', PHOTO);
-    const before = { p1: s.current.players['p1'].coins, p2: s.current.players['p2'].coins };
-    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
-    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle' }); // answer first
+  it('a guess is locked once picked, only from the two duelists, only a guest, only before the reveal', () => {
+    let s = inQuiz();
+    s = guess(s, 'p1', 'Kevin');
+    s = guess(s, 'p1', 'Joe');            // locked
+    s = guess(s, 'p3', 'Joe');            // not in the battle
+    s = guess(s, 'p2', 'Nobody');         // not a guest
+    expect((s.current.pendingQueue[0] as { quiz: { guesses: object } }).quiz.guesses).toEqual({ p1: 'Kevin' });
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    s = guess(s, 'p2', 'Joe');            // too late
+    expect((s.current.pendingQueue[0] as { quiz: { guesses: object } }).quiz.guesses).toEqual({ p1: 'Kevin' });
+    // p2 never guessed, so counts as wrong: nobody right, a tie
+    expect(quizWinner(s.current.pendingQueue[0] as never)).toBeNull();
+  });
+
+  it('both wrong is a tie: no coins move, and undo brings the battle back', () => {
+    let s = guess(guess(inQuiz('zoomedPhoto', PHOTO), 'p1', 'Kevin'), 'p2', 'Khoa');
     s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
-    expect(s.current.players['p1'].coins).toBe(before.p1);
-    expect(s.current.players['p2'].coins).toBe(before.p2);
+    expect(s.current.players['p1'].coins).toBe(15);
+    expect(s.current.players['p2'].coins).toBe(15);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
     expect(s.current.log[0].description).toMatch(/nobody guessed right/);
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
+  });
+
+  it('both right is a tie too', () => {
+    let s = guess(guess(inQuiz(), 'p1', 'Joe'), 'p2', 'Joe');
+    s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
+    s = dispatch(s, { type: 'resolveVsBattle', id: 'r1', winnerId: null });
+    expect(s.current.players['p1'].coins).toBe(15);
+    expect(s.current.players['p2'].coins).toBe(15);
+    expect(s.current.log[0].description).toMatch(/both guessed right/);
   });
 
   it('reveal without an answer, or twice, changes nothing', () => {

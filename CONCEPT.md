@@ -248,17 +248,18 @@ VS spaces (10 and 36) trigger:
 | Zoomed-in photo | Guess which guest is in a zoomed-in photo | One zoomed photo per guest |
 | Deathroll | Players take turns rolling in the app. The first roll is 1–100; each later roll is 1–(last result). Whoever rolls exactly 1 loses | — |
 
-The app plays Deathroll itself. For the quiz battles the host runs the quiz and taps the winner on `/host`.
+The app plays Deathroll itself. In the quiz battles both players pick their guess on their phone (decided 27 Dec).
 
 **Quiz submissions (`/submit`, decided 26 Dec):** before the party every guest can send any number of quotes/descriptions and zoomed-in photos, each with who sent it and who it is about (both picked from the guest list), about anyone, themselves too. Nobody can see them, not even the host (who plays): the `quiz_submissions` table and the private `quiz-photos` bucket are closed to the public key; only the server reads them.
 - When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
 - A photo submission has two photos: the zoomed-in one (shown while the players guess) and the full one (shown at the reveal; the server only serves it after the host has revealed the answer). Added 26 Dec; the one photo sent before that has no full photo, so the TV keeps showing the zoomed-in one at its reveal.
-- The TV shows the quote or photo full screen with the two players. The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!"), then taps the winner, or "Nobody got it" when neither guessed right: a tie, no coins move (added 27 Dec).
+- The TV shows the quote or photo full screen with the two players. Each of the two picks a name from `GUESTS` on their phone and locks it in (`quizGuess`; can't be changed). The TV and `/host` show "✓ locked in" but not the guess.
+- The host taps "Reveal the answer" (only then does the server look up who it is about; the TV shows "It's Joe!" and both guesses with ✓ or ✗). The host can reveal before both have guessed; no guess counts as wrong.
+- The host then taps the one payout button: the only player who guessed right wins the stake. Both right or both wrong is a tie: no coins move (decided 27 Dec). The reducer only accepts the result the guesses give (`quizWinner`).
 - Each submission is shown at most once per game (`QUIZ.noRepeats`, decided 26 Dec). Undo puts it back.
 - The two battles are separate: Guess the quote only draws quotes, Zoomed-in photo only draws photos.
 
 **OPEN:**
-- Who records the winner of a quiz battle. Default: the host.
 - What happens when one of the two players has 0 coins. Default: the battle is still played, for 0 coins.
 
 ---

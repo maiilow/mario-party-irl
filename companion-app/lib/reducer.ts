@@ -31,6 +31,7 @@ import {
   QUIZ,
   TWO_TEAM_PAYOUTS,
   VS_BATTLES,
+  GUESTS,
   WINNER_ONLY_PAYOUT,
   YOSHI_EGG_OUTCOMES,
   type BonusStarId,
@@ -188,6 +189,17 @@ export function pendingResponder(state: GameState): string | null {
     case 'applySpace':     return null;
     default:               return currentPlayerId(state);
   }
+}
+
+/**
+ * The winner of a quiz battle once the answer is revealed: the only duelist who
+ * guessed right. null = a tie (both right, or both wrong; no guess counts as wrong).
+ */
+export function quizWinner(step: { attackerId: string; defenderId: string; quiz?: QuizShown }): string | null {
+  const q = step.quiz;
+  if (!q?.answer) return null;
+  const right = [step.attackerId, step.defenderId].filter(id => q.guesses?.[id] === q.answer);
+  return right.length === 1 ? right[0] : null;
 }
 
 /** The highest VS stake: what the poorer of the two players has. */
@@ -1190,11 +1202,25 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return processQueue(state, rng);
     }
 
+    case 'quizGuess': {
+      const step = state.pendingQueue[0];
+      if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer) return state;
+      if (action.playerId !== step.attackerId && action.playerId !== step.defenderId) return state;
+      if (step.quiz.guesses?.[action.playerId]) return state; // locked once picked
+      if (!(GUESTS as readonly string[]).includes(action.guess)) return state;
+      const quiz: QuizShown = { ...step.quiz, guesses: { ...step.quiz.guesses, [action.playerId]: action.guess } };
+      state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
+      return addLog(state, logEntry(action.playerId, 'Locked in a guess'));
+    }
+
     case 'revealQuizAnswer': {
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer || !action.answer) return state;
       const quiz: QuizShown = { ...step.quiz, answer: action.answer };
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
+      const guessed = [step.attackerId, step.defenderId]
+        .map(id => `${state.players[id]?.realName} guessed ${quiz.guesses?.[id] ?? 'nothing'}`);
+      state = addLog(state, logEntry(null, guessed.join(', ')));
       return addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
     }
 
@@ -1202,12 +1228,15 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle') return state;
       if (step.quiz && !step.quiz.answer) return state; // reveal the answer first
+      // Quiz battles: the guesses decide; the host's tap only confirms it.
+      if (step.quiz && action.winnerId !== quizWinner(step)) return state;
       if (action.winnerId === null) {
-        // Neither guessed right: a tie, both keep their stake.
+        // A tie (both right or both wrong): both keep their stake.
         const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
         state = dequeueFirst(state);
         const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
-        state = addLog(state, logEntry(null, `${battle.name}: nobody guessed right. ${names} tie and keep their coins`));
+        const both = step.quiz?.guesses?.[step.attackerId] === step.quiz?.answer;
+        state = addLog(state, logEntry(null, `${battle.name}: ${both ? 'both guessed right' : 'nobody guessed right'}. ${names} tie and keep their coins`));
         return processQueue(state, rng);
       }
       if (action.winnerId !== step.attackerId && action.winnerId !== step.defenderId) return state;
