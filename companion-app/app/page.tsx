@@ -98,7 +98,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges, hideItems }: {
   player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean;
 }) {
   return (
-    <div className={`cc-card flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card h-full flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
       style={{ background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
       <span className="absolute top-2 right-3 font-black text-2xl text-white/20">{rank}</span>
@@ -556,7 +556,7 @@ function Overview({ state }: { state: GameState }) {
                 // the final ranking leaves room above for the winner's gold ring
                 <div className={`grid grid-cols-3 mb-4 ${finished ? 'mt-8 gap-10' : 'gap-4'}`}>
                   {top3.map((p, i) => (
-                    <div key={p.id} style={riseStyle(i + 1)}>
+                    <div key={p.id} className="h-full" style={riseStyle(i + 1)}>
                       <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished}
                         crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
                     </div>
