@@ -10,6 +10,7 @@ import { CONFIG, ITEMS } from '@/lib/game.config';
 import { positionName, stepsBetween } from '@/lib/board-utils';
 import type { ItemId } from '@/lib/game.types';
 import { ITEM_ICON } from '@/lib/itemDisplay';
+import BoardTab from '../BoardTab';
 
 // Items that let a player move further than the die this turn.
 const MOVE_ITEMS: Array<{ id: ItemId; extra: number; label: string }> = [
@@ -17,10 +18,33 @@ const MOVE_ITEMS: Array<{ id: ItemId; extra: number; label: string }> = [
   { id: 'goldenMushroom', extra: CONFIG.goldenRoll, label: '2 throws' },
 ];
 
+/** Tabs at the bottom, like the player page: Me (leave), the numpad, the board. */
+type View = 'enter' | 'board';
+function Tabs({ view, onMe, onView }: { view: View; onMe: () => void; onView: (v: View) => void }) {
+  const tabs: Array<[View | 'me', string, string]> = [['me', '🏠', 'Me'], ['enter', '🔢', 'Enter space'], ['board', '🗺️', 'Board']];
+  return (
+    <nav className="shrink-0 flex"
+      style={{ background: '#0f1830', borderTop: '1px solid rgba(255,255,255,0.08)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {tabs.map(([key, icon, label]) => {
+        const active = view === key;
+        return (
+          <button key={key} onClick={() => key === 'me' ? onMe() : onView(key)}
+            className="flex-1 flex flex-col items-center gap-0.5 pt-2.5 pb-2 relative"
+            style={{ color: active ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
+            <span className="text-xl leading-none">{icon}</span>
+            <span className="text-xs font-black">{label}</span>
+            {active && <span className="absolute top-0 inset-x-8 h-0.5 rounded-full" style={{ background: '#d4a93e' }} />}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
 function NumKey({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   return (
     <button
-      className="cc-key flex items-center justify-center text-xl font-black h-14"
+      className="cc-key flex items-center justify-center text-xl font-black h-[min(3.5rem,7dvh)]"
       style={active ? { background: '#d4a93e', color: '#1b2745' } : undefined}
       onClick={onPress}
     >
@@ -37,6 +61,8 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   const [star, setStar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // The board tab keeps what you typed: switch, count, switch back.
+  const [view, setView] = useState<View>('enter');
 
   // Next keeps this page alive in the background after you leave it, so clear
   // it on the way out; otherwise the next turn starts with the old number and
@@ -46,6 +72,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     setStar(false);
     setSubmitting(false);
     setError('');
+    setView('enter');
   }
   function leave(go: () => void) {
     reset();
@@ -146,6 +173,19 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
     }
   }
 
+  const tabs = <Tabs view={view} onView={setView} onMe={() => leave(() => router.push(`/play/${token}`))} />;
+
+  if (view === 'board') {
+    return (
+      <div className="h-[100dvh] flex flex-col overflow-hidden" style={{ background: '#1b2745' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto pt-5">
+          {me && state && <BoardTab player={me} starSpot={state.starSpot} />}
+        </div>
+        {tabs}
+      </div>
+    );
+  }
+
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden" style={{ background: '#1b2745' }}>
       {/* Top — cream preview */}
@@ -227,7 +267,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
       {/* Bottom — numpad */}
       {/* Bottom two thirds: keys with Confirm right under them, centred */}
       <div className="flex-1 min-h-0 flex flex-col justify-center gap-3 px-6 pt-4"
-        style={{ background: '#1b2745', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        style={{ background: '#1b2745', paddingBottom: '1rem' }}>
         <div className="grid grid-cols-3" style={{ gap: 12 }}>
           {['1','2','3','4','5','6','7','8','9'].map(d => (
             <NumKey key={d} label={d} onPress={() => press(d)} />
@@ -260,6 +300,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
           {submitting ? 'Saving…' : 'Confirm'}
         </button>
       </div>
+      {tabs}
     </div>
   );
 }
