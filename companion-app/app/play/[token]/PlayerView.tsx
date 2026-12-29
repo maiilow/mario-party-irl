@@ -12,7 +12,7 @@ import PendingPanel from './PendingPanel';
 import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import BoardTab from './BoardTab';
 import { newActionId } from '@/lib/actionId';
-import { pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
+import { bonusStarsInPlay, pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
 import { PlayerAvatar } from '../../PlayerAvatar';
 import { serverNow } from '@/lib/serverClock';
 
@@ -535,9 +535,9 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
               <div className="text-sm font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
                 {done
                   ? `⭐ ${player.stars} · 🪙 ${player.coins}`
-                  : shown.length >= BONUS_STARS.length
+                  : shown.length >= bonusStarsInPlay(state).length
                     ? 'All bonus Stars are out. Watch the TV: who wins?'
-                    : `Watch the TV: ${shown.length} of ${BONUS_STARS.length} revealed.`}
+                    : `Watch the TV: ${shown.length} of ${bonusStarsInPlay(state).length} revealed.`}
               </div>
               {mine.length > 0 && (
                 <div className="text-sm font-black mt-2" style={{ color: '#d4a93e' }}>You won: {mine.join(', ')}</div>

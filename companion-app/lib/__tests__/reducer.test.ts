@@ -3,7 +3,7 @@ import { TV_ONLY, bonusWinners, dispatch, drawTeams, itemProblem, moveProblem, i
 import { checkStarPass, findPaths, getStarSpot, shopsPassedEnRoute } from '../board';
 import type { GameStore, Player } from '../game.types';
 import {
-  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, RULE_CHANGES, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, WINNER_ONLY_PAYOUT, UNLUCKY_STAR_VALUE,
+  ALL_ITEM_IDS, CATCHER_PAYOUTS, CONFIG, RULE_CHANGES, EVENTS, ITEMS, LUCKY_OUTCOMES, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS, TWO_TEAM_PAYOUTS, UNLUCKY_STAR_VALUE, TOP_TWO_PAYOUTS,
 } from '../game.config';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -40,6 +40,13 @@ function withPhase(store: GameStore, phase: 'lobby' | 'playing' | 'minigame' | '
 
 /** The popups one action made. */
 const pops = (st: GameStore, id: string) => (st.current.changes ?? []).filter(c => c.id.startsWith(id));
+
+/** 3-player store (Mia, Bob, Cy) in the playing phase. */
+function mk3p(): GameStore {
+  let s = initialStore();
+  for (const [i, name] of ['Mia', 'Bob', 'Cy'].entries()) s = dispatch(s, { type: 'join', id: `j${i}`, playerId: `p${i + 1}`, character: name, realName: name, color: '#fff' });
+  return dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3'] }, () => 0);
+}
 
 /** 2-player store in the playing phase. P1 goes first. */
 function mk2(): GameStore {
@@ -914,9 +921,7 @@ describe('bowser space', () => {
   });
 
   it("round 5+: Bowser's Charity (rng=0.65) gives 10 coins to the last of the others", () => {
-    let s = initialStore();
-    for (const [i, name] of ['Mia', 'Bob', 'Cy'].entries()) s = dispatch(s, { type: 'join', id: `j${i}`, playerId: `p${i + 1}`, character: name, realName: name, color: '#fff' });
-    s = withRound(dispatch(s, { type: 'startGame', id: 'sg', turnOrder: ['p1', 'p2', 'p3'] }, () => 0), 5);
+    let s = withRound(mk3p(), 5);
     s = patch(patch(patch(s, 'p1', { space: 14, coins: 30 }), 'p2', { coins: 4, stars: 1 }), 'p3', { coins: 8 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
     expect(s.current.players['p1'].coins).toBe(20);
@@ -1159,14 +1164,35 @@ describe('payMinigame', () => {
     expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + TWO_TEAM_PAYOUTS.loser);
   });
 
-  it('winner only: only 1st place is paid', () => {
-    let s = withPhase(mk2(), 'minigame');
+  it('top two (Cup crush): both winners get 10, everyone else 3; each popup says the place', () => {
+    let s = withPhase(mk3p(), 'minigame');
     s = dispatch(s, {
       type: 'payMinigame', id: 'mg1', gameId: 'cupCrush',
-      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
+      rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 1 }, { playerId: 'p3', rank: 2 }],
     });
-    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + WINNER_ONLY_PAYOUT);
-    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins);
+    expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.winner);
+    expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.winner);
+    expect(s.current.players['p3'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.other);
+    expect(pops(s, 'mg1').find(c => c.playerId === 'p3')?.reason).toBe(`Blindfold cup crush: Everyone else, +${TOP_TWO_PAYOUTS.other} coins`);
+    expect(s.current.minigameResult?.rows.map(r => r.playerId)).toEqual(['p1', 'p2', 'p3']);
+    expect(s.current.log[0].description).toBe('Blindfold cup crush: Mia & Bob win');
+  });
+
+  it('pays out once per round; another draw is refused after paying', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = { ...s, current: { ...s.current, minigameId: 'cupHead', playedMinigames: ['cupHead'] } };
+    const paid = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }] });
+    expect(dispatch(paid, { type: 'payMinigame', id: 'mg2', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }] })).toBe(paid);
+    expect(dispatch(paid, { type: 'redrawMinigame', id: 'rd' })).toBe(paid);
+  });
+
+  it('redrawMinigame: draws another game and puts the first one back', () => {
+    let s = withPhase(mk2(), 'minigame');
+    s = dispatch(s, { type: 'drawMinigame', id: 'd1' }, seq(0));
+    const first = s.current.minigameId!;
+    s = dispatch(s, { type: 'redrawMinigame', id: 'd2' }, seq(0));
+    expect(s.current.minigameId).not.toBe(first);
+    expect(s.current.playedMinigames).toEqual([s.current.minigameId]);
   });
 
   it('catcher: catcher gets base + per catch, everyone else base − per caught', () => {
@@ -1178,7 +1204,7 @@ describe('payMinigame', () => {
 
   it('every minigame in the config has a known payout type', () => {
     for (const g of MINIGAMES) {
-      expect(['ranked', 'twoTeam', 'winnerOnly', 'catcher']).toContain(g.payout);
+      expect(['ranked', 'twoTeam', 'topTwo', 'catcher']).toContain(g.payout);
     }
   });
 
@@ -1329,7 +1355,7 @@ describe('changes for popups', () => {
     });
     expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: MINIGAME_PAYOUTS[1], stars: 0 });
     expect(changesOf(s, 'p2')[0]).toMatchObject({ coins: MINIGAME_PAYOUT_OTHER });
-    expect(changesOf(s, 'p1')[0].reason).toContain('payouts');
+    expect(changesOf(s, 'p1')[0].reason).toBe(`Cup head battle: 1st, +${MINIGAME_PAYOUTS[1]} coins`);
   });
 
   it('a Shell records a loss for the target and the used item for the thrower', () => {
@@ -1579,8 +1605,9 @@ describe('bonus Stars', () => {
     let s = withPhase(mk2(), 'minigame');
     s = { ...s, current: { ...s.current, round: CONFIG.rounds } };
     s = dispatch(s, { type: 'payMinigame', id: 'mg1', gameId: 'cupHead', rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }] });
-    s = dispatch(s, { type: 'nextRound', id: 'nr' });
+    s = dispatch(s, { type: 'nextRound', id: 'nr' }, () => 0.999); // the shuffle keeps the order: the first 3 are drawn
     expect(s.current.phase).toBe('finished');
+    expect(s.current.bonusStarIds).toEqual(['minigame', 'coin', 'event']);
 
     s = dispatch(s, { type: 'revealBonusStar', id: 'b1' });               // Minigame Star → p1
     expect(s.current.bonusAwards?.[0]).toMatchObject({ id: 'minigame', winners: ['p1'] });
@@ -1589,11 +1616,9 @@ describe('bonus Stars', () => {
 
     s = dispatch(s, { type: 'revealBonusStar', id: 'b2' });               // Coin Star → p1 (highest balance)
     s = dispatch(s, { type: 'revealBonusStar', id: 'b3' });               // Event Star → nobody landed: nobody
-    s = dispatch(s, { type: 'revealBonusStar', id: 'b4' });               // Lucky Star
-    s = dispatch(s, { type: 'revealBonusStar', id: 'b5' });               // Unlucky Star
-    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'coin', 'event', 'lucky', 'unlucky']);
+    expect(s.current.bonusAwards?.map(a => a.id)).toEqual(['minigame', 'coin', 'event']);
     expect(s.current.bonusAwards?.[2].winners).toEqual([]);
-    const after = dispatch(s, { type: 'revealBonusStar', id: 'b6' });     // no sixth
+    const after = dispatch(s, { type: 'revealBonusStar', id: 'b4' });     // no fourth
     expect(after).toBe(s);
   });
 

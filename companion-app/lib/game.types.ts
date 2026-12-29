@@ -144,6 +144,12 @@ export interface PlayerStats {
   starsLost?: number;     // to other players (Unlucky Star)
 }
 
+export interface MinigameResult {
+  gameId: MinigameId;
+  at: number;
+  rows: Array<{ playerId: string; coins: number; place: string }>; // best first
+}
+
 export interface BonusAward {
   id: BonusStarId;
   winners: string[];      // player ids (all tied players); empty if nobody scored
@@ -182,6 +188,9 @@ export interface GameState {
   // Bonus Stars: counters per player, and the Stars revealed so far after the last round.
   stats?: Record<string, PlayerStats>;
   bonusAwards?: BonusAward[];
+  bonusStarIds?: BonusStarId[]; // the bonus Stars drawn for this game (BONUS_STARS_DRAWN), set when the game ends
+  // The round's minigame payout, for the TV's results card (cleared on nextRound)
+  minigameResult?: MinigameResult;
   winnerRevealedAt?: number; // the host revealed the winner (after all bonus Stars)
   // Quiz submissions shown in VS battles this game (never shown again this game).
   usedSubmissions?: string[];
@@ -206,7 +215,7 @@ export type Action =
   | { type: 'hostAdjust'; id: string; playerId: string; coinDelta?: number; starDelta?: number }
   | { type: 'moveStar'; id: string; newSpot: 1 | 2 | 3 | 4 }
   // rankings: ranked → place per player (team members share a place);
-  // twoTeam → 1 for winners, 2 for losers; winnerOnly → 1 for the winner.
+  // twoTeam → 1 for winners, 2 for losers; topTwo → 1 for the two winners.
   // catcher → catcherId + caught instead of rankings.
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
   // The host's "Pay out". null: a tie, no coins move. Quiz battles ignore winnerId: the guesses decide (quizWinner).
@@ -216,6 +225,7 @@ export type Action =
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
+  | { type: 'redrawMinigame'; id: string } // the host draws another game; the drawn one goes back in the pool
   | { type: 'drawTeams'; id: string } // the host draws the teams again
   | { type: 'dismissAnnouncement'; id: string } // the host closes the new-rules announcement
   | { type: 'drawLetter'; id: string }

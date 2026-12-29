@@ -158,8 +158,9 @@ export const RULE_CHANGES = [
 export type RuleChangeId = typeof RULE_CHANGES[number]['id'];
 
 // ─── Bonus Stars (§11) ───────────────────────────────────────────────────────
-// Revealed one by one by the host after the last round. Tied players all get
-// the Star. Nobody gets it if the best score is 0.
+// After the last round the app draws bonusStarsDrawn of them at random (decided 30 Dec;
+// kept secret until then), and the host reveals them one by one. Tied players all
+// get the Star. Nobody gets it if the best score is 0.
 export const BONUS_STARS = [
   { id: 'minigame' as const, name: 'Minigame Star', description: 'Most coins won in minigames', unit: 'coins won' },
   { id: 'coin'     as const, name: 'Coin Star',     description: 'Highest coin balance at any point in the game', unit: 'coins at most' },
@@ -169,6 +170,7 @@ export const BONUS_STARS = [
 ] as const;
 
 export type BonusStarId = typeof BONUS_STARS[number]['id'];
+export const BONUS_STARS_DRAWN = 3;
 
 // Unlucky Star (decided 26 Dec): a Star lost (Boo's Bargain) counts as this many coins lost.
 // Counted as lost: red spaces, Shell, Boo Bell, Boo's Bargain, Shooting Star payments.
@@ -184,11 +186,13 @@ export const EVENT_STAR_SPACES = ['event', 'vs', 'bowser'] as const;
 export const MINIGAME_PAYOUTS: Record<number, number> = { 1: 10, 2: 7, 3: 5 };
 export const MINIGAME_PAYOUT_OTHER = 3;
 export const TWO_TEAM_PAYOUTS = { winner: 10, loser: 3 } as const;
-export const WINNER_ONLY_PAYOUT = 15;
+// Top two (decided 30 Dec, Cup crush): 1st and 2nd get `winner` each, everyone else `other`
+export const TOP_TWO_PAYOUTS = { winners: 2, winner: 10, other: 3 } as const;
+// Decided 30 Dec: the catcher starts at 0, the dodgers at 9
 export const CATCHER_PAYOUTS = {
-  catcherBase: 5,   // the catcher starts with this
+  catcherBase: 0,   // the catcher starts with this
   perCatch: 1,      // catcher gets this per person caught
-  dodgerBase: 15,   // every dodger starts with this
+  dodgerBase: 9,    // every dodger starts with this
   perCaught: 1,     // every dodger loses this per person caught (1 vs 9)
 } as const;
 
@@ -196,13 +200,13 @@ export const CATCHER_PAYOUTS = {
 // /materials lists them all, plus the tasks to do before the party.
 export interface Material { item: string; amount: string; check?: boolean }
 
-export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'winnerOnly' | 'catcher';
+export type MinigamePayoutType = 'ranked' | 'twoTeam' | 'topTwo' | 'catcher';
 
 export const MINIGAMES = [
   { id: 'krillion',        name: 'Krillion puffer fish',            format: 'Solo, on phones',            payout: 'ranked',     howItWorks: 'Everyone plays in one room on their phone; ranking from the game', materials: [], tasks: ['Everyone installs the Krillion app (the room is made on the spot)'] },
   { id: 'cupFlip',         name: 'Cup flip',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Everyone has a cup in front of them to flip; the next teammate starts once the one before is done. The team with all cups flipped first wins', materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }, { item: 'Table', amount: '1' }], tasks: [] },
   { id: 'newYearScramble', name: 'Happy New Year scramble',         format: 'Solo',                       payout: 'ranked',     howItWorks: 'Make as many words as possible from the letters of HAPPY NEW YEAR', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }, { item: 'Timer (a phone)', amount: '1' }], tasks: [] },
-  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'winnerOnly', howItWorks: 'Blindfolded, find and crush a cup on the floor; fastest wins', materials: [{ item: 'Blindfold', amount: '1' }, { item: 'Plastic cups', amount: '1' }], tasks: [] },
+  { id: 'cupCrush',        name: 'Blindfold cup crush',             format: 'Solo',                       payout: 'topTwo',     howItWorks: 'Blindfolded, find and crush a cup on the floor; the two fastest win', materials: [{ item: 'Blindfold', amount: '1' }, { item: 'Plastic cups', amount: '1' }], tasks: [] },
   { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }], tasks: [] },
   { id: 'candlePlate',     name: 'Candle and plate',                format: '5 pairs'                   , payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', materials: [{ item: 'Candles', amount: '1 per pair (5) + spares' }, { item: 'Lighter', amount: '1' }, { item: 'Paper plates', amount: '1 per pair (5) + spares' }], tasks: [] },
   { id: 'bottleReach',     name: 'Bottle reach',                    format: '5 pairs',                    payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while their partner holds them', materials: [{ item: 'Bottles', amount: '1 per pair (5)' }, { item: 'Tape', amount: '1 roll, for the start line' }], tasks: [] },

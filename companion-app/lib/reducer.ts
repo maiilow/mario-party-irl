@@ -36,7 +36,8 @@ import {
   TWO_TEAM_PAYOUTS,
   VS_BATTLES,
   GUESTS,
-  WINNER_ONLY_PAYOUT,
+  TOP_TWO_PAYOUTS,
+  BONUS_STARS_DRAWN,
   YOSHI_EGG_OUTCOMES,
   type BonusStarId,
   type BowserEventId,
@@ -219,7 +220,7 @@ function payStake(state: GameState, winnerId: string, loserId: string, stake: nu
   const actual = Math.min(stake, state.players[loserId].coins);
   state = addCoins(state, loserId, -actual);
   state = addCoins(state, winnerId, actual);
-  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].character} beats ${state.players[loserId].character} and wins ${actual} coins`, actual));
+  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beats ${state.players[loserId].realName} and wins ${actual} coins`, actual));
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
@@ -341,7 +342,7 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
       const t = state.players[targetId];
       state = setPlayer(state, { ...p, space: t.space });
       state = setPlayer(state, { ...t, space: p.space });
-      state = addLog(state, logEntry(playerId, `Haunted Mirror: swapped spaces with ${t.character}`));
+      state = addLog(state, logEntry(playerId, `Haunted Mirror: ${p.realName} swapped spaces with ${t.realName}`));
       return state;
     }
 
@@ -832,7 +833,7 @@ function handleAnswerPending(
       if (!Number.isInteger(stake) || stake < min || stake > max) return state;
       state = dequeueFirst(state);
 
-      state = addLog(state, logEntry(playerId, `VS ${defender.character} for ${stake} coins. ${defender.character} picks the battle`));
+      state = addLog(state, logEntry(playerId, `${attacker.realName} challenges ${defender.realName} for ${stake} coins. ${defender.realName} picks the battle`));
       state = prependQueue(state, {
         type: 'chooseVsBattle',
         attackerId: playerId,
@@ -849,7 +850,7 @@ function handleAnswerPending(
       const { attackerId, defenderId, stake } = step;
       if (!battle.quiz) {
         state = dequeueFirst(state);
-        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
+        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].realName} picks ${battle.name}`));
       }
 
       if (battle.id === 'deathroll') {
@@ -871,7 +872,7 @@ function handleAnswerPending(
         const quiz: QuizShown = { id: pick.id, kind: pick.kind, ...(pick.quote !== undefined ? { quote: pick.quote } : {}), ...(pick.hasFull ? { hasFull: true } : {}) };
         state = { ...state, usedSubmissions: [...(state.usedSubmissions ?? []), pick.id] };
         state = dequeueFirst(state);
-        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].character} picks ${battle.name}`));
+        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].realName} picks ${battle.name}`));
         return prependQueue(state, { type: 'vsBattle', battleId: battle.id, attackerId, defenderId, stake, quiz });
       }
       return state;
@@ -880,7 +881,7 @@ function handleAnswerPending(
     case 'deathroll': {
       // The server rolls 1–currentMax for the current roller.
       const roll = Math.floor(rng() * step.currentMax) + 1;
-      const rollerName = state.players[step.currentRollerId].character;
+      const rollerName = state.players[step.currentRollerId].realName;
 
       if (roll === 1) {
         const loserId = step.currentRollerId;
@@ -931,7 +932,7 @@ function handleAnswerPending(
           const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
           state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
           state = loseCoinsUnlucky(state, ans.targetId, steal).state;
-          state = addLog(state, logEntry(playerId, `Boo's Bargain: stole ${steal} coins from ${target.character}`, steal - CONFIG.booBargainCoinCost));
+          state = addLog(state, logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost));
         }
       } else if (ans.choice === 'stealStar' && ans.targetId) {
         const p = state.players[playerId];
@@ -942,7 +943,7 @@ function handleAnswerPending(
           state = bumpStats(state, ans.targetId, s => ({ ...s, starsLost: (s.starsLost ?? 0) + 1 }));
           const updatedP = state.players[playerId];
           state = setPlayer(state, { ...updatedP, stars: updatedP.stars + 1 });
-          state = addLog(state, logEntry(playerId, `Boo's Bargain: stole a Star from ${target.character}`, -CONFIG.booBargainStarCost, 1));
+          state = addLog(state, logEntry(playerId, `Boo's Bargain: ${p.realName} stole a Star from ${target.realName}`, -CONFIG.booBargainStarCost, 1));
         }
       } else {
         state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
@@ -1038,7 +1039,7 @@ function handleUseItem(
     state = removeItem(state, targetId, 'superShield');
     const target = state.players[targetId];
     const blocked = { itemId, attackerId: playerId, attackerName: p.realName, targetId, targetName: target.realName };
-    return addLog(state, { ...logEntry(playerId, `${ITEMS[itemId].name} on ${target.character} blocked by a Super Shield`), blocked });
+    return addLog(state, { ...logEntry(playerId, `${p.realName}'s ${ITEMS[itemId].name} on ${target.realName} was blocked by a Super Shield`), blocked });
   }
 
   switch (itemId) {
@@ -1047,15 +1048,15 @@ function handleUseItem(
       const target = state.players[targetId];
       if (!target) return state;
       state = loseCoinsUnlucky(state, targetId, CONFIG.shellCost).state;
-      state = addLog(state, logEntry(playerId, `Shell: ${target.character} loses ${CONFIG.shellCost} coins`));
+      state = addLog(state, logEntry(playerId, `Shell: ${p.realName} hit ${target.realName}, −${CONFIG.shellCost} coins`));
       return state;
     }
 
     case 'reverseMushroom': {
       const target = state.players[targetId!];
       state = setPlayer(state, { ...target, reversed: true });
-      const who = targetId === playerId ? 'themselves' : target.character;
-      return addLog(state, logEntry(playerId, `Reverse Mushroom on ${who}: their next move goes backwards`));
+      const who = targetId === playerId ? 'themselves' : target.realName;
+      return addLog(state, logEntry(playerId, `Reverse Mushroom: ${p.realName} used it on ${who}, their next move goes backwards`));
     }
 
     case 'warpCard': {
@@ -1066,7 +1067,7 @@ function handleUseItem(
       const theirSpace = target.space;
       state = setPlayer(state, { ...state.players[playerId], space: theirSpace });
       state = setPlayer(state, { ...target, space: mySpace });
-      state = addLog(state, logEntry(playerId, `Warp Card: swapped positions with ${target.character}`));
+      state = addLog(state, logEntry(playerId, `Warp Card: ${p.realName} swapped places with ${target.realName}`));
       return state;
     }
 
@@ -1077,7 +1078,7 @@ function handleUseItem(
       const steal = Math.min(CONFIG.booBellMax, target.coins);
       state = loseCoinsUnlucky(state, targetId, steal).state;
       state = addCoins(state, playerId, steal);
-      state = addLog(state, logEntry(playerId, `Boo Bell: stole ${steal} coins from ${target.character}`));
+      state = addLog(state, logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} coins from ${target.realName}`));
       return state;
     }
 
@@ -1109,13 +1110,19 @@ function handleUseItem(
 
 // ─── Minigame payout ──────────────────────────────────────────────────────────
 
+const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
 function handlePayMinigame(
   state: GameState,
   action: Extract<Action, { type: 'payMinigame' }>,
 ): GameState {
-  if (state.phase !== 'minigame') return state;
+  if (state.phase !== 'minigame' || state.minigameResult) return state; // once per round (undo to correct it)
   const game = MINIGAMES.find(g => g.id === action.gameId);
   if (!game) return state;
+
+  // What each player gets and their place, for the popups and the TV's results card
+  const rows: Array<{ playerId: string; coins: number; place: string; order: number }> = [];
+  let summary: string;
 
   if (game.payout === 'catcher') {
     const { catcherId } = action;
@@ -1124,25 +1131,39 @@ function handlePayMinigame(
     const catcherPay = CATCHER_PAYOUTS.catcherBase + caught * CATCHER_PAYOUTS.perCatch;
     const dodgerPay = Math.max(0, CATCHER_PAYOUTS.dodgerBase - caught * CATCHER_PAYOUTS.perCaught);
     for (const id of state.turnOrder) {
-      state = addCoins(state, id, id === catcherId ? catcherPay : dodgerPay);
+      rows.push(id === catcherId
+        ? { playerId: id, coins: catcherPay, place: `Catcher, caught ${caught}`, order: 0 }
+        : { playerId: id, coins: dodgerPay, place: 'Dodger', order: 1 });
     }
-    return addLog(state, logEntry(null, `${game.name}: ${state.players[catcherId].character} caught ${caught} (+${catcherPay}), everyone else +${dodgerPay}`));
+    summary = `${game.name}: ${state.players[catcherId].realName} caught ${caught} (+${catcherPay}), everyone else +${dodgerPay}`;
+  } else {
+    for (const { playerId, rank } of action.rankings) {
+      if (!isActive(state, playerId)) continue;
+      if (game.payout === 'twoTeam') {
+        rows.push({ playerId, coins: rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser, place: rank === 1 ? 'Winning team' : 'Losing team', order: rank });
+      } else if (game.payout === 'topTwo') {
+        rows.push({ playerId, coins: rank === 1 ? TOP_TWO_PAYOUTS.winner : TOP_TWO_PAYOUTS.other, place: rank === 1 ? 'Winner' : 'Everyone else', order: rank });
+      } else {
+        rows.push({ playerId, coins: MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER, place: MINIGAME_PAYOUTS[rank] ? ordinal(rank) : 'Everyone else', order: rank });
+      }
+    }
+    const top = rows.filter(r => r.order === 1).map(r => state.players[r.playerId].realName);
+    summary = top.length ? `${game.name}: ${top.join(' & ')} ${top.length === 1 ? 'wins' : 'win'}` : `${game.name}: payouts applied`;
   }
 
-  for (const { playerId, rank } of action.rankings) {
-    if (!isActive(state, playerId)) continue;
-    let payout: number;
-    if (game.payout === 'twoTeam') {
-      payout = rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser;
-    } else if (game.payout === 'winnerOnly') {
-      payout = rank === 1 ? WINNER_ONLY_PAYOUT : 0;
-    } else {
-      payout = MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER;
-    }
-    state = addCoins(state, playerId, payout);
+  rows.sort((x, y) => x.order - y.order || y.coins - x.coins);
+  const notes: Record<string, string> = {};
+  for (const r of rows) {
+    state = addCoins(state, r.playerId, r.coins);
+    notes[r.playerId] = `${game.name}: ${r.place}, +${r.coins} coins`;
   }
+  state = { ...state, minigameResult: { gameId: game.id, at: Date.now(), rows: rows.map(({ playerId, coins, place }) => ({ playerId, coins, place })) } };
+  return addLog(state, { ...logEntry(null, summary), notes });
+}
 
-  return addLog(state, logEntry(null, `${game.name}: payouts applied`));
+/** The bonus Stars in play this game: the ones drawn at the end, or all of them in a game that ended before the draw existed. */
+export function bonusStarsInPlay(state: GameState) {
+  return state.bonusStarIds ? state.bonusStarIds.map(id => BONUS_STARS.find(b => b.id === id)!) : [...BONUS_STARS];
 }
 
 // ─── Main reducer ─────────────────────────────────────────────────────────────
@@ -1195,7 +1216,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       }
       state = { ...state, turnOrder, turnIndex, phase, bonusSteps };
       state = setPlayer(state, { ...gone, left: true });
-      return addLog(state, logEntry(action.playerId, `${gone.character} (${gone.realName}) went home: ${gone.stars} ⭐ and ${gone.coins} coins kept as they are`));
+      return addLog(state, logEntry(action.playerId, `${gone.realName} went home: ${gone.stars} ⭐ and ${gone.coins} coins kept as they are`));
     }
 
     case 'resetGame': {
@@ -1250,7 +1271,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     case 'revealBonusStar': {
       if (state.phase !== 'finished') return state;
       const shown = state.bonusAwards ?? [];
-      const def = BONUS_STARS[shown.length];
+      const def = bonusStarsInPlay(state)[shown.length];
       if (!def) return state;
       const { winners, score } = bonusWinners(state, def.id);
       for (const pid of winners) {
@@ -1270,7 +1291,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     case 'revealWinner': {
       // After every bonus Star: the final ranking (Stars, then coins; ties all win)
       if (state.phase !== 'finished' || state.winnerRevealedAt) return state;
-      if ((state.bonusAwards ?? []).length < BONUS_STARS.length) return state;
+      if ((state.bonusAwards ?? []).length < bonusStarsInPlay(state).length) return state;
       const names = finalWinners(state).map(p => p.realName).join(' & ');
       return addLog({ ...state, winnerRevealedAt: Date.now() }, { ...logEntry(null, `And the winner is… ${names}!`), winner: true });
     }
@@ -1284,6 +1305,19 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const game = pool[Math.floor(rng() * pool.length)];
       state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [], minigameTeams: undefined };
       state = addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+      return withTeams(state, rng);
+    }
+
+    case 'redrawMinigame': {
+      // Another game instead of the drawn one (before paying out); the drawn one goes back in the pool.
+      if (state.phase !== 'minigame' || !state.minigameId || state.minigameResult) return state;
+      const current = state.minigameId;
+      const played = (state.playedMinigames ?? []).filter(id => id !== current);
+      const pool = MINIGAMES.filter(g => !played.includes(g.id) && g.id !== current);
+      if (pool.length === 0) return state;
+      const game = pool[Math.floor(rng() * pool.length)];
+      state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [], minigameTeams: undefined };
+      state = addLog(state, logEntry(null, `New draw for round ${state.round}: ${game.name}`));
       return withTeams(state, rng);
     }
 
@@ -1343,9 +1377,16 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (state.phase !== 'minigame') return state;
       const nextRound = state.round + 1;
       if (nextRound > CONFIG.rounds) {
-        return addLog({ ...state, phase: 'finished' }, logEntry(null, 'Game over! Time for the bonus Stars'));
+        // Draw which bonus Stars are given out (secret until now), in the order they are revealed
+        const pool: BonusStarId[] = BONUS_STARS.map(b => b.id);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        state = { ...state, phase: 'finished', bonusStarIds: pool.slice(0, BONUS_STARS_DRAWN) };
+        return addLog(state, logEntry(null, `Game over! Time for ${BONUS_STARS_DRAWN} bonus Stars`));
       }
-      state = { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined, announcement: undefined };
+      state = { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined, minigameResult: undefined, announcement: undefined };
       // Rules that start this round are announced on every screen
       const starting = RULE_CHANGES.filter(r => r.fromRound === nextRound);
       if (starting.length === 0) return state;

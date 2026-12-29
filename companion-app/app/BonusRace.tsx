@@ -4,7 +4,7 @@
 // shows the whole race when it comes back.
 import { useEffect, useState } from 'react';
 import { BONUS_STARS } from '@/lib/game.config';
-import { bonusScore } from '@/lib/reducer';
+import { bonusScore, bonusStarsInPlay } from '@/lib/reducer';
 import type { GameState, Player } from '@/lib/game.types';
 import { RACE_INTRO_MS, RACE_RESULT_MS, RACE_RUN_MS, raceKeyframes, raceProgress } from '@/lib/bonusRace';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -76,7 +76,7 @@ export default function BonusRace({ state }: { state: GameState }) {
     <div className="fixed inset-0 z-50 flex flex-col items-center px-10 py-8" style={{ background: '#1b2745' }}>
       <div className="text-center cc-pop">
         <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>
-          Bonus Star {number} of {BONUS_STARS.length}
+          Bonus Star {number} of {bonusStarsInPlay(state).length}
         </div>
         <div className="text-6xl font-black leading-tight">{def.name}</div>
         <div className="text-2xl font-bold text-white/60">{def.description}</div>

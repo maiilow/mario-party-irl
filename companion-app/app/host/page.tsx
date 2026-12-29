@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/useGameState';
 import {
   BONUS_STARS, CATCHER_PAYOUTS, CHARACTERS, CONFIG, ITEMS, MINIGAMES, MINIGAME_PAYOUT_OTHER, MINIGAME_PAYOUTS,
-  MINIGAME_LETTERS, MINIGAME_TEAMS, RULE_CHANGES, TWO_TEAM_PAYOUTS, VS_BATTLES, WINNER_ONLY_PAYOUT, getMinigame, teamName, type Material, type MinigameId,
+  MINIGAME_LETTERS, MINIGAME_TEAMS, RULE_CHANGES, TOP_TWO_PAYOUTS, TWO_TEAM_PAYOUTS, VS_BATTLES, getMinigame, teamName, type Material, type MinigameId,
 } from '@/lib/game.config';
 import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { quizWinner } from '@/lib/reducer';
+import { bonusStarsInPlay, quizWinner } from '@/lib/reducer';
 import { PlayerAvatar } from '../PlayerAvatar';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -123,10 +123,10 @@ function zonesFor(payout: MinigamePayoutType): Zone[] {
         { key: 'win', label: 'Winning team', pays: `+${TWO_TEAM_PAYOUTS.winner} each` },
         { key: POOL, label: 'Losing team', pays: `+${TWO_TEAM_PAYOUTS.loser} each` },
       ];
-    case 'winnerOnly':
+    case 'topTwo':
       return [
-        { key: 'win', label: 'Winner', pays: `+${WINNER_ONLY_PAYOUT}`, max: 1 },
-        { key: POOL, label: 'Everyone else', pays: '+0' },
+        { key: 'win', label: `Winners (the ${TOP_TWO_PAYOUTS.winners} fastest)`, pays: `+${TOP_TWO_PAYOUTS.winner} each`, max: TOP_TWO_PAYOUTS.winners },
+        { key: POOL, label: 'Everyone else', pays: `+${TOP_TWO_PAYOUTS.other}` },
       ];
     case 'catcher':
       return [
@@ -206,9 +206,10 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
     }
     setZoneOf(prev => {
       const next = { ...prev };
-      // A zone that holds one player: the one already there goes back to the pool.
-      if (zone.max === 1) {
-        for (const [id, k] of Object.entries(next)) if (k === key && id !== playerId) delete next[id];
+      // A full zone (max players): the one placed there first goes back to the pool.
+      if (zone.max !== undefined && key !== POOL) {
+        const there = Object.keys(next).filter(id => next[id] === key && id !== playerId);
+        if (there.length >= zone.max) delete next[there[0]];
       }
       if (key === POOL) delete next[playerId]; else next[playerId] = key;
       return next;
@@ -280,6 +281,12 @@ function MinigamePanel({ state, players, busy, run, onPaid }: {
           <div className="font-black text-lg leading-tight">{drawn.name}</div>
           {drawn.howItWorks && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{drawn.howItWorks}</p>}
           {drawn.materials.length > 0 && <p className="text-xs font-semibold mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Needs: {drawn.materials.map((m: Material) => `${m.item} (${m.amount})`).join(', ')}</p>}
+          {!state.minigameResult && left > 0 && (
+            <button disabled={busy} onClick={() => run({ type: 'redrawMinigame' })}
+              className="mt-2 px-3 py-1.5 rounded-lg text-xs font-black disabled:opacity-40" style={{ background: '#1b2745' }}>
+              🔀 Draw another game (this one goes back in the pool)
+            </button>
+          )}
           {state.minigameTeams && (
             <div className="mt-2 flex flex-col gap-1">
               {state.minigameTeams.map((team, i) => (
@@ -416,7 +423,7 @@ function BonusStarsPanel({ state, busy, run }: {
   state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown>;
 }) {
   const shown = state.bonusAwards ?? [];
-  const next = BONUS_STARS[shown.length];
+  const next = bonusStarsInPlay(state)[shown.length];
   // No waiting for the TV: the host decides when the next reveal comes
   const ranking = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
   const top = ranking[0];
@@ -449,7 +456,7 @@ function BonusStarsPanel({ state, busy, run }: {
             Reveal {next.name}
           </button>
           <p className="text-xs font-semibold mt-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
-            {next.description}. {shown.length + 1} of {BONUS_STARS.length}.
+            {next.description}. {shown.length + 1} of {bonusStarsInPlay(state).length}.
           </p>
         </>
       ) : !state.winnerRevealedAt ? (

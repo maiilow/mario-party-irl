@@ -14,7 +14,7 @@ import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
-import { TV_ONLY, finalRanking, finalWinners } from '@/lib/reducer';
+import { TV_ONLY, bonusStarsInPlay, finalRanking, finalWinners } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
 import { serverNow } from '@/lib/serverClock';
 
@@ -197,7 +197,7 @@ function FinishedBanner({ state, pending, finalStage }: {
       <div key={latest.id} className={box} style={style}>
         <span className="text-[2.4rem] shrink-0">⭐</span>
         <div className="flex-1 min-w-0">
-          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
+          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {bonusStarsInPlay(state).length} · {def.description}</div>
           <div className="text-[1.5rem] font-black leading-tight">{def.name}</div>
           <div className="text-base font-bold text-white/60 mt-1">Who gets it…?</div>
         </div>
@@ -210,7 +210,7 @@ function FinishedBanner({ state, pending, finalStage }: {
       <div key={latest.id} className={box} style={style}>
         <span className="text-[2.4rem] shrink-0">⭐</span>
         <div className="flex-1 min-w-0">
-          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {BONUS_STARS.length} · {def.description}</div>
+          <div className={label} style={{ color: '#d4a93e' }}>Bonus Star {shown.length} of {bonusStarsInPlay(state).length} · {def.description}</div>
           <div className="text-[1.5rem] font-black leading-tight">{def.name}</div>
           <div className="text-base font-bold text-white/80 mt-1">
             {ws.length ? `${ws.map(p => p.realName).join(' & ')} · ${latest.score} ${def.unit}` : 'Nobody qualified'}
@@ -226,7 +226,7 @@ function FinishedBanner({ state, pending, finalStage }: {
       <div>
         <div className={label} style={{ color: '#d4a93e' }}>Game over</div>
         <div className="text-[1.5rem] font-black leading-tight">Time for the bonus Stars!</div>
-        <div className="text-[0.9rem] font-bold text-white/60 mt-1">{BONUS_STARS.map(b => b.name).join(' · ')}</div>
+        <div className="text-[0.9rem] font-bold text-white/60 mt-1">{bonusStarsInPlay(state).length} of the {BONUS_STARS.length} bonus Stars were drawn. Which ones?</div>
       </div>
     </div>
   );
