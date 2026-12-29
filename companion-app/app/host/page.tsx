@@ -532,6 +532,16 @@ function Lobby({ state }: { state: GameState }) {
     setBusy(false);
   }
 
+  async function fill() {
+    if (!confirm('Join every guest who hasn\'t joined yet, each with a free character? For testing. Undo removes them one by one; Reset game removes all.')) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/test-fill', { method: 'POST' });
+      if (!res.ok) alert((await res.json()).error ?? 'Something went wrong');
+    } catch { alert('No connection. Try again.'); }
+    setBusy(false);
+  }
+
   async function start() {
     if (!confirm(`Start the game with ${ids.length} players? Nobody can join after this.`)) return;
     await run({ type: 'startGame', turnOrder: ids });
@@ -594,6 +604,13 @@ function Lobby({ state }: { state: GameState }) {
         <button disabled={busy || ids.length === 0} onClick={start} className="cc-btn w-full py-4 text-lg disabled:opacity-40">
           Start the game
         </button>
+
+        {/* For testing the layout: fills the lobby with every guest who hasn't joined */}
+        {ids.length < CHARACTERS.length && (
+          <button disabled={busy} onClick={fill} className="cc-btn-outline w-full py-3 mt-3 text-sm font-black disabled:opacity-40">
+            🧪 Fill with test players (everyone who hasn&apos;t joined)
+          </button>
+        )}
       </div>
     </div>
   );
