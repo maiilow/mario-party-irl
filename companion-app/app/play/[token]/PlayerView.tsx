@@ -514,7 +514,7 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
                 <div className="flex-1 min-w-0">
                   <div className="font-black leading-tight truncate">{p.realName}{p.id === playerId ? ' (you)' : ''}{p.left ? ' 🏠' : ''}</div>
                   <div className="text-xs font-bold truncate" style={{ color: now ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
-                    {now ? '🎲 Their turn · ' : ''}{p.space === null ? 'Start' : `Space ${p.space}`}{p.reversed ? ' · ↩ backwards' : ''}
+                    {now ? '🎲 Their turn · ' : ''}📍 {p.space === null ? 'Start' : p.space}{p.reversed ? ' · ↩ backwards' : ''}
                     {p.items.length > 0 && <> · {p.items.map((it, k) => <span key={k}>{ITEM_ICON[it]}</span>)}</>}
                   </div>
                 </div>

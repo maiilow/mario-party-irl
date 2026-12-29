@@ -72,8 +72,8 @@ function ItemIcons({ player }: { player: Player }) {
 }
 
 /** Where the player's token stands. */
-function SpaceBadge({ player, short }: { player: Player; short?: boolean }) {
-  const at = player.space === null ? 'Start' : short ? String(player.space) : `Space ${player.space}`;
+function SpaceBadge({ player }: { player: Player }) {
+  const at = player.space === null ? 'Start' : String(player.space);
   return <span className="text-sm font-bold text-white/70 whitespace-nowrap" title={`Space ${player.space ?? 'Start'}`}>📍 {at}</span>;
 }
 
@@ -106,7 +106,7 @@ function PlayerRow({ player, rank, glow, crowned, hideItems, current }: { player
         <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-sm font-bold text-white/80">
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
           <StatBadge icon="🪙" value={player.coins} />
-          {!hideItems && <SpaceBadge player={player} short />}
+          {!hideItems && <SpaceBadge player={player} />}
           {!hideItems && <ItemIcons player={player} />}
         </div>
       </div>
