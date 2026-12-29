@@ -530,6 +530,65 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
   );
 }
 
+// ── Game history (the TV log) ─────────────────────────────────────────────────
+// Every line the TV shows; lines in a row about the same player share one card.
+// Cards newest first, the lines inside a card in the order they happened.
+type LogGroup = { playerId: string | null; entries: LogEntry[] };
+
+function groupLog(log: LogEntry[]): LogGroup[] {
+  const groups: LogGroup[] = [];
+  for (const e of log) {
+    const last = groups[groups.length - 1];
+    if (last && last.playerId === e.playerId) last.entries.push(e);
+    else groups.push({ playerId: e.playerId, entries: [e] });
+  }
+  return groups;
+}
+
+function GameLog({ state, playerId, now }: { state: GameState; playerId: string; now: number }) {
+  const [shown, setShown] = useState(8);
+  // Hidden until the TV has shown them: a spinning Bowser wheel's result, the bonus Stars and the winner
+  const log = state.log.filter(e => !spinning(e, now) && !QUIET.test(e.description)
+    && !((e.bonusStar || e.winner) && !state.winnerRevealedAt));
+  const groups = groupLog(log);
+  if (!groups.length) return null;
+  return (
+    <div className="mx-5 mb-6">
+      <div className="font-black mb-3">Game history</div>
+      <div className="flex flex-col gap-2">
+        {groups.slice(0, shown).map(g => {
+          const p = g.playerId ? state.players[g.playerId] : null;
+          return (
+            <div key={g.entries[0].id} className="cc-card px-4 py-3" style={{ background: g.playerId === playerId ? '#2d3f7a' : undefined }}>
+              <div className="flex items-center gap-2 mb-1">
+                {p ? <PlayerAvatar player={p} size={22} /> : <span>📣</span>}
+                <span className="text-xs font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>
+                  {p ? `${p.realName}${p.id === playerId ? ' (you)' : ''}` : 'Game'}
+                </span>
+              </div>
+              {g.entries.slice().reverse().map(e => (
+                <div key={e.id} className="flex items-start justify-between gap-3 py-0.5">
+                  <span className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                    {e.landed !== undefined ? `📍 ${e.description.replace(/^.* landed on /, '')}` : e.description}
+                  </span>
+                  {e.coinDelta !== undefined && e.coinDelta !== 0 && (
+                    <span className="text-sm font-black shrink-0" style={{ color: e.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>
+                      {e.coinDelta > 0 ? '+' : ''}{e.coinDelta}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      {groups.length > shown && (
+        <button onClick={() => setShown(n => n + 8)} className="cc-btn-outline w-full py-2.5 mt-3 text-sm font-black">Show more</button>
+      )}
+    </div>
+  );
+}
+
 // ── History ───────────────────────────────────────────────────────────────────
 // Your own lines, grouped by turn: each landing starts a group with what followed.
 type Turn = { head: LogEntry | null; lines: Array<{ entry: LogEntry; text: string }> };
@@ -926,7 +985,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
       </>)}
 
-      {tab === 'scores' && <ScoresTab state={state} playerId={playerId} />}
+      {tab === 'scores' && <><ScoresTab state={state} playerId={playerId} /><GameLog state={state} playerId={playerId} now={now} /></>}
       {tab === 'board' && <BoardTab player={player} starSpot={state.starSpot} />}
 
       {/* Tabs, always at the bottom. A dot on "Me" when something waits for you there. */}
