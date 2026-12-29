@@ -3,7 +3,7 @@
 // character's first letter.
 import { guestPhoto } from '@/lib/game.config';
 
-// Dark letters on light character colours (Toad, Boo, Rosalina…), white on the rest.
+// Dark letters on light character colours (Toad, Kirby, Koopa…), white on the rest.
 export function textOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

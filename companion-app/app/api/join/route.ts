@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  // Accept the config id ("donkeykong") or the display name ("Donkey Kong").
+  // Accept the config id ("shyguy") or the display name ("Shy Guy").
   const wanted = String(body.character ?? '').trim().toLowerCase();
   const character = CHARACTERS.find(c => c.id === wanted || c.name.toLowerCase() === wanted);
   const realName = String(body.realName ?? '').trim().replace(/\s+/g, ' ');

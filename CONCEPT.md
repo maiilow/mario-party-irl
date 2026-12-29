@@ -54,17 +54,18 @@ The player with the most Stars wins. Coins break ties.
 
 | Character | Player | Colour |
 |---|---|---|
-| Mario | Mia | Red `#E63946` |
+| Mario | — | Red `#E63946` |
 | Luigi | — | Green `#2E9E4F` |
-| Peach | — | Pink `#F48FB1` |
-| Daisy | — | Orange `#F4A261` |
-| Rosalina | — | Light blue `#A8D8EA` |
 | Yoshi | — | Light green `#90D26D` |
 | Toad | — | White/red `#FAFAFA` |
-| Wario | — | Yellow `#F4D03F` |
-| Waluigi | — | Purple `#9B59B6` |
-| Donkey Kong | — | Brown `#8B6914` |
-| Boo | — | Ghost white `#E8E8E8` |
+| Toadette | — | Hot pink `#E0457B` |
+| Kirby | — | Light pink `#F7A8C8` |
+| Koopa | — | Yellow `#F4D03F` |
+| Goomba | — | Brown `#8B5A2B` |
+| Shy Guy | — | Dark red `#9D0208` |
+| Bob-Omb | — | Slate grey `#5C677D` |
+
+Roster changed 29 Dec 2026 to the ten characters above (was Mario, Luigi, Peach, Daisy, Rosalina, Yoshi, Toad, Wario, Waluigi, Donkey Kong, Boo).
 
 Costume idea: one accessory in the character's colour is enough. Players pick characters on the night; the host assigns in `game.config.ts` beforehand if costumes are planned.
 
@@ -536,7 +537,7 @@ Realtime is enabled on `game_state`; the browser client subscribes to changes au
 
 Phase 5 is done:
 - `/` in the lobby is the join screen (pick a character, type a name, get your player link). Taken characters show who has them. A phone that has joined sees "Open my page".
-- `/api/join` looks the character up in `CHARACTERS` (so Donkey Kong is `donkeykong`), trims the name (max `CONFIG.maxNameLength`), and refuses a taken character or a game that has started. `join` can no longer be sent to `/api/action`.
+- `/api/join` looks the character up in `CHARACTERS` (so Shy Guy is `shyguy`), trims the name (max `CONFIG.maxNameLength`), and refuses a taken character or a game that has started. `join` can no longer be sent to `/api/action`.
 - `/host` in the lobby lists the players in turn order (join order, move with ↑ ↓) and has "Start the game".
 - Fixed: an action the reducer ignores no longer adds an undo step.
 

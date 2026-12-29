@@ -37,16 +37,15 @@ export const CONFIG = {
 
 export const CHARACTERS = [
   { id: 'mario',       name: 'Mario',        color: '#E63946' },
-  { id: 'luigi',       name: 'Luigi',         color: '#2E9E4F' },
-  { id: 'peach',       name: 'Peach',         color: '#F48FB1' },
-  { id: 'daisy',       name: 'Daisy',         color: '#F4A261' },
-  { id: 'rosalina',    name: 'Rosalina',      color: '#A8D8EA' },
-  { id: 'yoshi',       name: 'Yoshi',         color: '#90D26D' },
-  { id: 'toad',        name: 'Toad',          color: '#FAFAFA' },
-  { id: 'wario',       name: 'Wario',         color: '#F4D03F' },
-  { id: 'waluigi',     name: 'Waluigi',       color: '#9B59B6' },
-  { id: 'donkeykong',  name: 'Donkey Kong',   color: '#8B6914' },
-  { id: 'boo',         name: 'Boo',           color: '#E8E8E8' },
+  { id: 'luigi',       name: 'Luigi',        color: '#2E9E4F' },
+  { id: 'yoshi',       name: 'Yoshi',        color: '#90D26D' },
+  { id: 'toad',        name: 'Toad',         color: '#FAFAFA' },
+  { id: 'toadette',    name: 'Toadette',     color: '#E0457B' },
+  { id: 'kirby',       name: 'Kirby',        color: '#F7A8C8' },
+  { id: 'koopa',       name: 'Koopa',        color: '#F4D03F' },
+  { id: 'goomba',      name: 'Goomba',       color: '#8B5A2B' },
+  { id: 'shyguy',      name: 'Shy Guy',      color: '#9D0208' },
+  { id: 'bobomb',      name: 'Bob-Omb',      color: '#5C677D' },
 ] as const;
 
 export type CharacterId = typeof CHARACTERS[number]['id'];
