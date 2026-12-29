@@ -39,8 +39,9 @@ export async function addPhoto(submitter: string, answer: string, zoomed: Blob, 
 
 /**
  * Submissions of this kind that a battle between these guests may show.
- * A test submission (game_id set) belongs to that one game only, and comes
- * before every other one there: while one is left, only test submissions are drawn.
+ * A test submission (game_id set) belongs to that one game only. A game that has
+ * test submissions only ever draws those (none left: the battle has none), so a
+ * test game never shows a real guest's submission.
  */
 async function eligible(state: GameState, kind: QuizKind, guests: string[]) {
   const { data, error } = await serverClient()
@@ -49,10 +50,10 @@ async function eligible(state: GameState, kind: QuizKind, guests: string[]) {
     .eq('kind', kind);
   if (error) throw new Error(error.message);
   const used = QUIZ.noRepeats ? new Set(state.usedSubmissions ?? []) : new Set<string>();
-  const open = (data ?? []).filter(r => !guests.includes(r.submitter) && !used.has(r.id)
-    && (!r.game_id || r.game_id === state.gameId));
-  const tests = open.filter(r => r.game_id);
-  return tests.length > 0 ? tests : open;
+  const rows = data ?? [];
+  const testGame = rows.some(r => r.game_id && r.game_id === state.gameId);
+  return rows.filter(r => !guests.includes(r.submitter) && !used.has(r.id)
+    && (testGame ? r.game_id === state.gameId : !r.game_id));
 }
 
 function duelGuests(state: GameState, attackerId: string, defenderId: string): string[] {
