@@ -32,6 +32,8 @@ export const CONFIG = {
   shootingStarCoins: 1, // Shooting Star: what each drawn player pays
   starGrabFallback: 20, // coins lost if no star for Star Grab
   changesKept: 150,     // change popups: how many recent changes the state keeps
+  quizCountdownSeconds: 3, // quiz battles: both duelists tap Ready, then 3-2-1, then the quote or photo shows
+  quizGuessSeconds: 60,    // …and everyone has this long to lock in a guess (or until all have)
 } as const;
 
 export const CHARACTERS = [

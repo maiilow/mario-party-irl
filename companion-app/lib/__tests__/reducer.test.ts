@@ -38,6 +38,14 @@ function withPhase(store: GameStore, phase: 'lobby' | 'playing' | 'minigame' | '
   return { ...store, current: { ...store.current, phase } };
 }
 
+/** A quiz battle at the front of the queue: both ready and the countdown over (test only). */
+function started(s: GameStore): GameStore {
+  const step = s.current.pendingQueue[0] as { quiz?: object };
+  return { ...s, current: { ...s.current, pendingQueue: [{ ...step, quiz: { ...step.quiz, ready: ['p1', 'p2'], startedAt: Date.now() - 1 } } as never, ...s.current.pendingQueue.slice(1)] } };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const quizOf = (s: GameStore) => (s.current.pendingQueue[0] as any).quiz;
+
 /** The popups one action made. */
 const pops = (st: GameStore, id: string) => (st.current.changes ?? []).filter(c => c.id.startsWith(id));
 
@@ -721,8 +729,12 @@ describe('vs space and 1 vs 1 battles', () => {
   const PHOTO = { id: 'ph1', kind: 'photo' as const };
 
   /** As challenged(), then p2 picks a quiz battle with the submission the server picked. */
-  function inQuiz(battleId: 'guessTheQuote' | 'zoomedPhoto' = 'guessTheQuote', submission: { id: string; kind: 'quote' | 'photo'; quote?: string } = QUOTE): GameStore {
+  function picked(battleId: 'guessTheQuote' | 'zoomedPhoto' = 'guessTheQuote', submission: { id: string; kind: 'quote' | 'photo'; quote?: string } = QUOTE): GameStore {
     return dispatch(challenged(), { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId, submission } });
+  }
+  /** As picked(), then both are ready and the countdown is over. */
+  function inQuiz(battleId: 'guessTheQuote' | 'zoomedPhoto' = 'guessTheQuote', submission: { id: string; kind: 'quote' | 'photo'; quote?: string } = QUOTE): GameStore {
+    return started(picked(battleId, submission));
   }
 
   it('picking a quiz battle shows the submission and waits for the host', () => {
@@ -730,6 +742,45 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', battleId: 'guessTheQuote', stake: 2, quiz: { id: 'q1', kind: 'quote', quote: 'Always late, never sorry' } });
     expect(s.current.usedSubmissions).toEqual(['q1']);
     expect(s.current.turnIndex).toBe(0);
+  });
+
+  it('the quote shows once both duelists are ready, after a countdown; nobody can guess before', () => {
+    let s = picked();
+    s = guess(s, 'p1', 'Joe');
+    expect(quizOf(s).guesses).toBeUndefined();
+    s = dispatch(s, { type: 'quizReady', id: 'r1', playerId: 'p1' });
+    expect(quizOf(s)).toMatchObject({ ready: ['p1'] });
+    expect(quizOf(s).startedAt).toBeUndefined();
+    s = dispatch(s, { type: 'quizReady', id: 'r2', playerId: 'p2' });
+    expect(quizOf(s).startedAt).toBeGreaterThan(Date.now() + 1000); // counting down
+    s = guess(s, 'p1', 'Joe');
+    expect(quizOf(s).guesses).toBeUndefined();
+  });
+
+  it('everyone may guess, not only the duelists', () => {
+    let s = inQuiz();
+    s = guess(s, 'p1', 'Kevin');
+    s = guess(s, 'p1', 'Joe');            // locked
+    s = guess(s, 'p3', 'Joe');            // not a player
+    expect(quizOf(s).guesses).toEqual({ p1: 'Kevin' });
+  });
+
+  it('time up: a phone can only end the guessing once the time is really over', () => {
+    let s = inQuiz();
+    s = dispatch(s, { type: 'quizTimeUp', id: 't1', playerId: 'p1', answer: 'Joe' });
+    expect(quizOf(s).answer).toBeUndefined();
+    s = { ...s, current: { ...s.current, pendingQueue: [{ ...s.current.pendingQueue[0], quiz: { ...quizOf(s), startedAt: Date.now() - CONFIG.quizGuessSeconds * 1000 - 1 } } as never, ...s.current.pendingQueue.slice(1)] } };
+    s = dispatch(s, { type: 'quizTimeUp', id: 't2', playerId: 'p1', answer: 'Joe' });
+    expect(quizOf(s).answer).toBe('Joe');
+  });
+
+  it('both right: the one who locked in first wins', () => {
+    let s = guess(guess(inQuiz(), 'p2', 'Joe'), 'p1', 'Joe');
+    const q = quizOf(s);
+    s = { ...s, current: { ...s.current, pendingQueue: [{ ...s.current.pendingQueue[0], quiz: { ...q, guessAt: { p2: 100, p1: 200 } } } as never] } };
+    s = payOut(dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' }));
+    expect(s.current.players['p2'].coins).toBe(17);
+    expect(s.current.players['p1'].coins).toBe(13 + CONFIG.landingCoins);
   });
 
   it('a photo with a full version is marked, so the TV can show it at the reveal', () => {
@@ -752,7 +803,7 @@ describe('vs space and 1 vs 1 battles', () => {
   });
 
   const guess = (s: GameStore, playerId: string, g: string) =>
-    dispatch(s, { type: 'quizGuess', id: `g-${playerId}`, playerId, guess: g });
+    dispatch(s, { type: 'quizGuess', id: `g-${playerId}-${g}`, playerId, guess: g });
 
   const payOut = (s: GameStore) => dispatch(s, { type: 'resolveVsBattle', id: 'pay' });
 
@@ -766,8 +817,7 @@ describe('vs space and 1 vs 1 battles', () => {
     s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } }); // still on the TV
     expect(s.current.players['p2'].coins).toBe(15);
-    expect(s.current.log[0].description).toBe('The photo shows Joe');
-    expect(s.current.log[1].description).toMatch(/guessed Kevin, .* guessed Joe/);
+    expect(s.current.log[0].description).toBe('The photo shows Joe. Right: Bob (1 of 2)');
     // the guesses decide, whatever winner is sent
     s = dispatch(s, { type: 'resolveVsBattle', id: 'pay', winnerId: 'p1' });
     expect(s.current.players['p2'].coins).toBe(17);
@@ -776,7 +826,7 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.turnIndex).toBe(1);
   });
 
-  it('a guess is locked once picked, only from the two duelists, only a guest, only before the reveal', () => {
+  it('a guess is locked once picked, only a guest, only before the reveal', () => {
     let s = inQuiz();
     s = guess(s, 'p1', 'Kevin');
     s = guess(s, 'p1', 'Joe');            // locked
@@ -802,8 +852,10 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
   });
 
-  it('both right is a tie too', () => {
+  it('both right at the very same moment is a tie', () => {
     let s = guess(guess(inQuiz(), 'p1', 'Joe'), 'p2', 'Joe');
+    const q = quizOf(s);
+    s = { ...s, current: { ...s.current, pendingQueue: [{ ...s.current.pendingQueue[0], quiz: { ...q, guessAt: { p1: 100, p2: 100 } } } as never] } };
     s = payOut(dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' }));
     expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(15);
@@ -1968,6 +2020,7 @@ describe('+3 for landing (gift, Lucky, event, VS, shop)', () => {
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins); // waiting to pick an opponent
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p2', stake: 2 } });
     s = dispatch(s, { type: 'answerPending', id: 'e3', playerId: 'p2', answer: { type: 'chooseVsBattle', battleId: 'zoomedPhoto', submission: { id: 'ph9', kind: 'photo' } } });
+    s = started(s);
     s = dispatch(s, { type: 'quizGuess', id: 'g', playerId: 'p1', guess: 'Joe' });
     s = dispatch(s, { type: 'revealQuizAnswer', id: 'v', answer: 'Joe' });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
@@ -1996,5 +2049,77 @@ describe('shops closed in the last round', () => {
   it('the last round announces it', () => {
     const s = dispatch(withPhase(withRound(mk2(), CONFIG.rounds - 1), 'minigame'), { type: 'nextRound', id: 'n' });
     expect(s.current.announcement?.ids).toContain('shopsClosed');
+  });
+});
+
+describe('history: a line for every landing', () => {
+  it('says who landed where, and is not part of the popup text', () => {
+    const s = dispatch(patch(mk2(), 'p1', { space: 3 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
+    const line = s.current.log.find(e => e.landed === 4);
+    expect(line?.description).toBe('Mia landed on space 4 (Coins)');
+    expect(pops(s, 'e1').find(c => c.playerId === 'p1')?.reason).toBe(`+${CONFIG.coinsGain} coins`);
+  });
+});
+
+describe('player corrections', () => {
+  const enter = (s: GameStore, id: string, playerId: string, spaceId: number) => dispatch(s, { type: 'enterSpace', id, playerId, spaceId }, seq(0.99));
+
+  it('Undo my turn: back to before the turn, while nobody else has played since', () => {
+    let s = patch(mk2(), 'p1', { space: 3 });
+    const before = s.current;
+    s = enter(s, 'e1', 'p1', 4);
+    expect(s.current.turnIndex).toBe(1);
+    s = dispatch(s, { type: 'undoMyTurn', id: 'u1', playerId: 'p1' });
+    expect(s.current.players.p1).toEqual(before.players.p1);
+    expect(s.current.turnIndex).toBe(0);
+    expect(s.current.log[0].description).toBe('Mia undid their turn and goes again');
+    expect(dispatch(s, { type: 'undoMyTurn', id: 'u2', playerId: 'p1' })).toBe(s); // once
+    s = enter(s, 'e2', 'p1', 5);                                                   // and goes again
+    expect(s.current.players.p1.space).toBe(5);
+  });
+
+  it('Undo my turn also works in the middle of the turn (e.g. a shop is waiting)', () => {
+    let s = patch(mk2(), 'p1', { space: 50, coins: 30 });
+    s = enter(s, 'e1', 'p1', 51);
+    expect(s.current.pendingQueue[0]).toMatchObject({ type: 'shop' });
+    s = dispatch(s, { type: 'undoMyTurn', id: 'u1', playerId: 'p1' });
+    expect(s.current.pendingQueue).toEqual([]);
+    expect(s.current.players.p1.space).toBe(50);
+  });
+
+  it('Undo my turn is refused for another player, and once the next player has started', () => {
+    let s = patch(mk2(), 'p1', { space: 3 });
+    s = enter(s, 'e1', 'p1', 4);
+    expect(dispatch(s, { type: 'undoMyTurn', id: 'u1', playerId: 'p2' })).toBe(s);
+    s = enter(s, 'e2', 'p2', 2);
+    expect(dispatch(s, { type: 'undoMyTurn', id: 'u2', playerId: 'p1' })).toBe(s);
+  });
+
+  it('the host can undo a player\'s undo', () => {
+    let s = enter(patch(mk2(), 'p1', { space: 3 }), 'e1', 'p1', 4);
+    const after = s.current.players.p1;
+    s = dispatch(s, { type: 'undoMyTurn', id: 'u1', playerId: 'p1' });
+    s = dispatch(s, { type: 'undo', id: 'hu' });
+    expect(s.current.players.p1).toEqual(after);
+  });
+
+  it('Fix my space: moves only the token, until the player before them starts their next turn', () => {
+    let s = mk3p();
+    s = enter(s, 'e1', 'p1', 4);   // p1's turn
+    s = enter(s, 'e2', 'p2', 3);   // p2
+    const coins = s.current.players.p1.coins;
+    s = dispatch(s, { type: 'fixMySpace', id: 'f1', playerId: 'p1', spaceId: 5 });
+    expect(s.current.players.p1).toMatchObject({ space: 5, coins });
+    expect(s.current.log[0].description).toBe('Mia corrected their space: 4 → 5 (nothing else changes)');
+    s = enter(s, 'e3', 'p3', 2);   // p3 is before p1: once they have started, it is too late
+    expect(dispatch(s, { type: 'fixMySpace', id: 'f2', playerId: 'p1', spaceId: 6 })).toBe(s);
+  });
+
+  it('Fix my space is refused before your first turn and during your own turn', () => {
+    let s = mk3p();
+    expect(dispatch(s, { type: 'fixMySpace', id: 'f1', playerId: 'p2', spaceId: 5 })).toBe(s);
+    s = patch(s, 'p1', { items: ['mushroom'] });
+    s = dispatch(s, { type: 'useItem', id: 'i1', playerId: 'p1', itemId: 'mushroom' });
+    expect(dispatch(s, { type: 'fixMySpace', id: 'f2', playerId: 'p1', spaceId: 5 })).toBe(s);
   });
 });

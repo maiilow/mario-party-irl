@@ -4,7 +4,8 @@
 // Player actions require a valid session token matching action.playerId.
 import { NextRequest, NextResponse } from 'next/server';
 import { signedInAs } from '@/lib/auth';
-import { dispatch, itemProblem, moveProblem, removeProblem } from '@/lib/reducer';
+import { allGuessed, dispatch, fixSpaceProblem, itemProblem, moveProblem, removeProblem, undoTurnProblem } from '@/lib/reducer';
+import { newActionId } from '@/lib/actionId';
 import { loadStore, saveStore, getSession, deleteSessions } from '@/lib/db';
 import { VS_BATTLES } from '@/lib/game.config';
 import { pickSubmission, quizAnswer } from '@/lib/quiz';
@@ -87,7 +88,15 @@ export async function POST(req: NextRequest) {
       action.answer.submission = pick;
     }
   }
-  if (action.type === 'revealQuizAnswer') {
+  if (action.type === 'undoMyTurn') {
+    const problem = undoTurnProblem(store, action.playerId);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
+  if (action.type === 'fixMySpace') {
+    const problem = fixSpaceProblem(store.current, action.playerId, action.spaceId);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
+  if (action.type === 'revealQuizAnswer' || action.type === 'quizTimeUp') {
     const step = store.current.pendingQueue[0];
     delete action.answer;
     if (step?.type === 'vsBattle' && step.quiz) {
@@ -97,7 +106,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const newStore = dispatch(store, action);
+  let newStore = dispatch(store, action);
+  // The last guess is in: reveal straight away
+  const step = newStore.current.pendingQueue[0];
+  if (action.type === 'quizGuess' && newStore !== store && step?.type === 'vsBattle' && step.quiz && !step.quiz.answer && allGuessed(newStore.current, step.quiz)) {
+    const answer = await quizAnswer(step.quiz.id);
+    if (answer) newStore = dispatch(newStore, { type: 'revealQuizAnswer', id: newActionId(), answer });
+  }
   await saveStore(newStore);
 
   // A removed player's old links must not open the page of whoever takes the character next.

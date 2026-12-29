@@ -52,6 +52,7 @@ import {
   getStarSpot,
   shopsPassedEnRoute,
 } from './board';
+import { SPACE_LABEL } from './board-utils';
 
 // ─── Utility helpers ─────────────────────────────────────────────────────────
 
@@ -201,13 +202,29 @@ export function pendingResponder(state: GameState): string | null {
 
 /**
  * The winner of a quiz battle once the answer is revealed: the only duelist who
- * guessed right. null = a tie (both right, or both wrong; no guess counts as wrong).
+ * guessed right, or if both did, the one who locked in first (decided 30 Dec).
+ * null = a tie (both wrong; no guess counts as wrong).
  */
 export function quizWinner(step: { attackerId: string; defenderId: string; quiz?: QuizShown }): string | null {
   const q = step.quiz;
   if (!q?.answer) return null;
   const right = [step.attackerId, step.defenderId].filter(id => q.guesses?.[id] === q.answer);
-  return right.length === 1 ? right[0] : null;
+  if (right.length === 1) return right[0];
+  if (right.length === 2) {
+    const [a, b] = right.map(id => q.guessAt?.[id]);
+    if (a !== undefined && b !== undefined && a !== b) return a < b ? right[0] : right[1];
+  }
+  return null;
+}
+
+/** When the guessing ends in a quiz battle (everyone has CONFIG.quizGuessSeconds once it shows). */
+export function quizDeadline(quiz: QuizShown): number | null {
+  return quiz.startedAt ? quiz.startedAt + CONFIG.quizGuessSeconds * 1000 : null;
+}
+
+/** Everyone still in the game has locked in a guess. */
+export function allGuessed(state: GameState, quiz: QuizShown): boolean {
+  return state.turnOrder.filter(id => isActive(state, id)).every(id => quiz.guesses?.[id]);
 }
 
 /** The highest VS stake: what the poorer of the two players has. */
@@ -582,7 +599,7 @@ function finishVsBattle(state: GameState, step: Extract<PendingStep, { type: 'vs
   if (winnerId === null) {
     const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
     const both = !!step.quiz?.answer && step.quiz.guesses?.[step.attackerId] === step.quiz.answer;
-    const why = step.quiz ? (both ? 'both guessed right' : 'nobody guessed right') : 'a tie';
+    const why = step.quiz ? (both ? 'both guessed right at the same moment' : 'nobody guessed right') : 'a tie';
     state = addLog(state, logEntry(null, `${battle.name}: ${why}. ${names} tie and keep their coins`));
   } else {
     const loserId = winnerId === step.attackerId ? step.defenderId : step.attackerId;
@@ -739,6 +756,7 @@ function handleEnterSpace(
 
   // Move the player; any Mushroom bonus and Reverse Mushroom are used up by this move
   state = setPlayer(state, { ...player, space: spaceId, reversed: false });
+  state = addLog(state, { ...logEntry(playerId, `${player.realName} landed on space ${spaceId} (${SPACE_LABEL[getSpace(spaceId).type]})`), landed: spaceId });
   if ((EVENT_STAR_SPACES as readonly string[]).includes(getSpace(spaceId).type)) {
     state = bumpStats(state, playerId, s => ({ ...s, eventLandings: s.eventLandings + 1 }));
   }
@@ -1011,6 +1029,38 @@ export function itemProblem(state: GameState, playerId: string, itemId: ItemId, 
     if (!targetId || !isActive(state, targetId)) return 'Pick a player';
     if (targetId === playerId && !SELF_TARGET_ITEMS.includes(itemId)) return 'Pick another player';
   }
+  return null;
+}
+
+// ─── Player corrections ───────────────────────────────────────────────────────
+
+/** The player's own turn is the latest thing that happened (undoMyTurn): why not, or null. */
+export function undoTurnProblem(store: GameStore, playerId: string): string | null {
+  const s = store.current;
+  const t = s.turnStart;
+  if (!t || t.playerId !== playerId) return 'Only your own turn can be undone, while nobody else has played since';
+  if (s.phase === 'finished' || s.phase === 'lobby') return 'The game is not running';
+  if (s.round !== t.round || (s.phase === 'minigame' && s.minigameId)) return 'Too late: the minigame has been drawn. Ask the host';
+  const steps = s.processedActionIds.length - t.actionCount;
+  if (steps <= 0) return 'Nothing to undo yet';
+  if (steps > store.history.length) return 'Too much has happened to undo it. Ask the host';
+  return null;
+}
+
+/** fixMySpace: why not, or null. Open after your turn until the player before you starts their next one. */
+export function fixSpaceProblem(state: GameState, playerId: string, spaceId: number): string | null {
+  const p = state.players[playerId];
+  if (!p || !isActive(state, playerId)) return 'You are not in the game';
+  if (state.phase !== 'playing' && state.phase !== 'minigame') return 'The game is not running';
+  if (!isBoardPosition(spaceId)) return 'That space is not on the board';
+  if (p.space === spaceId) return 'You are already on that space';
+  const mine = state.lastTurnSeq?.[playerId];
+  if (mine === undefined) return 'You have not had a turn yet';
+  if (state.turnStart?.playerId === playerId && state.turnStart.round === state.round && state.turnStart.turnIndex === state.turnIndex && state.phase === 'playing') {
+    return 'It is your turn: use Undo my turn instead';
+  }
+  const active = state.turnOrder.filter(id => isActive(state, id)).length;
+  if ((state.turnSeq ?? 0) >= mine + active - 1 && active > 1) return 'Too late: the player before you has started their turn. Ask the host';
   return null;
 }
 
@@ -1340,26 +1390,65 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
     }
 
     case 'quizGuess': {
+      // Every player still in the game may guess, once the quote or photo shows, until the time is up
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer) return state;
-      if (action.playerId !== step.attackerId && action.playerId !== step.defenderId) return state;
+      if (!isActive(state, action.playerId)) return state;
       if (step.quiz.guesses?.[action.playerId]) return state; // locked once picked
       if (!(GUESTS as readonly string[]).includes(action.guess)) return state;
-      const quiz: QuizShown = { ...step.quiz, guesses: { ...step.quiz.guesses, [action.playerId]: action.guess } };
+      const now = Date.now();
+      const deadline = quizDeadline(step.quiz);
+      if (!step.quiz.startedAt || now < step.quiz.startedAt - 1000) return state; // not shown yet (both Ready, then the countdown)
+      if (deadline && now > deadline + 2000) return state;                       // time is up (a little slack for the network)
+      const quiz: QuizShown = {
+        ...step.quiz,
+        guesses: { ...step.quiz.guesses, [action.playerId]: action.guess },
+        guessAt: { ...step.quiz.guessAt, [action.playerId]: now },
+      };
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
-      return addLog(state, logEntry(action.playerId, 'Locked in a guess'));
+      return addLog(state, logEntry(action.playerId, `${state.players[action.playerId].realName} locked in a guess`));
     }
 
+    case 'quizReady': {
+      const step = state.pendingQueue[0];
+      if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.startedAt || step.quiz.answer) return state;
+      if (action.playerId !== step.attackerId && action.playerId !== step.defenderId) return state;
+      const ready = [...new Set([...(step.quiz.ready ?? []), action.playerId])];
+      if (ready.length === (step.quiz.ready ?? []).length) return state;
+      const both = ready.includes(step.attackerId) && ready.includes(step.defenderId);
+      const quiz: QuizShown = { ...step.quiz, ready, ...(both ? { startedAt: Date.now() + CONFIG.quizCountdownSeconds * 1000 } : {}) };
+      state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
+      return addLog(state, logEntry(action.playerId, both ? `${state.players[action.playerId].realName} is ready: ${CONFIG.quizCountdownSeconds}, 2, 1…` : `${state.players[action.playerId].realName} is ready`));
+    }
+
+    case 'quizTimeUp':
     case 'revealQuizAnswer': {
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'vsBattle' || !step.quiz || step.quiz.answer || !action.answer) return state;
+      if (action.type === 'quizTimeUp') {
+        // Only once the time is really up (or everyone has guessed)
+        const deadline = quizDeadline(step.quiz);
+        if (!isActive(state, action.playerId) || !deadline) return state;
+        if (Date.now() < deadline && !allGuessed(state, step.quiz)) return state;
+      }
       const quiz: QuizShown = { ...step.quiz, answer: action.answer };
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
-      const guessed = [step.attackerId, step.defenderId]
-        .map(id => `${state.players[id]?.realName} guessed ${quiz.guesses?.[id] ?? 'nothing'}`);
-      state = addLog(state, logEntry(null, guessed.join(', ')));
-      return addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}`));
+      const guessers = state.turnOrder.filter(id => quiz.guesses?.[id]);
+      const right = guessers.filter(id => quiz.guesses![id] === action.answer).map(id => state.players[id].realName);
+      state = addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}. ${right.length ? `Right: ${right.join(', ')}` : 'Nobody guessed right'} (${right.length} of ${guessers.length})`));
+      return state;
     }
+
+    case 'fixMySpace': {
+      // After their turn, until the player before them starts their next turn: the token only moves, nothing else happens
+      if (fixSpaceProblem(state, action.playerId, action.spaceId)) return state;
+      const p = state.players[action.playerId];
+      state = setPlayer(state, { ...p, space: action.spaceId });
+      return addLog(state, logEntry(action.playerId, `${p.realName} corrected their space: ${p.space ?? 'start'} → ${action.spaceId} (nothing else changes)`));
+    }
+
+    case 'undoMyTurn':
+      return state; // handled at store level
 
     case 'resolveVsBattle': {
       // The host's "Pay out". Quiz battles: after the reveal, and the guesses decide (quizWinner).
@@ -1519,7 +1608,7 @@ function stepChanges(
     const bowserHit = newLog.find(e => e.bowserHit && (e.playerId === p.id || (e.playerId === null && !p.left)))?.bowserHit;
     if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event && !bowserHit) continue;
 
-    const mine = newLog.filter(e => e.playerId === p.id);
+    const mine = newLog.filter(e => e.playerId === p.id && e.landed === undefined);
     const general = newLog.filter(e => e.playerId === null);
     const lines = (mine.length ? mine : general.length ? general : newLog).map(e => e.notes?.[p.id] ?? e.description);
     found.push({
@@ -1560,7 +1649,39 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
     return store;
   }
 
-  const newState = applyAction(store.current, action, rng);
+  if (action.type === 'undoMyTurn') {
+    // Back to before this player's turn began. The undo itself can be undone by the host.
+    if (undoTurnProblem(store, action.playerId)) return store;
+    const t = store.current.turnStart!;
+    const steps = store.current.processedActionIds.length - t.actionCount;
+    const undone = new Set(store.current.processedActionIds.slice(t.actionCount));
+    const restored = store.history[steps - 1];
+    const changes = (store.current.changes ?? []).filter(c => !undone.has(c.id.split(':')[0]));
+    const name = store.current.players[action.playerId]?.realName;
+    const current: GameState = {
+      ...addLog({ ...restored, turnStart: undefined }, logEntry(action.playerId, `${name} undid their turn and goes again`)),
+      processedActionIds: [...restored.processedActionIds, action.id],
+      changes,
+    };
+    return { current, history: [withoutChanges(store.current), ...store.history].slice(0, CONFIG.undoLimit) };
+  }
+
+  let newState = applyAction(store.current, action, rng);
+  // The current player's first action of their turn: remember where it began (undoMyTurn, fixMySpace)
+  if (newState !== store.current && (action.type === 'enterSpace' || action.type === 'useItem')) {
+    const prev = store.current;
+    const t = prev.turnStart;
+    const sameTurn = t && t.playerId === action.playerId && t.round === prev.round && t.turnIndex === prev.turnIndex;
+    if (!sameTurn && currentPlayerId(prev) === action.playerId) {
+      const seq = (prev.turnSeq ?? 0) + 1;
+      newState = {
+        ...newState,
+        turnStart: { playerId: action.playerId, actionCount: prev.processedActionIds.length, round: prev.round, turnIndex: prev.turnIndex },
+        turnSeq: seq,
+        lastTurnSeq: { ...(prev.lastTurnSeq ?? {}), [action.playerId]: seq },
+      };
+    }
+  }
 
   // An action the reducer ignored changes nothing, so it adds no undo step.
   if (newState === store.current) return store;

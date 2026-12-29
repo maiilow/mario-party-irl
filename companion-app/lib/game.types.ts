@@ -75,8 +75,11 @@ export interface QuizPick {
 }
 
 export interface QuizShown extends QuizPick {
-  answer?: string;    // the guest it is about, once the host has revealed it
-  guesses?: Record<string, string>; // playerId → the guest they guessed (locked once picked)
+  answer?: string;    // the guest it is about, once revealed
+  guesses?: Record<string, string>; // playerId → the guest they guessed (locked once picked); every player may guess
+  guessAt?: Record<string, number>; // playerId → when they locked it in (both duelists right: the faster wins)
+  ready?: string[];   // the duelists who tapped Ready
+  startedAt?: number; // both are ready: the quote or photo shows from this time (after a countdown)
 }
 
 export interface LogEntry {
@@ -88,6 +91,7 @@ export interface LogEntry {
   starDelta?: number;
   // Set on Lucky space results so the player's phone can show a popup.
   lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
+  landed?: number;        // the player landed on this space (own roll): the history groups each turn under it
   // Set on the result of an Event space, so the phone can title the popup "Your event: …".
   event?: string;
   bonusStar?: string;     // set on a bonus Star reveal (its Star name)
@@ -192,6 +196,11 @@ export interface GameState {
   // The round's minigame payout, for the TV's results card (cleared on nextRound)
   minigameResult?: MinigameResult;
   winnerRevealedAt?: number; // the host revealed the winner (after all bonus Stars)
+  // The current turn's player and how many actions the game had when it started (undoMyTurn).
+  // Cleared by undoMyTurn. seq counts turns started this game (fixMySpace's window).
+  turnStart?: { playerId: string; actionCount: number; round: number; turnIndex: number };
+  turnSeq?: number;
+  lastTurnSeq?: Record<string, number>; // playerId → turnSeq of their latest turn
   // Quiz submissions shown in VS battles this game (never shown again this game).
   usedSubmissions?: string[];
   // Newest first, capped at CONFIG.changesKept. Missing in older saved games.
@@ -220,8 +229,16 @@ export type Action =
   | { type: 'payMinigame'; id: string; gameId: MinigameId; rankings: Array<{ playerId: string; rank: number }>; catcherId?: string; caught?: number }
   // The host's "Pay out". null: a tie, no coins move. Quiz battles ignore winnerId: the guesses decide (quizWinner).
   | { type: 'resolveVsBattle'; id: string; winnerId?: string | null }
-  // A duelist locks in who the quote or photo is about (one of GUESTS), before the reveal
+  // Any player locks in who the quote or photo is about (one of GUESTS), before the reveal
   | { type: 'quizGuess'; id: string; playerId: string; guess: string }
+  // A duelist is ready: once both are, a countdown starts and the quote or photo shows
+  | { type: 'quizReady'; id: string; playerId: string }
+  // A phone saw the guessing time run out: the server turns it into the reveal (if the time is really up)
+  | { type: 'quizTimeUp'; id: string; playerId: string; answer?: string }
+  // Within their own turn: put the game back to before it (the player typed a wrong space…)
+  | { type: 'undoMyTurn'; id: string; playerId: string }
+  // After their turn, until the player before them starts their next turn: move their token only
+  | { type: 'fixMySpace'; id: string; playerId: string; spaceId: number }
   // answer: filled in by the server from the database, never by the host's screen
   | { type: 'revealQuizAnswer'; id: string; answer?: string }
   | { type: 'drawMinigame'; id: string }
