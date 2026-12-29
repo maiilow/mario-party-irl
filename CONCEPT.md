@@ -604,6 +604,8 @@ Seventh session (29 Dec), all committed and pushed:
 - Quiz submissions so far: 50, from Joe, Khanh, Khoa, Manu, Phuong, Sandrine and Quynh; none yet from Kevin, Kidus or Lukas (counted by sender only).
 - The user did a whole test run on 29 Dec and found nothing else. **Next:** another test round on the evening of 29 Dec; fix whatever it finds. Phase 6 is not marked done yet: ask the user.
 
+- **Test quiz submissions (29 Dec):** `quiz_submissions.game_id` (nullable). A row with a `game_id` is only drawn in that game, and before every other one (while one is left, only test rows are drawn; `eligible` in `lib/quiz.ts`). Guest submissions leave it empty. Two test rows (sender "Test": a quote about Kidus, a zoomed-in photo of Khoa cropped from his guest photo) are tied to the 29 Dec test game `a3928b8f…`; after a reset they are never drawn again, and may be deleted (only rows with submitter "Test").
+
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
 **Next:** the user runs a second full test on 28 Dec (they did one on 27 Dec and everything they noticed was fixed). Fix what they report. The party is on 31 Dec.

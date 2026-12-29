@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS quiz_submissions (
 );
 
 ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS full_path TEXT;
+-- Test submissions (29 Dec): set to a game's gameId, the submission is only drawn
+-- in that game, and before any other. Guest submissions leave it empty.
+ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS game_id TEXT;
 
 ALTER TABLE quiz_submissions ENABLE ROW LEVEL SECURITY;
 
