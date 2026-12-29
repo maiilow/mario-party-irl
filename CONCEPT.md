@@ -136,13 +136,14 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Three item slots (name, effect, icon); empty slots shown as dashed outlines
 - "ⓘ All items" next to "Your items" opens a list of every item: icon, price, effect and how to use it (not which shops sell it: players don't need that, decided 27 Dec). Everything comes from `ITEMS` in the config (27 Dec)
 - Recent personal log entries with coin deltas
+- **30 Dec:** a third tab **Scores** (every player ranked with Stars, coins, items and current space; the current player is highlighted). History is grouped by turn under the landing line ("📍 Space 10 (VS battle)"), 5 turns at a time with "Show more". "↩ Undo my turn" and "Fix my space" (§4). Other players' news shows as a 3 s toast at the top; big events (attacks, steals) as a 5 s popup. A challenged player gets a full-screen alert and a vibration. During a Deathroll the other phones follow the rolls. The lander sees the Bowser wheel spin on their phone too. Shops show each item's full description
 - "Enter my new space" CTA — only shown when it is this player's turn and no pending step is waiting
 
 ### `/play/[token]/enter` — Enter space
 - Split layout: cream top (space preview) / dark navy bottom (numpad)
 - As the player types, the top section live-previews the space colour, type name and description
 - Numbers outside 1–60 cannot be confirmed; "Confirm" dispatches `enterSpace`
-- ⭐ key: switches to Star spot entry (⭐ + 1–4)
+- No ⭐ key (30 Dec): Star spots are not steps, so they can't be entered
 - Tabs at the bottom (27 Dec): **Enter space** (the numpad) and **Board** (the same board view as the player page, `BoardTab.tsx`). Switching to Board and back keeps the typed number. No Me tab: "‹ Back" at the top is the one way out
 
 ### `/host` — Host dashboard
@@ -169,6 +170,13 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 
 Coins never go below 0. Turn order stays the same all game; the host can change it via `hostAdjust`.
 
+**Player corrections (decided 30 Dec):**
+- **↩ Undo my turn** (`undoMyTurn`): while nobody else has played since, the player can undo their whole turn (everything it did, including other players' changes) and go again. Logged ("X undid their turn and goes again"); the host can undo the undo.
+- **Fix my space** (`fixMySpace`): after that, and until the player before them starts their next turn, the player can only move their token to another space: no effects, no coins. The host fixes coins by hand if needed. Refused during their own turn.
+- Every landing adds a history line "X landed on space N (Type)"; the phone groups each turn under it.
+
+**Minigame (30 Dec):** the host can "🔀 Draw another game" before paying out (`redrawMinigame`; the old one goes back into the pool). A minigame pays out once per round. After payout the TV shows the places and coins for 15 s and the banner lists them; each phone shows the player's place and coins.
+
 ---
 
 ## 5. Board data
@@ -179,7 +187,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 
 - `spaces[]`: `id`, `type`, `next` (one or two ids)
 - `type`: `coins`, `loseCoins`, `event`, `lucky`, `gift`, `vs`, `shop`, `bowser`
-- `starSpots[]`: each spot lies **between** `afterSpace` and `beforeSpace`. **A Star spot counts as a step** (decided 26 Dec 2026): players count it when moving and can land on it. `board.ts` turns each spot into its own node (id 100 + spot, so 101–104): afterSpace → Star spot → beforeSpace. `board.json` is unchanged
+- `starSpots[]`: each spot lies **between** `afterSpace` and `beforeSpace`. **A Star spot is not a step** (changed 30 Dec 2026, as in the real game; it was a step from 26 Dec): moving between `afterSpace` and `beforeSpace` (either way) passes the spot and offers the Star if it is the active one. Nobody can stand on a Star spot. An old position 101–104 (from games before 30 Dec) is read as the spot's `afterSpace`. `board.json` is unchanged
 
 **60-space board, special space types**
 
@@ -193,7 +201,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Bowser | 15 |
 | All others | `coins` or `loseCoins` |
 
-**Star spots** (between two spaces, each one a step)
+**Star spots** (between two spaces, not a step)
 
 | Spot | After space | Before space |
 |---|---|---|
@@ -220,9 +228,7 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 | Shop 2 | 35 | Mushroom, Golden Mushroom, Shell, Warp Card, Reverse Mushroom |
 | Shop 3 | 58 | Golden Mushroom, Super Shield, Shell, Custom Dice, Boo Bell |
 
-**Landing on a Star spot:** on the numpad, tap ⭐ and then the spot number (1–4). On the active spot, the Star is offered. On another spot nothing happens and the turn ends.
-
-**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one (up to 20 with Golden Mushroom or Custom Dice, plus up to 4 for Star spots on the way). If all routes cross the active Star, offer it automatically. If only some do, ask "Did you pass the Star?". If none do, skip. This runs in the reducer on the server.
+**Finding a passed Star:** list every route of 1–10 steps from the old space to the new one (more with a Mushroom, Golden Mushroom or Custom Dice; Star spots are not counted). If all routes cross the active Star, offer it automatically. If only some do, ask "Did you pass the Star?". If none do, skip. This runs in the reducer on the server.
 
 ---
 
@@ -283,6 +289,7 @@ The app plays Deathroll itself. In the quiz battles both players pick their gues
 **Quiz submissions (`/submit`, decided 26 Dec):** before the party every guest can send any number of quotes/descriptions and zoomed-in photos, each with who sent it and who it is about (both picked from the guest list), about anyone, themselves too. Nobody can see them, not even the host (who plays): the `quiz_submissions` table and the private `quiz-photos` bucket are closed to the public key; only the server reads them.
 - When the challenged player picks a quiz battle, the server draws a random submission of that kind that **neither of the two players sent**. A battle with none left is greyed out on the phone ("None left that neither of you sent").
 - A photo submission has two photos: the zoomed-in one (shown while the players guess) and the full one (shown at the reveal; the server only serves it after the host has revealed the answer). Added 26 Dec; the one photo sent before that has no full photo, so the TV keeps showing the zoomed-in one at its reveal.
+- **Ready and everyone guesses (changed 30 Dec):** both duelists tap "Ready" on their phone; then a 3 s countdown (`quizCountdownSeconds`) and the quote or photo appears. **Every active player** can guess, for fun and stats, within 60 s (`quizGuessSeconds`); the answer is revealed automatically when the time is up or everyone has guessed (the host can still reveal early). The reveal shows who guessed whom (✓/✗) on the TV and phones. Only the two duelists play for the stake: if both are right, the **faster** right guess wins (`guessAt`); same time is a tie. Bullets below describe the 27 Dec flow where they differ.
 - The TV shows the quote or photo full screen with the two players. Each of the two picks a name from `GUESTS` on their phone and locks it in (`quizGuess`; can't be changed). The TV and `/host` show "✓ locked in" but not the guess.
 - The host taps "Reveal the answer" (only then does the server look up who it is about). The host can reveal before both have guessed; no guess counts as wrong. The TV and both phones show "It's Joe!" and both guesses with ✓ or ✗.
 - The host then taps "Pay out" (decided 27 Dec: the host keeps control of how long the reveal stays up): the only player who guessed right wins the stake; both right or both wrong is a tie, no coins move (`quizWinner`; the host can't pick another result). The photo or quote closes and the game goes on.
@@ -304,21 +311,15 @@ From round 5, every landing spins the Bowser wheel. **On the TV (added 27 Dec):*
 
 | Event | What happens | Chance |
 |---|---|---|
-| Bowser's Toll | Lose half your coins (rounded down) | 2 in 10 |
-| Star Grab | Lose 1 Star; if no Star, lose 20 coins instead | 1 in 10 |
-| Bowser Tax | Every player loses 5 coins | 2 in 10 |
-| Bowser Revolution | All coins pooled and shared equally (remainders to the bank) | 1 in 10 |
-| Bowser's Challenge | A 1-minute challenge (below): win +10 coins, lose −10 coins | 2 in 10 |
-| Fake Gift | Bowser gives you 1 coin and laughs | 2 in 10 |
+| Bowser's Toll | Lose half your coins (rounded down) | 2 in 11 |
+| Star Grab | Lose 1 Star; if no Star, lose 20 coins instead | 1 in 11 |
+| Bowser Tax | Every player loses 5 coins | 2 in 11 |
+| Bowser Revolution | All coins pooled and shared equally (remainders to the bank) | 1 in 11 |
+| Bowser's Charity | Give 10 coins (`bowserCharityCoins`) to the last-placed of the other players (by Stars, then coins; a tie is drawn at random). Fewer than 10 coins: give all | 2 in 11 |
+| Coin Swap | Swap coins with a random other player | 1 in 11 (OPEN: weight 1 is the default) |
+| Fake Gift | Bowser gives you 1 coin and laughs | 2 in 11 |
 
-**Bowser's Challenge (decided 26 Dec):** the app draws one of these at random, never one already played this game (once all four are played, any can come again). The TV shows the player, the challenge and a 60-second countdown that the host starts on `/host`; the host taps Won (+10) or Lost (−10), at any time. The player's phone only shows the challenge.
-
-| Challenge | How it works | Needs |
-|---|---|---|
-| Cup pyramid | Stack 10 cups into a pyramid (4-3-2-1) | 10 plastic cups |
-| Bottle flip | Flip a bottle so it lands standing up, 3 times | 1 bottle, partly filled |
-| Cup walk | Walk once around the room with a cup on your head without dropping or touching it | 1 plastic cup |
-| Chopstick challenge | Stack 5 coins into a tower using only chopsticks | Chopsticks, 5 real coins |
+**Bowser's Challenge was removed on 30 Dec** (replaced by Bowser's Charity and Coin Swap, after the test players' feedback). The lander's phone shows the wheel spinning and the result only once it stops.
 
 ---
 
@@ -332,8 +333,8 @@ From round 5, every landing spins the Bowser wheel. **On the TV (added 27 Dec):*
 |---|---|
 | Ranked | 1st +10, 2nd +7, 3rd +5, everyone else +3. In team games every member gets their team's payout |
 | Two teams | Winning team +10 each, losing team +3 each |
-| Winner only | 1st +15, everyone else 0 |
-| Catcher | The catcher gets +5, plus 1 per person caught. Everyone else gets +15, minus 1 per person caught |
+| Top two | 1st and 2nd +10 each, everyone else +3 (30 Dec; was Winner only) |
+| Catcher | The catcher gets 0, plus 1 per person caught. Everyone else gets 9, minus 1 per person caught (30 Dec) |
 
 ### Game list
 
@@ -345,7 +346,7 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Krillion puffer fish | Solo, on phones | Everyone plays in one room on their phone; ranking from the game | Everyone has the app; the room is made on the spot | Ranked |
 | Cup flip | 2 teams | Everyone has a cup in front of them to flip; the next teammate starts once the one before is done. The team with all cups flipped first wins | Plastic cups (1 per player), table | Two teams |
 | Happy New Year scramble | Solo | Make as many words as possible from the letters of HAPPY NEW YEAR | Paper, pens, timer | Ranked |
-| Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; fastest wins | Blindfold, 1 plastic cup | Winner only |
+| Blindfold cup crush | Solo | Blindfolded, find and crush a cup on the floor; two fastest win | Blindfold, 1 plastic cup | Top two |
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
 | Candle and plate | 5 pairs | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
 | Bottle reach | 5 pairs | One player places a bottle as far away as possible while their partner holds them | 1 bottle per pair (5), tape for the start line | Ranked |
@@ -368,7 +369,7 @@ Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip qu
 
 After round 8:
 
-1. App reveals five **bonus Stars** one by one (around 00:30):
+1. App reveals **3 bonus Stars, drawn at random from these five** when the game ends (`BONUS_STARS_DRAWN`; decided 30 Dec, kept secret until the reveal), one by one (around 00:30):
    - **Minigame Star** — most coins won in minigames
    - **Coin Star** — highest coin balance at any point in the game
    - **Event Star** — most landings on event, VS and Bowser spaces
@@ -598,7 +599,7 @@ Sixth session (27 Dec, evening), all committed and pushed. **Start here tomorrow
 - **Test game:** round 6, after the Bottle reach payout (players include Kidus/Mario and Manu/Wario). Test data; reset freely (back up first).
 - **Next (28 Dec):** the user's second full test run. Ask what they found and fix it.
 
-Seventh session (29 Dec), all committed and pushed. **Start here next session.**
+Seventh session (29 Dec), all committed and pushed.
 - **New character roster** (by request): Mario, Luigi, Yoshi, Toad, Toadette, Kirby, Koopa, Goomba, Shy Guy, Bob-Omb (§1). Players who joined before keep their old character until a reset.
 - **Bowser popups:** every player a Bowser result is about gets a popup headed "Bowser: <result>", even when nothing changed, and it says what was really lost ("−3 coins (all you had)", "you had no coins to lose") (§9). The user tested it on phones.
 - **Public screen is now a computer screen (1920 × 1080), not a TV** (§3, "Screen size and full screen"): every `/display` screen is zoomed to fit the window (1.5× at 1920 × 1080, `app/display/DisplayFrame.tsx`); "⛶ Full screen" button bottom-left; lobby cards much larger, on the left, with a gap before the QR code. Checked by screenshots (headless Chrome at 1920 × 1080): lobby, overview, an overlay, end-of-game screen. **Not yet seen moving:** the flying bonus Star and cards sliding to a new rank (both corrected for the zoom with `displayZoom()`); ask the user whether they looked right.
@@ -607,6 +608,14 @@ Seventh session (29 Dec), all committed and pushed. **Start here next session.**
 - 233 tests pass. One old lint error in `app/display/LobbyDisplay.tsx` (setState in an effect, for the QR code's party key).
 - **Test game:** 6 players (Kidus, Khanh, Khoa, Manu, Quynh, Phuong), round 5; the user was testing the quiz battles with the test submissions. Test data: reset freely (back up first).
 - **Next:** the user's evening test round on 29 Dec; ask what they found and fix it. Phase 6 is not marked done yet: ask the user. The party is on 31 Dec.
+
+Eighth session (30 Dec), all committed and pushed. **Start here next session.** The user's 29 Dec evening test with test players gave a list of feedback; all of it was built except character pictures:
+- **Rules:** Star spots are not steps, no ⭐ key (§5); Bowser's Challenge replaced by Bowser's Charity (10 coins to last of the others) and Coin Swap (§9); Cup crush pays the top two +10, rest +3; Don't get caught 0 / 9 (§10); 3 of the 5 bonus Stars drawn at random at the end, secret until then (§11); quiz battles with Ready + 3 s countdown, everyone guesses for 60 s, faster right answer wins, reveal of who guessed whom (§8).
+- **Players:** Undo my turn and Fix my space (§4); Scores tab; history grouped by turn with landing lines and Show more; real names in the log; toasts for other players' news, popups for big events; challenge alert with vibration; Deathroll spectators; Bowser wheel on the lander's phone; full item descriptions in shops (§3).
+- **TV:** current player's card highlighted ("🎲 rolling"); quiz overlay (ready, countdown, who guessed, reveal); Deathroll overlay; challenge banner; big-event overlay (7 s); minigame results (15 s). **Host:** Draw another game; quiz status per player.
+- **Waiting on the user:** character pictures (the user will supply photos; no Nintendo art). "No popup for their event" was seen once in the test; the user will report if it happens again.
+- 244 tests pass. The test game is back to the finished 29 Dec game (round 8); it predates the random bonus Stars, so it shows all five. Never play quiz battles in it: no test submissions are left, so it would draw a real one.
+- **Next:** ask the user what the retest found. The party is on 31 Dec.
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
