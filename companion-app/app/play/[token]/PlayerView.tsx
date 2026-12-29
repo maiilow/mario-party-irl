@@ -507,7 +507,7 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
           {ranked.map((p, i) => {
             const now = p.id === current;
             return (
-              <div key={p.id} className={`cc-card flex items-center gap-3 px-3 py-2.5 ${now ? 'cc-pulse' : ''}`}
+              <div key={p.id} className="cc-card flex items-center gap-3 px-3 py-2.5"
                 style={{ background: p.id === playerId ? '#2d3f7a' : '#223060', outline: now ? '2px solid #d4a93e' : undefined, opacity: p.left ? 0.5 : 1 }}>
                 <span className="w-5 text-center font-black text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>{i + 1}</span>
                 <PlayerAvatar player={p} size={36} />

@@ -88,7 +88,7 @@ function WentHome() {
 }
 
 /** Whose turn it is: a gold frame around their card. */
-const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e', boxShadow: '0 0 18px rgba(212,169,62,0.55)' };
+const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e' };
 
 function PlayerRow({ player, rank, glow, crowned, hideItems, current }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
