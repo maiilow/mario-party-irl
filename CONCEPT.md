@@ -126,7 +126,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 ### `/display` — Overview (TV screen, during the game)
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
 - Top 3 get larger featured cards; ranks 4–11 in a compact two-column grid
-- Right sidebar: active Star spot and price, whose turn it is and the next two players, latest 5 log entries
+- Right sidebar: active Star spot and price, whose turn it is and the next two players, latest 6 log entries (30 Dec: lines in a row about the same player are grouped under their photo and name, like the phones' Game history; shared helper `lib/logGroups.ts`)
 - Readable from ~4 m; designed for 1920 × 1080. Updates live via Supabase Realtime.
 
 ### `/play/[token]` — Player home

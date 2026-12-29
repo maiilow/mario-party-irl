@@ -8,6 +8,7 @@ import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
 import type { ItemId, GameState, LogEntry, PlayerChange } from '@/lib/game.types';
+import { groupLog, groupedText } from '@/lib/logGroups';
 import PendingPanel from './PendingPanel';
 import { ITEM_HOW, ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import BoardTab from './BoardTab';
@@ -533,18 +534,6 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
 // ── Game history (the TV log) ─────────────────────────────────────────────────
 // Every line the TV shows; lines in a row about the same player share one card.
 // Cards newest first, the lines inside a card in the order they happened.
-type LogGroup = { playerId: string | null; entries: LogEntry[] };
-
-function groupLog(log: LogEntry[]): LogGroup[] {
-  const groups: LogGroup[] = [];
-  for (const e of log) {
-    const last = groups[groups.length - 1];
-    if (last && last.playerId === e.playerId) last.entries.push(e);
-    else groups.push({ playerId: e.playerId, entries: [e] });
-  }
-  return groups;
-}
-
 function GameLog({ state, playerId, now }: { state: GameState; playerId: string; now: number }) {
   const [shown, setShown] = useState(8);
   // Hidden until the TV has shown them: a spinning Bowser wheel's result, the bonus Stars and the winner
@@ -569,7 +558,7 @@ function GameLog({ state, playerId, now }: { state: GameState; playerId: string;
               {g.entries.slice().reverse().map(e => (
                 <div key={e.id} className="flex items-start justify-between gap-3 py-0.5">
                   <span className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                    {e.landed !== undefined ? `📍 ${e.description.replace(/^.* landed on /, '')}` : e.description}
+                    {groupedText(e)}
                   </span>
                   {e.coinDelta !== undefined && e.coinDelta !== 0 && (
                     <span className="text-sm font-black shrink-0" style={{ color: e.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>

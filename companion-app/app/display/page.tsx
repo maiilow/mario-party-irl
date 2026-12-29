@@ -16,6 +16,7 @@ import { PlayerAvatar } from '../PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
 import { TV_ONLY, bonusStarsInPlay, finalRanking, finalWinners, isActive, quizWinner } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
+import { groupLog, groupedText } from '@/lib/logGroups';
 import { serverNow } from '@/lib/serverClock';
 
 function Avatar({ player, size = 40 }: { player: Player; size?: number }) {
@@ -622,7 +623,9 @@ function Overview({ state }: { state: GameState }) {
   // …and the winner's until the crown drops
   const recentLog = state.log
     .filter(e => !(fly && reveal.flying && e.bonusStar) && !(e.winner && finalStage !== 'crowned'))
-    .slice(0, 5); // newest first
+    .slice(0, 6); // newest first
+  // Lines in a row about the same player share one block (newest block on top, its lines in order)
+  const recentGroups = groupLog(recentLog);
 
   return (
     <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
@@ -784,17 +787,22 @@ function Overview({ state }: { state: GameState }) {
           {recentLog.length > 0 && (
             <div className="cc-card p-4">
               <div className="font-black text-sm mb-3 text-white/60 uppercase tracking-wide">Just happened</div>
-              <div className="space-y-2">
-                {recentLog.map(entry => {
-                  const p = entry.playerId ? state.players[entry.playerId] : null;
+              <div className="space-y-3">
+                {recentGroups.map(g => {
+                  const p = g.playerId ? state.players[g.playerId] : null;
                   return (
-                    <div key={entry.id} className="flex items-start gap-2">
+                    <div key={g.entries[0].id} className="flex items-start gap-2">
                       {p ? (
-                        <Avatar player={p} size={20} />
+                        <Avatar player={p} size={22} />
                       ) : (
                         <span className="w-5 h-5 rounded-full bg-white/10 shrink-0" />
                       )}
-                      <span className="text-xs font-semibold text-white/80 leading-snug">{entry.description}</span>
+                      <div className="min-w-0">
+                        {p && <div className="text-xs font-black leading-snug" style={{ color: '#d4a93e' }}>{p.realName}</div>}
+                        {g.entries.slice().reverse().map(e => (
+                          <div key={e.id} className="text-xs font-semibold text-white/80 leading-snug">{p ? groupedText(e) : e.description}</div>
+                        ))}
+                      </div>
                     </div>
                   );
                 })}
