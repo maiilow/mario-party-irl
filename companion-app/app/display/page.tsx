@@ -765,7 +765,7 @@ function Overview({ state }: { state: GameState }) {
 
         {/* Right sidebar (not at the end: the bonus Stars and the winner get the full width) */}
         {/* A third of the width while playing; narrow during the minigame, so its banner keeps room */}
-        {!finished && <div className="shrink-0 flex flex-col gap-4 min-h-0" style={{ width: big ? 'calc((100% - 1.5rem) / 3)' : '16rem' }}>
+        {!finished && <div className="shrink-0 flex flex-col gap-4 min-h-0" style={{ width: big ? 'calc((100% - 1.5rem) / 3)' : '16rem', paddingBottom: '3rem' /* ends above the sound button */ }}>
           {/* Star */}
           {state.phase !== 'finished' && <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
             <div className="flex items-center gap-3">
@@ -797,9 +797,9 @@ function Overview({ state }: { state: GameState }) {
           {/* Log */}
           {recentLog.length > 0 && (
             // Fills the rest of the column; the oldest lines fade out at the bottom
-            <div className="cc-card p-5 flex-1 min-h-0 overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent)' }}>
+            <div className="cc-card p-5 flex-1 min-h-0 flex flex-col">
               <div className="font-black text-sm mb-3 text-white/60 uppercase tracking-wide">Just happened</div>
-              <div className="space-y-4">
+              <div className="space-y-4 flex-1 min-h-0 overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent)' }}>
                 {recentGroups.map(g => {
                   const p = g.playerId ? state.players[g.playerId] : null;
                   return (
