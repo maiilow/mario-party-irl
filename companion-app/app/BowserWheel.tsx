@@ -39,7 +39,8 @@ function slicePath(start: number, size: number) {
   return `M 0 0 L ${x1} ${y1} A ${R} ${R} 0 ${size > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
 }
 
-export function BowserWheelOverlay({ state }: { state: GameState }) {
+/** compact: the lander's phone (portrait, no sound); otherwise the public screen. */
+export function BowserWheelOverlay({ state, compact = false }: { state: GameState; compact?: boolean }) {
   const spin = state.bowserSpin;
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
@@ -49,10 +50,10 @@ export function BowserWheelOverlay({ state }: { state: GameState }) {
   }, [spin]);
   if (!spin || now - spin.at >= SHOW_MS || now < spin.at - 5000) return null;
   // keyed by the spin, so a new landing starts a new wheel
-  return <Wheel key={spin.at} state={state} spin={spin} now={now} />;
+  return <Wheel key={spin.at} state={state} spin={spin} now={now} compact={compact} />;
 }
 
-function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameState['bowserSpin']>; now: number }) {
+function Wheel({ state, spin, now, compact }: { state: GameState; spin: NonNullable<GameState['bowserSpin']>; now: number; compact: boolean }) {
   const slice = SLICES.find(s => s.id === spin.eventId) ?? SLICES[0];
   // Land somewhere inside the slice (not always its middle), after six full turns
   const offset = ((spin.at % 1000) / 1000 - 0.5) * slice.size * 0.6;
@@ -67,7 +68,7 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
   // Sound (if the TV has it on): a click as each slice edge passes the pointer, then a sting when it stops.
   // Only for a spin still turning when the wheel appears.
   useEffect(() => {
-    if (!duration) return;
+    if (!duration || compact) return;
     playWheelClicks(wheelClickTimes(final, duration, SLICES.map(sl => sl.start), EASING));
     playBowserResult(duration / 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per spin (the component is keyed by it)
@@ -82,8 +83,8 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
     .filter(e => e.player);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center gap-16 p-10" style={{ background: 'rgba(20,8,32,0.95)' }}>
-      <div className="relative shrink-0" style={{ width: '56vh', height: '56vh' }}>
+    <div className={`fixed inset-0 z-50 flex items-center justify-center ${compact ? 'flex-col gap-5 p-5' : 'gap-16 p-10'}`} style={{ background: 'rgba(20,8,32,0.95)' }}>
+      <div className="relative shrink-0" style={compact ? { width: 'min(82vw, 46vh)', height: 'min(82vw, 46vh)' } : { width: '56vh', height: '56vh' }}>
         <svg viewBox={`${-R - 12} ${-R - 12} ${2 * R + 24} ${2 * R + 24}`} className="w-full h-full">
           <circle r={R + 8} fill="#d4a93e" />
           <g style={{ transform: `rotate(${rotation}deg)`, transition: duration ? `transform ${duration}ms cubic-bezier(${EASING.join(', ')})` : undefined }}>
@@ -109,15 +110,21 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
           filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.5))' }} />
       </div>
 
-      <div className="max-w-xl flex flex-col gap-6">
-        <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#9b4de0' }}>🔥 Bowser space</div>
-        {player && (
+      <div className={compact ? 'w-full max-w-sm flex flex-col gap-3 text-center' : 'max-w-xl flex flex-col gap-6'}>
+        {!compact && <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#9b4de0' }}>🔥 Bowser space</div>}
+        {player && !compact && (
           <div className="flex items-center gap-4 text-4xl font-black leading-tight">
             <PlayerAvatar player={player} size={64} />
             <span>{player.realName} landed on Bowser!</span>
           </div>
         )}
-        {stopped ? (
+        {compact && <div className="text-2xl font-black">🔥 You landed on Bowser!</div>}
+        {stopped && compact ? (
+          <div key="result" className="cc-card cc-pop px-5 py-4" style={{ background: '#2d1f45', color: 'white', outline: '2px solid rgba(155,77,224,0.7)' }}>
+            <div className="text-3xl font-black" style={{ color: '#d4a93e' }}>{slice.name}</div>
+            <div className="text-base font-bold mt-1 text-white/80">{slice.description}</div>
+          </div>
+        ) : stopped ? (
           <div key="result" className="cc-card cc-pop px-10 py-8" style={{ background: '#2d1f45', color: 'white', outline: '2px solid rgba(155,77,224,0.7)' }}>
             <div className="text-5xl font-black" style={{ color: '#d4a93e' }}>{slice.name}</div>
             <div className="text-2xl font-bold mt-3 text-white/80">{slice.description}</div>
@@ -138,7 +145,7 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
             {effects.length === 0 && <div className="text-xl font-bold mt-4 text-white/60">No coins changed hands.</div>}
           </div>
         ) : (
-          <div className="text-4xl font-black text-white/70">The wheel is spinning…</div>
+          <div className={`${compact ? 'text-xl' : 'text-4xl'} font-black text-white/70`}>The wheel is spinning…</div>
         )}
       </div>
     </div>

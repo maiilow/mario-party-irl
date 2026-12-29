@@ -2,13 +2,15 @@
 // Shows the pending step that is waiting on this phone (or that this player is
 // part of) and sends the answer to the server. The server decides what happens;
 // this component only offers the choices.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CONFIG, GUESTS, ITEMS, VS_BATTLES, ALL_ITEM_IDS } from '@/lib/game.config';
-import { pendingResponder, vsMaxStake } from '@/lib/reducer';
+import { isActive, pendingResponder, quizDeadline, quizWinner, vsMaxStake } from '@/lib/reducer';
+import { useCountdown } from '@/lib/useCountdown';
+import { serverNow } from '@/lib/serverClock';
 import type { GameState, ItemId, PendingAnswer, Player } from '@/lib/game.types';
 import type { VsBattleId } from '@/lib/game.config';
 import { newActionId } from '@/lib/actionId';
-import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
+import { ITEM_HOW, ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import Egg from './Egg';
 import { Avatar, PlayerAvatar } from '../../PlayerAvatar';
 
@@ -181,6 +183,164 @@ function BattleChoice({ attackerId, defenderId, busy, onPick }: {
   );
 }
 
+// ── Quiz battle ──────────────────────────────────────────────────────────────
+// Both duelists tap Ready, a countdown runs, then the quote or photo shows on the
+// screen and every player has CONFIG.quizGuessSeconds to lock in a guess (the
+// duelists play for the stake, everyone else for fun). The last guess, or the
+// time running out, reveals the answer; the reveal shows who guessed whom.
+
+/** Server time, ticking a few times a second. */
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(serverNow()), 250);
+    return () => clearInterval(t);
+  }, [active]);
+  return now;
+}
+
+type VsStep = Extract<GameState['pendingQueue'][number], { type: 'vsBattle' }>;
+
+function QuizPanel({ state, step, quiz, playerId, busy, send }: {
+  state: GameState; step: VsStep; quiz: NonNullable<VsStep['quiz']>; playerId: string; busy: boolean;
+  send: (a: Record<string, unknown>) => Promise<void>;
+}) {
+  const [pick, setPick] = useState<string | null>(null);
+  const now = useNow(!quiz.answer);
+  const left = useCountdown(quiz.startedAt, CONFIG.quizGuessSeconds);
+  const name = (id: string) => state.players[id]?.realName ?? id;
+  const duelist = step.attackerId === playerId || step.defenderId === playerId;
+  const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
+  const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
+  const vs = `${name(step.attackerId)} vs ${name(step.defenderId)}`;
+  const mine = quiz.guesses?.[playerId];
+  const players = state.turnOrder.filter(id => isActive(state, id));
+  const guessed = players.filter(id => quiz.guesses?.[id]).length;
+  const question = quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is the quote about?';
+
+  // Time's up on this phone: ask the server to reveal (it checks the time itself)
+  const deadline = quizDeadline(quiz);
+  const timeUp = !!deadline && now >= deadline && !quiz.answer;
+  const sentTimeUp = useRef(false);
+  useEffect(() => {
+    if (!timeUp || sentTimeUp.current) return;
+    sentTimeUp.current = true;
+    send({ type: 'quizTimeUp', id: newActionId(), playerId });
+  }, [timeUp, send, playerId]);
+
+  if (quiz.answer) {
+    const winner = quizWinner(step);
+    const outcome = winner ? (winner === playerId ? `You win ${step.stake} coins!` : `${name(winner)} wins ${step.stake} coins`) : `A tie: ${vs} keep their coins`;
+    const order = [step.attackerId, step.defenderId, ...players.filter(id => id !== step.attackerId && id !== step.defenderId)];
+    return (
+      <Panel title={`⚔️ It’s ${quiz.answer}!`} subtitle={duelist || winner ? outcome : `${battle.name}: ${vs}. ${outcome}.`} accent="#c94dab">
+        {order.map(id => {
+          const g = quiz.guesses?.[id];
+          const right = g === quiz.answer;
+          return (
+            <div key={id} className="flex items-center gap-2 px-3 py-2 rounded-xl font-black" style={{ background: id === playerId ? '#3d518f' : '#2d3f7a' }}>
+              <PlayerAvatar player={state.players[id]} size={24} />
+              <span className="flex-1 min-w-0 truncate">{id === playerId ? 'You' : name(id)}{(id === step.attackerId || id === step.defenderId) ? ' ⚔️' : ''}</span>
+              <span style={{ color: g ? (right ? '#7fd38d' : '#ff9a9a') : 'rgba(255,255,255,0.4)' }}>{g ? `${g} ${right ? '✓' : '✗'}` : 'no guess'}</span>
+            </div>
+          );
+        })}
+      </Panel>
+    );
+  }
+
+  // Waiting for both duelists to be ready
+  if (!quiz.startedAt) {
+    const ready = quiz.ready ?? [];
+    return (
+      <Panel title={`⚔️ ${battle.name}: ${vs}`}
+        subtitle={duelist ? `Stake: ${step.stake} coins. Tap Ready: when you both are, a ${CONFIG.quizCountdownSeconds}-second countdown starts and the ${quiz.kind} shows on the screen. Everyone guesses; if you’re both right, the faster one wins.`
+          : `Get ready to guess along! When both are ready, the ${quiz.kind} shows on the screen.`}
+        accent="#c94dab">
+        <div className="flex gap-2">
+          {[step.attackerId, step.defenderId].map(id => (
+            <div key={id} className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl font-black text-sm" style={{ background: '#2d3f7a' }}>
+              <PlayerAvatar player={state.players[id]} size={22} />
+              <span className="truncate">{name(id)}</span>
+              <span className="ml-auto">{ready.includes(id) ? '✅' : '…'}</span>
+            </div>
+          ))}
+        </div>
+        {duelist && !ready.includes(playerId) && (
+          <Choice primary label="I’m ready!" onClick={() => send({ type: 'quizReady', id: newActionId(), playerId })} disabled={busy} />
+        )}
+        {duelist && ready.includes(playerId) && <p className="text-center text-sm font-bold" style={{ opacity: 0.6 }}>Waiting for {name(opp)}…</p>}
+      </Panel>
+    );
+  }
+
+  // Counting down
+  if (now < quiz.startedAt) {
+    return (
+      <Panel title={`⚔️ ${battle.name}: ${vs}`} subtitle="Look at the screen!" accent="#c94dab">
+        <div className="text-center text-7xl font-black tabular-nums py-2 cc-pop" key={Math.ceil((quiz.startedAt - now) / 1000)} style={{ color: '#d4a93e' }}>
+          {Math.ceil((quiz.startedAt - now) / 1000)}
+        </div>
+      </Panel>
+    );
+  }
+
+  const timer = <span className="tabular-nums" style={{ color: left !== null && left <= 10 ? '#ff9a9a' : '#d4a93e' }}>⏱ {left ?? CONFIG.quizGuessSeconds} s</span>;
+  if (mine) {
+    return (
+      <Panel title={<div className="flex justify-between gap-2"><span>⚔️ You guessed {mine}</span>{timer}</div>}
+        subtitle={`${guessed} of ${players.length} have guessed. The answer shows when everyone has, or when the time is up.`}
+        accent="#c94dab" />
+    );
+  }
+  return (
+    <Panel title={<div className="flex justify-between gap-2"><span>⚔️ {question}</span>{timer}</div>}
+      subtitle={duelist ? `Look at the screen and pick a name. You can’t change it once locked in. Faster wins if you’re both right. Stake: ${step.stake} coins vs ${name(opp)}.`
+        : `${vs}. Guess along for fun: look at the screen and pick a name.`}
+      accent="#c94dab">
+      {quiz.kind === 'quote' && quiz.quote && (
+        <div className="px-4 py-3 rounded-2xl text-base font-bold italic" style={{ background: '#1b2745' }}>“{quiz.quote}”</div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {QUIZ_NAMES.map(g => (
+          <button key={g} onClick={() => setPick(g)} disabled={busy}
+            className="flex items-center gap-2 px-3 py-2.5 rounded-2xl font-black text-left disabled:opacity-35"
+            style={{ background: pick === g ? '#d4a93e' : '#2d3f7a', color: pick === g ? '#1b2745' : 'white' }}>
+            <Avatar realName={g} character={g} color={pick === g ? '#1b2745' : '#3d518f'} size={28} />
+            {g}
+          </button>
+        ))}
+      </div>
+      <Choice primary label={pick ? `Lock in: ${pick}` : 'Pick a name'} disabled={busy || !pick}
+        onClick={() => pick && send({ type: 'quizGuess', id: newActionId(), playerId, guess: pick })} />
+    </Panel>
+  );
+}
+
+// ── You've been challenged ───────────────────────────────────────────────────
+// Hard to miss: a full-screen card and a buzz (Android; iPhones don't allow it).
+function ChallengeAlert({ from, stake }: { from: string; stake: number }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try { navigator.vibrate?.([200, 100, 200, 100, 300]); } catch { /* not supported */ }
+  }, []);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.85)' }}>
+      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#c94dab', boxShadow: '0 0 0 4px #ffffff40' }}>
+        <div className="text-xs font-black uppercase tracking-widest" style={{ opacity: 0.85 }}>1 vs 1</div>
+        <div className="text-7xl my-3">⚔️</div>
+        <div className="text-3xl font-black leading-tight">{from} challenges you!</div>
+        <div className="text-base font-bold mt-2" style={{ opacity: 0.9 }}>Stake: {stake} coins. You pick the battle.</div>
+        <button onClick={() => { setOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+          Pick the battle
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Main panel ───────────────────────────────────────────────────────────────
 
 export default function PendingPanel({ state, playerId, token }: {
@@ -193,8 +353,6 @@ export default function PendingPanel({ state, playerId, token }: {
   // VS: the picked opponent and stake, before sending the challenge
   const [vsTarget, setVsTarget] = useState<string | null>(null);
   const [stake, setStake] = useState<number>(CONFIG.vsMinStake);
-  // Quiz battle: the name picked, before locking it in
-  const [quizPick, setQuizPick] = useState<string | null>(null);
 
   const step = state.pendingQueue[0];
   if (!step || state.phase !== 'playing') return null;
@@ -225,7 +383,6 @@ export default function PendingPanel({ state, playerId, token }: {
     setBusy(false);
     setBooDeal(null);
     setVsTarget(null);
-    setQuizPick(null);
   }
 
   let body: React.ReactNode = null;
@@ -255,7 +412,7 @@ export default function PendingPanel({ state, playerId, token }: {
             <Choice
               key={id}
               label={<>{ITEM_ICON[id]} {ITEMS[id].name} · {ITEMS[id].price} coins</>}
-              detail={<ItemEffect itemId={id} />}
+              detail={<><ItemEffect itemId={id} />{ITEM_HOW[id] ? `. ${ITEM_HOW[id]}` : ''}{id === 'superShield' ? '. Works by itself: blocks the next attack on you.' : ''}</>}
               onClick={() => answer({ type: 'shop', itemId: id })}
               disabled={busy || full || me.coins < ITEMS[id].price}
             />
@@ -322,10 +479,13 @@ export default function PendingPanel({ state, playerId, token }: {
     case 'chooseVsBattle':
       if (myMove) {
         body = (
+          <>
+          <ChallengeAlert key={`${step.attackerId}-${step.defenderId}-${step.stake}`} from={name(step.attackerId)} stake={step.stake} />
           <Panel title={`⚔️ ${name(step.attackerId)} challenges you!`} subtitle={`Stake: ${step.stake} coins. Winner takes it all. You pick the battle.`} accent="#c94dab">
             <BattleChoice attackerId={step.attackerId} defenderId={step.defenderId} busy={busy}
               onPick={battleId => answer({ type: 'chooseVsBattle', battleId })} />
           </Panel>
+          </>
         );
       } else if (step.attackerId === playerId) {
         body = <Panel title="⚔️ Challenge sent" subtitle={`Stake: ${step.stake} coins. Waiting for ${name(step.defenderId)} to pick the battle…`} accent="#c94dab" />;
@@ -333,60 +493,37 @@ export default function PendingPanel({ state, playerId, token }: {
       break;
 
     case 'vsBattle': {
-      if (step.attackerId !== playerId && step.defenderId !== playerId) return null;
       const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
-      const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
+      const inIt = step.attackerId === playerId || step.defenderId === playerId;
       const quiz = step.quiz;
       if (!quiz) {
+        if (!inIt) return null;
+        const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
         body = <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`} subtitle={`${battle.howItWorks}. Stake: ${step.stake} coins. The host runs it.`} accent="#c94dab" />;
         break;
       }
-      const mine = quiz.guesses?.[playerId];
-      const theirs = quiz.guesses?.[opp];
-      const question = quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is the quote about?';
-      if (quiz.answer) {
-        // Revealed: both guesses, right or wrong, until the host pays out
-        const mark = (g?: string) => g ? `${g} ${g === quiz.answer ? '✓' : '✗'}` : 'no guess ✗';
-        const right = [step.attackerId, step.defenderId].filter(id => quiz.guesses?.[id] === quiz.answer);
-        const outcome = right.length === 1
-          ? (right[0] === playerId ? `You win ${step.stake} coins!` : `${name(opp)} wins ${step.stake} coins`)
-          : 'A tie: you both keep your coins';
-        body = (
-          <Panel title={`⚔️ It’s ${quiz.answer}!`} subtitle={outcome} accent="#c94dab">
-            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>You: {mark(mine)}</div>
-            <div className="px-4 py-3 rounded-2xl font-black" style={{ background: '#2d3f7a' }}>{name(opp)}: {mark(theirs)}</div>
-          </Panel>
-        );
-      } else if (mine) {
-        body = (
-          <Panel title={`⚔️ ${battle.name} vs ${name(opp)}`}
-            subtitle={`You guessed ${mine}. ${theirs ? 'Both have guessed: the host reveals the answer.' : `Waiting for ${name(opp)} to guess…`} Stake: ${step.stake} coins.`}
-            accent="#c94dab" />
-        );
-      } else {
-        body = (
-          <Panel title={`⚔️ ${question}`} subtitle={`Look at the TV and pick a name. You can’t change it once locked in. Stake: ${step.stake} coins vs ${name(opp)}.`} accent="#c94dab">
-            <div className="grid grid-cols-2 gap-2">
-              {QUIZ_NAMES.map(g => (
-                <button key={g} onClick={() => setQuizPick(g)} disabled={busy}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-2xl font-black text-left disabled:opacity-35"
-                  style={{ background: quizPick === g ? '#d4a93e' : '#2d3f7a', color: quizPick === g ? '#1b2745' : 'white' }}>
-                  <Avatar realName={g} character={g} color={quizPick === g ? '#1b2745' : '#3d518f'} size={28} />
-                  {g}
-                </button>
-              ))}
-            </div>
-            <Choice primary label={quizPick ? `Lock in: ${quizPick}` : 'Pick a name'} disabled={busy || !quizPick}
-              onClick={() => quizPick && send({ type: 'quizGuess', id: newActionId(), playerId, guess: quizPick })} />
-          </Panel>
-        );
-      }
+      if (!isActive(state, playerId)) return null;
+      body = <QuizPanel key={quiz.id} state={state} step={step} quiz={quiz} playerId={playerId} busy={busy} send={send} />;
       break;
     }
 
     case 'deathroll': {
-      if (step.attackerId !== playerId && step.defenderId !== playerId) return null;
       const opp = step.attackerId === playerId ? step.defenderId : step.attackerId;
+      if (step.attackerId !== playerId && step.defenderId !== playerId) {
+        // Watching: who rolls, and the last roll
+        body = (
+          <Panel title={`🎲 Deathroll: ${name(step.attackerId)} vs ${name(step.defenderId)}`} subtitle={`Stake: ${step.stake} coins. Whoever rolls a 1 loses.`} accent="#c94dab">
+            <div className="flex items-center justify-around py-1">
+              <div className="text-center">
+                <div className="text-xs font-bold" style={{ opacity: 0.5 }}>{step.lastRoll ? 'Last roll' : 'First roll'}</div>
+                <div className="text-4xl font-black tabular-nums">{step.lastRoll ?? '—'}</div>
+              </div>
+              <div className="text-center text-sm font-black" style={{ color: '#d4a93e' }}>{name(step.currentRollerId)} rolls<br />1–{step.currentMax}</div>
+            </div>
+          </Panel>
+        );
+        break;
+      }
       body = (
         <Panel title={`🎲 Deathroll vs ${name(opp)}`} subtitle={`Stake: ${step.stake} coins. Roll a 1 and you lose.`} accent="#c94dab">
           <div className="text-center py-2">

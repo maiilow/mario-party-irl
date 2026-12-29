@@ -7,12 +7,13 @@ import { ALL_ITEM_IDS, BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
-import type { ItemId, GameState, PlayerChange } from '@/lib/game.types';
+import type { ItemId, GameState, LogEntry, PlayerChange } from '@/lib/game.types';
 import PendingPanel from './PendingPanel';
-import { ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
+import { ITEM_HOW, ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import BoardTab from './BoardTab';
 import { newActionId } from '@/lib/actionId';
-import { bonusStarsInPlay, pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
+import { bonusStarsInPlay, fixSpaceWindowProblem, pendingResponder, SELF_TARGET_ITEMS, TARGET_ITEMS } from '@/lib/reducer';
+import { BowserWheelOverlay } from '../../BowserWheel';
 import { PlayerAvatar } from '../../PlayerAvatar';
 import { serverNow } from '@/lib/serverClock';
 
@@ -131,12 +132,6 @@ function AllItems({ onClose }: { onClose: () => void }) {
 
 // ── Using an item ─────────────────────────────────────────────────────────────
 
-const ITEM_HOW: Partial<Record<ItemId, string>> = {
-  mushroom: 'Use it any time on your turn, also after rolling. Then move and enter your new space.',
-  goldenMushroom: 'Throw the dice twice and add both numbers. Move that far, then enter your new space. Use it any time on your turn.',
-  customDice: 'Don’t roll: pick a number from 1 to 10, move that far, then enter your new space.',
-  reverseMushroom: 'Pick a player, or yourself. On their next roll they move backwards. At a fork they may turn and go forward down another path instead.',
-};
 
 function ItemSheet({ itemId, state, playerId, token, onClose }: {
   itemId: ItemId; state: GameState; playerId: string; token: string; onClose: () => void;
@@ -421,13 +416,250 @@ function ChangePopup({ change, more, onClose }: { change: PlayerChange; more: nu
   );
 }
 
+// ── What happens elsewhere ────────────────────────────────────────────────────
+// Lines from the log that don't concern this player show as a small notice at
+// the top for TOAST_MS (a roll in someone's Deathroll, a battle won…). Attacks
+// and steals between other players (log lines marked big) pop up in the middle.
+const TOAST_MS = 3000;
+const BIG_MS = 5000;
+const SPIN_HOLD_MS = CONFIG.bowserWheelSpinSeconds * 1000 + 500;
+const QUIET = /locked in a guess$| is ready$/;
+
+/** Hidden until the Bowser wheel has stopped on the TV (the result would spoil it). */
+function spinning(e: LogEntry, now: number) {
+  return !!e.bowser && e.timestamp + SPIN_HOLD_MS > now;
+}
+
+function useElsewhere(state: GameState | null, playerId: string, now: number) {
+  const [openedAt] = useState(() => serverNow());
+  const [seen, setSeen] = useState<string[]>([]);
+  const me = state?.players[playerId]?.realName ?? '';
+  const fresh = (state?.log ?? [])
+    .filter(e => e.timestamp > openedAt && !seen.includes(e.id) && !spinning(e, now))
+    .filter(e => e.playerId !== playerId && !(me && e.description.includes(me)) && e.landed === undefined && !e.notes?.[playerId])
+    .reverse(); // oldest first
+  const big = fresh.find(e => e.big) ?? null;
+  // Notices: the newest few, oldest first (older ones are skipped, the TV log has them)
+  const toasts = fresh.filter(e => !e.big && !QUIET.test(e.description)).slice(-3);
+  const toast = toasts[0] ?? null;
+  const done = (id: string) => setSeen(s => [...s, id].slice(-200));
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => {
+      // Skipped quietly: everything up to this notice
+      setSeen(s => [...s, ...fresh.filter(e => !e.big && e.timestamp <= toast.timestamp).map(e => e.id)].slice(-200));
+    }, TOAST_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one timer per notice
+  }, [toast?.id]);
+  useEffect(() => {
+    if (!big) return;
+    const t = setTimeout(() => done(big.id), BIG_MS);
+    return () => clearTimeout(t);
+  }, [big?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { toast, big, closeBig: () => big && done(big.id) };
+}
+
+function Toast({ entry, state }: { entry: LogEntry; state: GameState }) {
+  const p = entry.playerId ? state.players[entry.playerId] : null;
+  return (
+    <div className="fixed top-2 inset-x-3 z-[60] flex justify-center pointer-events-none" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div key={entry.id} className="cc-pop flex items-center gap-2 px-3 py-2 rounded-2xl text-sm font-bold max-w-md"
+        style={{ background: 'rgba(15,24,48,0.94)', boxShadow: '0 4px 16px rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.12)' }}>
+        {p ? <PlayerAvatar player={p} size={22} /> : <span>📣</span>}
+        <span className="leading-snug" style={{ color: 'rgba(255,255,255,0.88)' }}>{entry.description}</span>
+      </div>
+    </div>
+  );
+}
+
+function BigPopup({ entry, state, onClose }: { entry: LogEntry; state: GameState; onClose: () => void }) {
+  const p = entry.playerId ? state.players[entry.playerId] : null;
+  const [title, ...rest] = entry.description.split(': ');
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.7)' }} onClick={onClose}>
+      <div key={entry.id} className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#2d3f7a', boxShadow: '0 0 0 4px #c94dab' }}>
+        <div className="text-xs font-black uppercase tracking-widest" style={{ color: '#f0a3dd' }}>{rest.length ? title : 'Attack!'}</div>
+        {p && <div className="flex justify-center my-3"><PlayerAvatar player={p} size={64} /></div>}
+        <div className="text-2xl font-black leading-tight">{rest.length ? rest.join(': ') : entry.description}</div>
+        <button onClick={onClose} className="cc-btn w-full py-3 text-base mt-5" style={{ background: '#fbf1dc', color: '#1b2745' }}>OK</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Scores tab ────────────────────────────────────────────────────────────────
+function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) {
+  const ranked = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  const current = state.phase === 'playing' ? state.turnOrder[state.turnIndex] : null;
+  const hidden = state.phase === 'finished' && !state.winnerRevealedAt; // the TV reveals the end result
+  return (
+    <div className="mx-5 mb-6">
+      <div className="flex items-center justify-between mb-3">
+        <div className="font-black">Scores</div>
+        <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>⭐ at Star spot {state.starSpot}</div>
+      </div>
+      {hidden ? (
+        <p className="text-sm font-bold text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>Watch the screen for the bonus Stars!</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {ranked.map((p, i) => {
+            const now = p.id === current;
+            return (
+              <div key={p.id} className={`cc-card flex items-center gap-3 px-3 py-2.5 ${now ? 'cc-pulse' : ''}`}
+                style={{ background: p.id === playerId ? '#2d3f7a' : '#223060', outline: now ? '2px solid #d4a93e' : undefined, opacity: p.left ? 0.5 : 1 }}>
+                <span className="w-5 text-center font-black text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>{i + 1}</span>
+                <PlayerAvatar player={p} size={36} />
+                <div className="flex-1 min-w-0">
+                  <div className="font-black leading-tight truncate">{p.realName}{p.id === playerId ? ' (you)' : ''}{p.left ? ' 🏠' : ''}</div>
+                  <div className="text-xs font-bold truncate" style={{ color: now ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
+                    {now ? '🎲 Their turn · ' : ''}{p.space === null ? 'Start' : `Space ${p.space}`}{p.reversed ? ' · ↩ backwards' : ''}
+                    {p.items.length > 0 && <> · {p.items.map((it, k) => <span key={k}>{ITEM_ICON[it]}</span>)}</>}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-black tabular-nums">⭐ {p.stars}</div>
+                  <div className="text-sm font-bold tabular-nums" style={{ color: '#d4a93e' }}>🪙 {p.coins}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+// Your own lines, grouped by turn: each landing starts a group with what followed.
+type Turn = { head: LogEntry | null; lines: Array<{ entry: LogEntry; text: string }> };
+
+function myTurns(state: GameState, playerId: string, now: number): Turn[] {
+  const mine = state.log
+    .filter(e => (e.playerId === playerId || e.notes?.[playerId]) && !spinning(e, now) && !QUIET.test(e.description))
+    .slice().reverse(); // oldest first
+  const turns: Turn[] = [];
+  for (const e of mine) {
+    if (e.landed !== undefined) { turns.push({ head: e, lines: [] }); continue; }
+    if (!turns.length) turns.push({ head: null, lines: [] });
+    turns[turns.length - 1].lines.push({ entry: e, text: e.notes?.[playerId] ?? e.description });
+  }
+  return turns.reverse(); // newest first
+}
+
+function History({ state, playerId, now }: { state: GameState; playerId: string; now: number }) {
+  const [shown, setShown] = useState(5);
+  const turns = myTurns(state, playerId, now);
+  if (!turns.length) return null;
+  return (
+    <div className="mx-5 mb-6">
+      <div className="font-black mb-3">Your last turns</div>
+      <div className="flex flex-col gap-2">
+        {turns.slice(0, shown).map((t, i) => (
+          <div key={t.head?.id ?? `t${i}`} className="cc-card px-4 py-3">
+            {t.head && <div className="text-xs font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>📍 {t.head.description.replace(/^.* landed on /, '')}</div>}
+            {t.lines.length === 0 && <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>Nothing else happened</div>}
+            {t.lines.map(({ entry, text }) => (
+              <div key={entry.id} className="flex items-start justify-between gap-3 py-0.5">
+                <span className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.75)' }}>{text}</span>
+                {entry.coinDelta !== undefined && entry.coinDelta !== 0 && entry.playerId === playerId && (
+                  <span className="text-sm font-black shrink-0" style={{ color: entry.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>
+                    {entry.coinDelta > 0 ? '+' : ''}{entry.coinDelta}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {turns.length > shown && (
+        <button onClick={() => setShown(n => n + 5)} className="cc-btn-outline w-full py-2.5 mt-3 text-sm font-black">Show more</button>
+      )}
+    </div>
+  );
+}
+
+// ── Corrections: Undo my turn, Fix my space ───────────────────────────────────
+function Corrections({ state, playerId, token }: { state: GameState; playerId: string; token: string }) {
+  const [fixing, setFixing] = useState(false);
+  const [space, setSpace] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const t = state.turnStart;
+  const canUndo = !!t && t.playerId === playerId && t.round === state.round
+    && (state.phase === 'playing' || (state.phase === 'minigame' && !state.minigameId));
+  const canFix = !canUndo && fixSpaceWindowProblem(state, playerId) === null;
+  if (!canUndo && !canFix) return null;
+
+  async function send(action: Record<string, unknown>) {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: { id: newActionId(), playerId, ...action }, token }),
+      });
+      if (res.ok) { setFixing(false); setSpace(''); }
+      else setError((await res.json()).error ?? 'Something went wrong');
+    } catch {
+      setError('No connection. Try again.');
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="mx-5 mb-4">
+      {canUndo && (
+        <button disabled={busy} className="cc-btn-outline w-full py-2.5 text-sm font-black disabled:opacity-40"
+          onClick={() => confirm('Undo your whole turn? Everything from it is taken back and you enter your space again.') && send({ type: 'undoMyTurn' })}>
+          ↩ Undo my turn (typed a wrong space?)
+        </button>
+      )}
+      {canFix && !fixing && (
+        <button disabled={busy} className="cc-btn-outline w-full py-2.5 text-sm font-black disabled:opacity-40" onClick={() => setFixing(true)}>
+          📍 Fix my space (token on the wrong number?)
+        </button>
+      )}
+      {fixing && (
+        <div className="cc-card p-4">
+          <div className="font-black">Which space are you really on?</div>
+          <div className="text-xs font-semibold mt-1 mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
+            Only your token moves: no coins or effects. Ask the host if coins were wrong too.
+          </div>
+          <div className="flex gap-2">
+            <input inputMode="numeric" pattern="[0-9]*" value={space} onChange={e => setSpace(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              className="w-20 px-3 py-2 rounded-xl text-center text-xl font-black" style={{ background: '#1b2745', color: 'white' }} placeholder="—" />
+            <button disabled={busy || !space} className="cc-btn flex-1 py-2 font-black disabled:opacity-40" onClick={() => send({ type: 'fixMySpace', spaceId: Number(space) })}>Save</button>
+            <button disabled={busy} className="cc-btn-outline px-4 py-2 font-black" onClick={() => { setFixing(false); setError(''); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {error && <p className="text-sm font-bold mt-2 text-center" style={{ color: '#e05252' }}>{error}</p>}
+    </div>
+  );
+}
+
 export default function PlayerView({ token, playerId }: { token: string; playerId: string }) {
   const { state, player, isMyTurn, loading, error } = usePlayer(token, playerId);
   const coins = useCountUp(player?.coins ?? 0);
   const popups = useChangePopups(state, playerId);
   const [using, setUsing] = useState<ItemId | null>(null);
-  const [tab, setTab] = useState<'home' | 'board'>('home');
+  const [tab, setTab] = useState<'home' | 'scores' | 'board'>('home');
   const [allItems, setAllItems] = useState(false);
+  // Ticks every second: lines from a Bowser spin stay hidden until the wheel has stopped
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => {
+    const t = setInterval(() => setNow(serverNow()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const elsewhere = useElsewhere(state, playerId, now);
+  // Challenged to a battle: back to the Me tab, where the choice is
+  const challenged = state?.pendingQueue[0]?.type === 'chooseVsBattle' && pendingResponder(state) === playerId;
+  const [wasChallenged, setWasChallenged] = useState(false);
+  if (challenged !== wasChallenged) {
+    setWasChallenged(challenged);
+    if (challenged) setTab('home');
+  }
   // Bonus Stars count as revealed on the phone once the TV race is over
   const [clock, setClock] = useState(() => serverNow());
   const winnerShownAt = state?.winnerRevealedAt ? state.winnerRevealedAt + finalRevealMs(Object.keys(state.players).length) : 0;
@@ -468,9 +700,6 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
   const rank = rankOf(state, playerId);
   const totalPlayers = Object.keys(state.players).length;
-  const recentLog = state.log // newest first
-    .filter(e => e.playerId === playerId)
-    .slice(0, 4);
 
   // Items can be used on your own turn, before you enter your new space
   const canUseItems = isMyTurn && state.phase === 'playing' && state.pendingQueue.length === 0;
@@ -690,35 +919,20 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
         </div>
       )}
 
-      {/* Recent turns */}
-      {recentLog.length > 0 && (
-        <div className="mx-5 mb-6">
-          <div className="font-black mb-3">Your last turns</div>
-          <div className="cc-card divide-y" style={{ '--tw-divide-color': 'rgba(255,255,255,0.06)' } as React.CSSProperties}>
-            {recentLog.map(entry => (
-              <div key={entry.id} className="flex items-center justify-between px-4 py-3">
-                <span className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                  {entry.description}
-                </span>
-                {entry.coinDelta !== undefined && entry.coinDelta !== 0 && (
-                  <span className="text-sm font-black" style={{ color: entry.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>
-                    {entry.coinDelta > 0 ? '+' : ''}{entry.coinDelta} coins
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Typed a wrong space? Undo the turn, or later move just the token */}
+      <Corrections state={state} playerId={playerId} token={token} />
+
+      <History state={state} playerId={playerId} now={now} />
 
       </>)}
 
+      {tab === 'scores' && <ScoresTab state={state} playerId={playerId} />}
       {tab === 'board' && <BoardTab player={player} starSpot={state.starSpot} />}
 
       {/* Tabs, always at the bottom. A dot on "Me" when something waits for you there. */}
       <nav className="fixed bottom-0 inset-x-0 z-30 flex"
         style={{ background: '#0f1830', borderTop: '1px solid rgba(255,255,255,0.08)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {([['home', '🏠', 'Me'], ['board', '🗺️', 'Board']] as const).map(([key, icon, label]) => {
+        {([['home', '🏠', 'Me'], ['scores', '🏆', 'Scores'], ['board', '🗺️', 'Board']] as const).map(([key, icon, label]) => {
           const active = tab === key;
           const dot = key === 'home' && tab !== 'home' && (isMyTurn || pendingResponder(state) === playerId);
           return (
@@ -742,7 +956,11 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {using && canUseItems && player.items.includes(using) && (
         <ItemSheet itemId={using} state={state} playerId={playerId} token={token} onClose={() => setUsing(null)} />
       )}
+      {/* Landed on Bowser: the wheel spins on this phone too; the result pops up once it stops */}
+      {state.bowserSpin?.playerId === playerId && <BowserWheelOverlay state={state} compact />}
       {popups.change && <ChangePopup change={popups.change} more={popups.more} onClose={popups.dismiss} />}
+      {!popups.change && elsewhere.big && <BigPopup entry={elsewhere.big} state={state} onClose={elsewhere.closeBig} />}
+      {elsewhere.toast && <Toast entry={elsewhere.toast} state={state} />}
 
     </div>
   );

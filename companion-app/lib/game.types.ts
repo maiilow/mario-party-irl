@@ -91,6 +91,7 @@ export interface LogEntry {
   starDelta?: number;
   // Set on Lucky space results so the player's phone can show a popup.
   lucky?: { coins?: number; item?: ItemId; bagFull?: boolean };
+  big?: boolean;          // an attack or a steal (Shell, Boo Bell, Warp Card…): every phone and the TV pop it up
   landed?: number;        // the player landed on this space (own roll): the history groups each turn under it
   // Set on the result of an Event space, so the phone can title the popup "Your event: …".
   event?: string;

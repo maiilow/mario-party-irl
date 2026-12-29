@@ -141,6 +141,11 @@ describe('Star spots are not steps', () => {
     expect(s.current.pendingQueue[0]).toEqual({ type: 'starOffer', starSpot: 1 });
   });
 
+  it('a player left on an old Star spot position (saved before the change) moves on from the space before it', () => {
+    const s = dispatch(patch(mk2(), 'p1', { space: 101 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 13 });
+    expect(s.current.players.p1.space).toBe(13);
+  });
+
   it('a Star spot id (101–104) is not a space you can enter', () => {
     const s0 = patch(mk2(), 'p1', { space: 9 });
     expect(dispatch(s0, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 101 })).toBe(s0);

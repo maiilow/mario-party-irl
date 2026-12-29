@@ -359,7 +359,7 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
       const t = state.players[targetId];
       state = setPlayer(state, { ...p, space: t.space });
       state = setPlayer(state, { ...t, space: p.space });
-      state = addLog(state, logEntry(playerId, `Haunted Mirror: ${p.realName} swapped spaces with ${t.realName}`));
+      state = addLog(state, { ...logEntry(playerId, `Haunted Mirror: ${p.realName} swapped spaces with ${t.realName}`), big: true });
       return state;
     }
 
@@ -950,7 +950,7 @@ function handleAnswerPending(
           const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
           state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
           state = loseCoinsUnlucky(state, ans.targetId, steal).state;
-          state = addLog(state, logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost));
+          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost), big: true });
         }
       } else if (ans.choice === 'stealStar' && ans.targetId) {
         const p = state.players[playerId];
@@ -961,7 +961,7 @@ function handleAnswerPending(
           state = bumpStats(state, ans.targetId, s => ({ ...s, starsLost: (s.starsLost ?? 0) + 1 }));
           const updatedP = state.players[playerId];
           state = setPlayer(state, { ...updatedP, stars: updatedP.stars + 1 });
-          state = addLog(state, logEntry(playerId, `Boo's Bargain: ${p.realName} stole a Star from ${target.realName}`, -CONFIG.booBargainStarCost, 1));
+          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole a Star from ${target.realName}`, -CONFIG.booBargainStarCost, 1), big: true });
         }
       } else {
         state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
@@ -1049,11 +1049,16 @@ export function undoTurnProblem(store: GameStore, playerId: string): string | nu
 
 /** fixMySpace: why not, or null. Open after your turn until the player before you starts their next one. */
 export function fixSpaceProblem(state: GameState, playerId: string, spaceId: number): string | null {
+  if (!isBoardPosition(spaceId)) return 'That space is not on the board';
+  if (state.players[playerId]?.space === spaceId) return 'You are already on that space';
+  return fixSpaceWindowProblem(state, playerId);
+}
+
+/** Whether "Fix my space" is open for this player now (null) or why not. */
+export function fixSpaceWindowProblem(state: GameState, playerId: string): string | null {
   const p = state.players[playerId];
   if (!p || !isActive(state, playerId)) return 'You are not in the game';
   if (state.phase !== 'playing' && state.phase !== 'minigame') return 'The game is not running';
-  if (!isBoardPosition(spaceId)) return 'That space is not on the board';
-  if (p.space === spaceId) return 'You are already on that space';
   const mine = state.lastTurnSeq?.[playerId];
   if (mine === undefined) return 'You have not had a turn yet';
   if (state.turnStart?.playerId === playerId && state.turnStart.round === state.round && state.turnStart.turnIndex === state.turnIndex && state.phase === 'playing') {
@@ -1089,7 +1094,7 @@ function handleUseItem(
     state = removeItem(state, targetId, 'superShield');
     const target = state.players[targetId];
     const blocked = { itemId, attackerId: playerId, attackerName: p.realName, targetId, targetName: target.realName };
-    return addLog(state, { ...logEntry(playerId, `${p.realName}'s ${ITEMS[itemId].name} on ${target.realName} was blocked by a Super Shield`), blocked });
+    return addLog(state, { ...logEntry(playerId, `${p.realName}'s ${ITEMS[itemId].name} on ${target.realName} was blocked by a Super Shield`), blocked, big: true });
   }
 
   switch (itemId) {
@@ -1098,7 +1103,7 @@ function handleUseItem(
       const target = state.players[targetId];
       if (!target) return state;
       state = loseCoinsUnlucky(state, targetId, CONFIG.shellCost).state;
-      state = addLog(state, logEntry(playerId, `Shell: ${p.realName} hit ${target.realName}, −${CONFIG.shellCost} coins`));
+      state = addLog(state, { ...logEntry(playerId, `Shell: ${p.realName} hit ${target.realName}, −${CONFIG.shellCost} coins`), big: true });
       return state;
     }
 
@@ -1106,7 +1111,7 @@ function handleUseItem(
       const target = state.players[targetId!];
       state = setPlayer(state, { ...target, reversed: true });
       const who = targetId === playerId ? 'themselves' : target.realName;
-      return addLog(state, logEntry(playerId, `Reverse Mushroom: ${p.realName} used it on ${who}, their next move goes backwards`));
+      return addLog(state, { ...logEntry(playerId, `Reverse Mushroom: ${p.realName} used it on ${who}, their next move goes backwards`), big: targetId !== playerId });
     }
 
     case 'warpCard': {
@@ -1117,7 +1122,7 @@ function handleUseItem(
       const theirSpace = target.space;
       state = setPlayer(state, { ...state.players[playerId], space: theirSpace });
       state = setPlayer(state, { ...target, space: mySpace });
-      state = addLog(state, logEntry(playerId, `Warp Card: ${p.realName} swapped places with ${target.realName}`));
+      state = addLog(state, { ...logEntry(playerId, `Warp Card: ${p.realName} swapped places with ${target.realName}`), big: true });
       return state;
     }
 
@@ -1128,7 +1133,7 @@ function handleUseItem(
       const steal = Math.min(CONFIG.booBellMax, target.coins);
       state = loseCoinsUnlucky(state, targetId, steal).state;
       state = addCoins(state, playerId, steal);
-      state = addLog(state, logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} coins from ${target.realName}`));
+      state = addLog(state, { ...logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} coins from ${target.realName}`), big: true });
       return state;
     }
 

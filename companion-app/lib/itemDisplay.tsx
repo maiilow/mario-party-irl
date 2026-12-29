@@ -80,3 +80,11 @@ export function ItemEffect({ itemId }: { itemId: ItemId }) {
   const parts = ITEMS[itemId].effect.split(/(up to)/);
   return <>{parts.map((p, i) => (p === 'up to' ? <strong key={i} className="font-black">{p}</strong> : p))}</>;
 }
+
+// How to use an item, beyond its effect (the item sheet, the shop, All items).
+export const ITEM_HOW: Partial<Record<ItemId, string>> = {
+  mushroom: 'Use it any time on your turn, also after rolling. Then move and enter your new space.',
+  goldenMushroom: 'Throw the dice twice and add both numbers. Move that far, then enter your new space. Use it any time on your turn.',
+  customDice: 'Don’t roll: pick a number from 1 to 10, move that far, then enter your new space.',
+  reverseMushroom: 'Pick a player, or yourself. On their next roll they move backwards. At a fork they may turn and go forward down another path instead.',
+};

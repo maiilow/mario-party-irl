@@ -33,6 +33,16 @@ spaceMap.set(START_ID, {
 // step (decided 30 Dec, was a step from 26 Dec): players don't count it and
 // can't land on it. Moving from afterSpace to beforeSpace (either way) passes it.
 
+/**
+ * Games saved before 30 Dec could have a player standing on a Star spot (id 101–104).
+ * Such a player counts as standing on the space just before the Star.
+ */
+export function onBoard(id: number): number {
+  if (spaceMap.has(id)) return id;
+  const spot = (boardJson.starSpots as StarSpot[]).find(s => s.spot === id - 100);
+  return spot ? spot.afterSpace : id;
+}
+
 /** Whether a player can be on this id: a numbered space. */
 export function isBoardPosition(id: number): boolean {
   return id !== START_ID && spaceMap.has(id);
@@ -55,6 +65,7 @@ export const starSpots: StarSpot[] = boardJson.starSpots as StarSpot[];
 
 /** Fewest steps from `fromId` to `toId` along the board (Infinity if it can't be reached). */
 export function stepsBetween(fromId: number, toId: number, reverse = false): number {
+  fromId = onBoard(fromId);
   if (fromId === toId) return 0;
   if (reverse) {
     // Search outward one step at a time, raising the limit until a route turns up.
@@ -131,6 +142,7 @@ function isJunction(id: number): boolean {
  * With `reverse`, the first steps go backwards (see above).
  */
 export function findPaths(fromId: number, toId: number, maxSteps: number, reverse = false): number[][] {
+  fromId = onBoard(fromId);
   const results: number[][] = [];
   const dist = distancesTo(toId);
 

@@ -5,7 +5,7 @@ import { useGameState } from '@/lib/useGameState';
 import { BONUS_STARS, CONFIG, ITEMS, MINIGAME_LETTERS, RULE_CHANGES, VS_BATTLES, getMinigame, teamName } from '@/lib/game.config';
 import { BowserWheelOverlay } from '../BowserWheel';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import type { GameState, Player } from '@/lib/game.types';
+import type { GameState, LogEntry, Player } from '@/lib/game.types';
 import LobbyDisplay from './LobbyDisplay';
 import DisplayFrame, { displayZoom } from './DisplayFrame';
 import SoundCues, { useCue } from './SoundCues';
@@ -14,7 +14,7 @@ import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { BONUS_REVEAL_STYLE, FINAL_CARD_MS, FINAL_FADE_MS, FINAL_INTRO_MS, FINAL_SORT_MS, FINAL_SORT_PAUSE_MS, finalRevealMs } from '@/lib/bonusRace';
-import { TV_ONLY, bonusStarsInPlay, finalRanking, finalWinners } from '@/lib/reducer';
+import { TV_ONLY, bonusStarsInPlay, finalRanking, finalWinners, isActive, quizWinner } from '@/lib/reducer';
 import { useCountdown } from '@/lib/useCountdown';
 import { serverNow } from '@/lib/serverClock';
 
@@ -80,10 +80,13 @@ function WentHome() {
   return <span className="ml-2 text-xs font-bold text-white/50 whitespace-nowrap">🏠 went home</span>;
 }
 
-function PlayerRow({ player, rank, glow, crowned, hideItems }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean }) {
+/** Whose turn it is: a gold frame around their card. */
+const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e', boxShadow: '0 0 18px rgba(212,169,62,0.55)' };
+
+function PlayerRow({ player, rank, glow, crowned, hideItems, current }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={goneStyle(player, crowned)}>
+    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
       <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
       <Crowned player={player} size={36} crowned={crowned} />
       <div className="flex-1 min-w-0">
@@ -91,6 +94,7 @@ function PlayerRow({ player, rank, glow, crowned, hideItems }: { player: Player;
           {player.realName}
           <span className="ml-2 text-xs font-bold text-white/50">{player.character}</span>
           {player.left && <WentHome />}
+          {current && <span className="ml-2 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
         </div>
         <div className="flex items-center gap-3 mt-0.5 text-sm font-bold text-white/80">
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
@@ -102,17 +106,18 @@ function PlayerRow({ player, rank, glow, crowned, hideItems }: { player: Player;
   );
 }
 
-function FeaturedCard({ player, rank, glow, crowned, badges, hideItems }: {
-  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean;
+function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current }: {
+  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean; current?: boolean;
 }) {
   return (
     <div className={`cc-card h-full flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
-      style={{ ...goneStyle(player, crowned), background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
+      style={{ ...goneStyle(player, crowned), ...(current ? CURRENT : {}), background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
       <span className="absolute top-2 right-3 font-black text-2xl text-white/20">{rank}</span>
       <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={38} crowned={crowned} /></div>
       <div className="font-black text-base text-center leading-tight">{player.realName}</div>
       <div className="text-xs text-white/50 font-bold">{player.character}{player.left && <WentHome />}</div>
+      {current && <span className="absolute top-2 left-3 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
       <div className="flex gap-4">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
@@ -299,25 +304,58 @@ function AnnouncementOverlay({ state }: { state: GameState }) {
   );
 }
 
-/** A quiz VS battle: the quote or photo fills the TV until the host taps "Pay out". */
+/** Server time, ticking a few times a second while `active`. */
+function useNow(active = true, every = 250) {
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(serverNow()), every);
+    return () => clearInterval(t);
+  }, [active, every]);
+  return now;
+}
+
+/**
+ * A quiz VS battle: the two duelists get ready, a countdown runs, then the quote or
+ * photo fills the screen while everyone guesses on their phone (with a timer). The
+ * reveal shows who guessed whom; it stays until the host taps "Pay out".
+ */
 function QuizOverlay({ state }: { state: GameState }) {
   const step = state.pendingQueue[0];
-  if (state.phase !== 'playing' || step?.type !== 'vsBattle' || !step.quiz) return null;
-  const quiz = step.quiz;
+  const quiz = state.phase === 'playing' && step?.type === 'vsBattle' ? step.quiz : undefined;
+  const now = useNow(!!quiz && !quiz.answer);
+  const left = useCountdown(quiz?.startedAt, CONFIG.quizGuessSeconds);
+  if (!quiz || step?.type !== 'vsBattle') return null;
   const battle = VS_BATTLES.find(b => b.id === step.battleId);
   const a = state.players[step.attackerId];
   const d = state.players[step.defenderId];
+  const players = state.turnOrder.filter(id => isActive(state, id)).map(id => state.players[id]);
+  const counting = !!quiz.startedAt && now < quiz.startedAt;
+  const showing = !!quiz.startedAt && !counting;
+  const guessed = players.filter(p => quiz.guesses?.[p.id]);
+  const winner = quiz.answer ? quizWinner(step) : null;
   return (
     <div className={`fixed inset-0 z-40 flex flex-col items-center justify-center p-10 ${quiz.answer ? 'gap-4' : 'gap-6'}`} style={{ background: 'rgba(10,16,32,0.92)' }}>
       <div className="flex items-center gap-4 text-3xl font-black shrink-0">
-        <Avatar player={a} size={56} /> {a.realName}
+        <Avatar player={a} size={56} /> {a.realName}{!quiz.startedAt && <span className="text-2xl">{quiz.ready?.includes(a.id) ? '✅' : '⏳'}</span>}
         <span style={{ color: '#c94dab' }}>VS</span>
-        {d.realName} <Avatar player={d} size={56} />
+        {!quiz.startedAt && <span className="text-2xl">{quiz.ready?.includes(d.id) ? '✅' : '⏳'}</span>}{d.realName} <Avatar player={d} size={56} />
       </div>
       <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>
         {battle?.name} · {step.stake} coins
       </div>
-      {quiz.kind === 'quote' ? (
+      {!quiz.startedAt && (
+        <div className="text-center">
+          <div className="text-5xl font-black">Get ready!</div>
+          <div className="text-2xl font-bold text-white/60 mt-3">Both tap “Ready” on their phone. Everyone guesses along on their phone, if both are right the faster wins.</div>
+        </div>
+      )}
+      {counting && quiz.startedAt && (
+        <div key={Math.ceil((quiz.startedAt - now) / 1000)} className="cc-pop text-[12rem] font-black leading-none" style={{ color: '#d4a93e' }}>
+          {Math.ceil((quiz.startedAt - now) / 1000)}
+        </div>
+      )}
+      {(showing || quiz.answer) && (quiz.kind === 'quote' ? (
         <div className="cc-card cc-pop max-w-5xl px-14 py-12 text-center text-5xl font-black leading-tight"
           style={{ background: '#2d3f7a', color: 'white', outline: '2px solid rgba(212,169,62,0.6)' }}>
           “{quiz.quote}”
@@ -330,25 +368,164 @@ function QuizOverlay({ state }: { state: GameState }) {
           <img key={quiz.answer && quiz.hasFull ? 'full' : 'zoomed'}
             src={quiz.answer && quiz.hasFull ? `/api/quiz/photo/${quiz.id}?full=1` : `/api/quiz/photo/${quiz.id}`}
             alt="Who is it?" className="cc-pop absolute inset-0 m-auto rounded-2xl"
-            style={{ maxHeight: 'min(100%, 58vh)', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
+            style={{ maxHeight: 'min(100%, 52vh)', maxWidth: '80vw', outline: '4px solid #d4a93e' }} />
+        </div>
+      ))}
+      {quiz.answer ? (
+        <>
+          <div key="answer" className="cc-pop text-[2.625rem] font-black" style={{ color: '#d4a93e' }}>
+            It’s {quiz.answer}! <span className="text-white/80 text-3xl">{winner ? `${state.players[winner].realName} wins ${step.stake} coins` : 'A tie'}</span>
+          </div>
+          {/* Who guessed whom */}
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 max-w-6xl">
+            {players.map(p => {
+              const g = quiz.guesses?.[p.id];
+              const right = g === quiz.answer;
+              const duel = p.id === a.id || p.id === d.id;
+              return (
+                <div key={p.id} className="cc-pop flex items-center gap-2 text-xl font-black px-3 py-1 rounded-xl"
+                  style={{ background: duel ? '#2d3f7a' : 'transparent', color: g ? (right ? '#7fd37f' : '#e87a7a') : 'rgba(255,255,255,0.4)' }}>
+                  <Avatar player={p} size={30} /> {p.realName}: {g ? `${g} ${right ? '✓' : '✗'}` : '—'}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : showing && (
+        <div className="flex items-center gap-10">
+          <div className="text-4xl font-black text-white/70">{quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is it about?'}</div>
+          <div className="text-5xl font-black tabular-nums" style={{ color: left !== null && left <= 10 ? '#e87a7a' : '#d4a93e' }}>⏱ {left}</div>
+          <div className="flex items-center gap-2">
+            {players.map(p => (
+              <div key={p.id} style={{ opacity: quiz.guesses?.[p.id] ? 1 : 0.3, transition: 'opacity 0.3s' }}><Avatar player={p} size={34} /></div>
+            ))}
+            <span className="text-2xl font-black ml-2">{guessed.length}/{players.length}</span>
+          </div>
         </div>
       )}
-      {quiz.answer
-        ? <div key="answer" className="cc-pop text-[2.625rem] font-black" style={{ color: '#d4a93e' }}>It’s {quiz.answer}!</div>
-        : <div className="text-4xl font-black text-white/70">{quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is it about?'}</div>}
-      {/* Locked in (guesses hidden until the reveal), then each guess right or wrong */}
-      <div className="flex gap-10 text-2xl font-black">
-        {[a, d].map(p => {
-          const g = quiz.guesses?.[p.id];
-          const right = g === quiz.answer;
+    </div>
+  );
+}
+
+/** A Deathroll: both players, the stake and every roll so far, so the room can follow it. */
+function DeathrollOverlay({ state }: { state: GameState }) {
+  const step = state.pendingQueue[0];
+  if (state.phase !== 'playing' || step?.type !== 'deathroll') return null;
+  const a = state.players[step.attackerId];
+  const d = state.players[step.defenderId];
+  // This battle's rolls: the newest Deathroll lines in a row
+  const rolls: LogEntry[] = [];
+  for (const e of state.log) {
+    if (!e.description.startsWith('Deathroll: ')) break;
+    rolls.unshift(e);
+  }
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-10" style={{ background: 'rgba(10,16,32,0.9)' }}>
+      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>🎲 Deathroll · {step.stake} coins · roll a 1 and you lose</div>
+      <div className="flex items-center gap-16">
+        {[a, d].map((p, i) => {
+          const turn = step.currentRollerId === p.id;
           return (
-            <div key={p.id + (quiz.answer ? ':shown' : '')} className={quiz.answer ? 'cc-pop' : undefined}
-              style={{ color: quiz.answer ? (right ? '#7fd37f' : '#e87a7a') : g ? '#7fd37f' : 'rgba(255,255,255,0.45)' }}>
-              {p.realName}: {quiz.answer ? `${g ?? 'no guess'} ${right ? '✓' : '✗'}` : g ? '✓ locked in' : 'thinking…'}
+            <div key={p.id} className="flex flex-col items-center gap-3" style={{ opacity: turn ? 1 : 0.55, transition: 'opacity 0.3s' }}>
+              <div style={turn ? { borderRadius: 9999, ...CURRENT } : undefined}><Avatar player={p} size={110} /></div>
+              <div className="text-4xl font-black">{p.realName}</div>
+              <div className="text-xl font-black h-7" style={{ color: '#d4a93e' }}>{turn ? `rolls 1–${step.currentMax}…` : ''}</div>
+              {i === 0 && <span className="sr-only">vs</span>}
             </div>
           );
         })}
       </div>
+      <div key={step.lastRoll ?? 'none'} className="cc-pop text-[9rem] font-black leading-none tabular-nums">{step.lastRoll ?? '—'}</div>
+      <div className="flex flex-wrap justify-center gap-3 max-w-5xl">
+        {rolls.map(e => {
+          const p = e.playerId ? state.players[e.playerId] : null;
+          const roll = e.description.match(/rolled (\d+)/)?.[1];
+          return (
+            <span key={e.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full text-lg font-black" style={{ background: '#2d3f7a' }}>
+              {p && <Avatar player={p} size={24} />}{roll}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Someone was challenged: a banner at the top until the battle is picked. */
+function ChallengeBanner({ state }: { state: GameState }) {
+  const step = state.pendingQueue[0];
+  if (state.phase !== 'playing' || step?.type !== 'chooseVsBattle') return null;
+  const a = state.players[step.attackerId];
+  const d = state.players[step.defenderId];
+  return (
+    <div className="fixed top-6 inset-x-0 z-30 flex justify-center pointer-events-none">
+      <div className="cc-card cc-pop flex items-center gap-4 px-8 py-4 text-2xl font-black" style={{ background: '#c94dab', color: 'white', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
+        <Avatar player={a} size={48} /> {a.realName} challenges {d.realName}! <Avatar player={d} size={48} />
+        <span className="text-lg font-bold opacity-90">{step.stake} coins · {d.realName} picks the battle…</span>
+      </div>
+    </div>
+  );
+}
+
+// Attacks and steals (log lines marked big) show this long, in the middle of the screen
+const BIG_EVENT_MS = 7000;
+
+function BigEventOverlay({ state }: { state: GameState }) {
+  const now = useNow(true, 500);
+  const e = state.log.find(l => l.big);
+  if (!e || now - e.timestamp > BIG_EVENT_MS || now < e.timestamp - 3000) return null;
+  const p = e.playerId ? state.players[e.playerId] : null;
+  const [title, ...rest] = e.description.split(': ');
+  return (
+    <div className="fixed inset-0 z-[45] flex items-center justify-center p-10 pointer-events-none" style={{ background: 'rgba(10,16,32,0.6)' }}>
+      <div key={e.id} className="cc-card cc-pop flex items-center gap-8 px-14 py-10 max-w-5xl" style={{ background: '#2d3f7a', outline: '4px solid #c94dab' }}>
+        {p && <Avatar player={p} size={110} />}
+        <div>
+          <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#f0a3dd' }}>{rest.length ? title : 'Attack!'}</div>
+          <div className="text-5xl font-black leading-tight mt-2">{rest.length ? rest.join(': ') : e.description}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// After a minigame payout the screen shows who got what for this long (then the banner keeps it)
+const RESULT_MS = 15000;
+
+function MinigameResultRows({ state, big }: { state: GameState; big?: boolean }) {
+  const r = state.minigameResult;
+  if (!r) return null;
+  return (
+    <div className={`grid ${big ? 'grid-cols-2 gap-x-10 gap-y-2' : 'grid-cols-5 gap-2'}`}>
+      {r.rows.map((row, i) => {
+        const p = state.players[row.playerId];
+        if (!p) return null;
+        return (
+          <div key={row.playerId} className={`cc-pop flex items-center gap-3 rounded-xl ${big ? 'px-4 py-2 text-2xl' : 'px-2 py-1.5 text-sm'} font-black`}
+            style={{ background: '#1b2745', animationDelay: `${i * 0.08}s`, animationFillMode: 'both' }}>
+            <Avatar player={p} size={big ? 44 : 24} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate">{p.realName}</div>
+              <div className={`${big ? 'text-base' : 'text-[0.7rem]'} font-bold text-white/55 truncate`}>{row.place}</div>
+            </div>
+            <span style={{ color: '#7fd37f' }}>+{row.coins} 🪙</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MinigameResultOverlay({ state }: { state: GameState }) {
+  const now = useNow(!!state.minigameResult, 500);
+  const r = state.minigameResult;
+  if (!r || state.phase !== 'minigame' || now - r.at > RESULT_MS || now < r.at - 3000) return null;
+  const game = getMinigame(r.gameId);
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 p-12" style={{ background: 'rgba(10,16,32,0.94)' }}>
+      <div className="text-xl font-black uppercase tracking-widest" style={{ color: '#d4a93e' }}>Minigame results</div>
+      <div className="text-6xl font-black">🎉 {game?.name}</div>
+      <div className="w-full max-w-5xl"><MinigameResultRows state={state} big /></div>
     </div>
   );
 }
@@ -504,6 +681,12 @@ function Overview({ state }: { state: GameState }) {
                     ))}
                   </div>
                 )}
+                {state.minigameResult && (
+                  <div className="mt-4 pt-4" style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
+                    <div className="text-[0.675rem] font-black uppercase tracking-wide mb-2" style={{ color: '#d4a93e' }}>Paid out</div>
+                    <MinigameResultRows state={state} />
+                  </div>
+                )}
                 {letters && (
                   <div className="mt-4 pt-4 flex items-center gap-6" style={{ borderTop: '2px solid rgba(255,255,255,0.12)' }}>
                     <div className="flex flex-wrap gap-2 flex-1 min-w-0">
@@ -549,7 +732,7 @@ function Overview({ state }: { state: GameState }) {
                 <div className={`grid grid-cols-3 ${finished ? 'mt-8 mb-10 gap-10' : 'mb-4 gap-4'}`}>
                   {top3.map((p, i) => (
                     <div key={p.id} className="h-full" style={riseStyle(i + 1)}>
-                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished}
+                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId}
                         crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
                     </div>
                   ))}
@@ -559,7 +742,7 @@ function Overview({ state }: { state: GameState }) {
               <div className="grid grid-cols-3 gap-2">
                 {rest.map((p, i) => (
                   <div key={p.id} style={riseStyle(i + 4)}>
-                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} />
+                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId} />
                   </div>
                 ))}
               </div>
@@ -646,6 +829,10 @@ export default function OverviewPage() {
     <DisplayFrame>
       <Overview state={state} />
       <QuizOverlay state={state} />
+      <DeathrollOverlay state={state} />
+      <ChallengeBanner state={state} />
+      <MinigameResultOverlay state={state} />
+      <BigEventOverlay state={state} />
 
       <AnnouncementOverlay state={state} />
       <BowserWheelOverlay state={state} />

@@ -10,7 +10,7 @@ import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { bonusStarsInPlay, quizWinner } from '@/lib/reducer';
+import { bonusStarsInPlay, isActive, quizWinner } from '@/lib/reducer';
 import { PlayerAvatar } from '../PlayerAvatar';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -52,34 +52,48 @@ function VsBattleCard({ state, busy, run }: {
   state: GameState; busy: boolean; run: (a: Record<string, unknown>) => Promise<unknown>;
 }) {
   const step = state.pendingQueue[0];
+  const quiz = step?.type === 'vsBattle' ? step.quiz : undefined;
+  const left = useCountdown(quiz?.startedAt, CONFIG.quizGuessSeconds);
+  // Time is up: reveal (the phones ask for it too; the server only reveals once)
+  const timeUp = !!quiz && !quiz.answer && left === 0;
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!timeUp || !quiz || sent.current === quiz.id) return;
+    sent.current = quiz.id;
+    run({ type: 'revealQuizAnswer' });
+  }, [timeUp, quiz, run]);
   if (!step || step.type !== 'vsBattle') return null;
   const battle = VS_BATTLES.find(b => b.id === step.battleId)!;
   const duelists = [state.players[step.attackerId], state.players[step.defenderId]];
-  const quiz = step.quiz;
   const guesses = quiz?.guesses ?? {};
-  const waitingFor = duelists.filter(p => !guesses[p.id]);
+  const players = state.turnOrder.filter(id => isActive(state, id)).map(id => state.players[id]);
+  const waitingFor = players.filter(p => !guesses[p.id]);
   const winnerId = quizWinner(step);
   const winner = winnerId ? state.players[winnerId] : null;
+  const stage = !quiz ? '' : quiz.answer ? 'Revealed' : !quiz.startedAt ? 'Waiting for both to tap Ready' : left === null ? '' : `Guessing: ${left} s left`;
 
   return (
     <div className="cc-card p-4" style={{ outline: '2px solid #c94dab' }}>
-      <div className="font-black mb-1">VS battle: {battle.name}</div>
+      <div className="font-black mb-1">VS battle: {battle.name} · {step.stake} coins</div>
       <p className="text-xs font-semibold mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
-        {quiz && !quiz.answer
-          ? `The TV shows the ${quiz.kind}. Both pick their guess on their phone, then reveal: then pay out: the right guess wins the stake (${step.stake} coins), both right or both wrong is a tie.`
+        {quiz
+          ? `${stage}. Everyone guesses on their phone; the answer shows when all have guessed or after ${CONFIG.quizGuessSeconds} s. Then pay out: the right duelist wins, if both are right the faster one.`
           : `${battle.howItWorks}. Stake ${step.stake} coins.`}
       </p>
-      {/* Each duelist: guessing, locked in (hidden until the reveal), or their guess right or wrong */}
-      <div className="flex flex-col gap-1.5 mb-3">
-        {duelists.map(p => {
+      {/* Every player: ready, guessing, locked in (hidden until the reveal), or their guess right or wrong */}
+      <div className="flex flex-col gap-1 mb-3">
+        {(quiz ? [...duelists, ...players.filter(p => !duelists.includes(p))] : duelists).map(p => {
           const g = guesses[p.id];
           const right = quiz?.answer && g === quiz.answer;
+          const duel = duelists.includes(p);
           return (
-            <div key={p.id} className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold" style={{ background: '#2d3f7a' }}>
+            <div key={p.id} className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold" style={{ background: duel ? '#2d3f7a' : '#223060' }}>
               <Avatar player={p} size={20} />
-              <span className="flex-1">{p.realName}</span>
+              <span className="flex-1">{p.realName}{duel ? ' ⚔️' : ''}</span>
               <span style={{ color: quiz?.answer ? (right ? '#7fd37f' : '#e87a7a') : g ? '#7fd37f' : 'rgba(255,255,255,0.5)' }}>
-                {quiz?.answer ? `${g ?? 'no guess'} ${right ? '✓' : '✗'}` : g ? '✓ locked in' : 'guessing…'}
+                {quiz?.answer ? `${g ?? 'no guess'} ${right ? '✓' : '✗'}`
+                  : !quiz?.startedAt ? (duel ? (quiz?.ready?.includes(p.id) ? '✅ ready' : 'not ready') : '')
+                  : g ? '✓ locked in' : 'guessing…'}
               </span>
             </div>
           );
@@ -93,8 +107,8 @@ function VsBattleCard({ state, busy, run }: {
               {winner ? `Pay out: ${winner.realName} wins ${step.stake} coins` : '🤝 Pay out: a tie, both keep their coins'}
             </button>
           </>
-        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn w-full py-2.5 font-black disabled:opacity-40">
-            {waitingFor.length === 0 ? 'Reveal the answer' : `Reveal now (${waitingFor.map(p => p.realName).join(' and ')} not guessed yet)`}
+        : <button disabled={busy} onClick={() => run({ type: 'revealQuizAnswer' })} className="cc-btn-outline w-full py-2.5 font-black disabled:opacity-40">
+            {waitingFor.length === 0 ? 'Reveal the answer' : `Reveal now (${waitingFor.length} not guessed yet)`}
           </button>)}
     </div>
   );
