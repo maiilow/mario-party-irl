@@ -220,7 +220,7 @@ describe('removePlayer', () => {
     let s = dispatch(lobby2(), { type: 'removePlayer', id: 'r1', playerId: 'p1' });
     expect(s.current.players['p1']).toBeUndefined();
     expect(s.current.players['p2']).toBeDefined();
-    expect(s.current.log.some(l => l.description.includes('removed'))).toBe(true);
+    expect(s.current.log.some(l => l.description.includes('Removed'))).toBe(true);
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(s.current.players['p1'].realName).toBe('Mia');
   });
@@ -626,7 +626,7 @@ describe('event space', () => {
     const paid = ['p2', 'p3', 'p4'].filter(id => s.current.players[id].coins === CONFIG.startCoins - 1);
     expect(paid).toHaveLength(2);
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
-    expect(s.current.log[1].description).toMatch(/Shooting Star: .* pay 1 coin each \(\+2\)/);
+    expect(s.current.log[1].description).toMatch(/Shooting Star: .* pay 1 Coin Each, \+2 Coins/);
   });
 });
 
@@ -822,7 +822,7 @@ describe('vs space and 1 vs 1 battles', () => {
     s = dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } }); // still on the TV
     expect(s.current.players['p2'].coins).toBe(15);
-    expect(s.current.log[0].description).toBe('The photo shows Joe. Right: Bob (1 of 2)');
+    expect(s.current.log[0].description).toBe('The Photo Shows Joe! Right: Bob (1 of 2)');
     // the guesses decide, whatever winner is sent
     s = dispatch(s, { type: 'resolveVsBattle', id: 'pay', winnerId: 'p1' });
     expect(s.current.players['p2'].coins).toBe(17);
@@ -852,7 +852,7 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.players['p2'].coins).toBe(15);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
-    expect(s.current.log[1].description).toMatch(/nobody guessed right/);
+    expect(s.current.log[1].description).toMatch(/Nobody Guessed Right/);
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
   });
@@ -864,7 +864,7 @@ describe('vs space and 1 vs 1 battles', () => {
     s = payOut(dispatch(s, { type: 'revealQuizAnswer', id: 'v1', answer: 'Joe' }));
     expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(15);
-    expect(s.current.log[1].description).toMatch(/both guessed right/);
+    expect(s.current.log[1].description).toMatch(/Both Right at the Same Moment/);
   });
 
   it('reveal without an answer, or twice, changes nothing', () => {
@@ -983,7 +983,7 @@ describe('bowser space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
     expect(s.current.players['p1'].coins).toBe(20);
     expect(s.current.players['p3'].coins).toBe(18); // no Star: last, even with more coins than p2
-    expect(s.current.log[0].description).toContain('to Cy (last place)');
+    expect(s.current.log[0].description).toContain('to Cy (Last Place)');
     expect(pops(s, 'e1').map(c => [c.playerId, c.coins]).sort()).toEqual([['p1', -10], ['p3', 10]]);
   });
 
@@ -992,7 +992,7 @@ describe('bowser space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
     expect(s.current.players['p1'].coins).toBe(0);
     expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + 4);
-    expect(s.current.log[0].description).toContain('(all they had)');
+    expect(s.current.log[0].description).toContain('(All They Had)');
   });
 
   it('round 5+: Coin Swap (rng=0.78) swaps coins with a random other player', () => {
@@ -1126,7 +1126,7 @@ describe('drawLetter (Stadt Land Fluss)', () => {
     // rng 0 always takes the first letter still free
     for (let i = 0; i < 4; i++) s = dispatch(s, { type: 'drawLetter', id: `l${i}` }, () => 0);
     expect(s.current.minigameLetters).toEqual(['A', 'B', 'C']);
-    expect(s.current.log[0].description).toBe('Round 3 of 3: letter C');
+    expect(s.current.log[0].description).toBe('Letter, Round 3 of 3: C');
   });
 
   it('does nothing for a game without letters', () => {
@@ -1230,7 +1230,7 @@ describe('payMinigame', () => {
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.winner);
     expect(s.current.players['p2'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.winner);
     expect(s.current.players['p3'].coins).toBe(CONFIG.startCoins + TOP_TWO_PAYOUTS.other);
-    expect(pops(s, 'mg1').find(c => c.playerId === 'p3')?.reason).toBe(`Blindfold cup crush: Everyone else, +${TOP_TWO_PAYOUTS.other} coins`);
+    expect(pops(s, 'mg1').find(c => c.playerId === 'p3')?.reason).toBe(`Blindfold cup crush: Everyone Else, +${TOP_TWO_PAYOUTS.other} Coins`);
     expect(s.current.minigameResult?.rows.map(r => r.playerId)).toEqual(['p1', 'p2', 'p3']);
     expect(s.current.log[0].description).toBe('Blindfold cup crush: Mia & Bob win');
   });
@@ -1412,7 +1412,7 @@ describe('changes for popups', () => {
     });
     expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: MINIGAME_PAYOUTS[1], stars: 0 });
     expect(changesOf(s, 'p2')[0]).toMatchObject({ coins: MINIGAME_PAYOUT_OTHER });
-    expect(changesOf(s, 'p1')[0].reason).toBe(`Cup head battle: 1st, +${MINIGAME_PAYOUTS[1]} coins`);
+    expect(changesOf(s, 'p1')[0].reason).toBe(`Cup head battle: 1st, +${MINIGAME_PAYOUTS[1]} Coins`);
   });
 
   it('a Shell records a loss for the target and the used item for the thrower', () => {
@@ -1426,7 +1426,7 @@ describe('changes for popups', () => {
     let s = patch(mk2(), 'p1', { space: 4 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 5 }, seq(0.5));
     expect(changesOf(s, 'p1')[1]).toMatchObject({ coins: 10, lucky: true });
-    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: CONFIG.landingCoins, reason: `+${CONFIG.landingCoins} coins for landing` });
+    expect(changesOf(s, 'p1')[0]).toMatchObject({ coins: CONFIG.landingCoins, reason: `Space: +${CONFIG.landingCoins} Coins` });
   });
 
   it('nothing changed → no popup; undo takes the change back', () => {
@@ -1608,7 +1608,7 @@ describe('Reverse Mushroom', () => {
 
 describe('event popups', () => {
   // The space's own popup (the +3 for landing comes after it, as its own popup)
-  const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1' && !c.reason.endsWith('for landing'));
+  const mine = (s: GameStore) => (s.current.changes ?? []).find(c => c.playerId === 'p1' && !c.reason.startsWith('Space:'));
   const land = (rng: number[]) => dispatch(patch(mk2(), 'p1', { space: 16 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(...rng));
 
   const crackEgg = (s: GameStore, rng: number) =>
@@ -1627,7 +1627,7 @@ describe('event popups', () => {
   it('Star Shuffle pops up for the lander', () => {
     const c = mine(land([0.6, 0]));
     expect(c).toMatchObject({ event: 'Star Shuffle' });
-    expect(c?.reason).toContain('Star moved to spot');
+    expect(c?.reason).toContain('Star Moved to Spot');
   });
 
   it('Haunted Mirror tells the lander where they ended up', () => {
@@ -1825,7 +1825,7 @@ describe('same-space battles (from CONFIG.sameSpaceBattleFromRound)', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.coinsGain); // the space first
     expect(s.current.pendingQueue).toEqual([{ type: 'chooseVsOpponent', among: ['p2'] }]);
-    expect(s.current.log[0].description).toMatch(/Same space as Bob/);
+    expect(s.current.log[0].description).toMatch(/Same Space as Bob/);
     // only someone on the space
     const wrong = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'chooseVsOpponent', opponentId: 'p3', stake: 2 } });
     expect(wrong.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
@@ -1979,7 +1979,7 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     s = withRound(patch(patch(patch(mk2(), 'p1', { space: 14 }), 'p2', { coins: 0 }), 'p1', { coins: 3 }), CONFIG.bowserSleepRounds + 1);
     s = dispatch(s, { type: 'enterSpace', id: 'e2', playerId: 'p1', spaceId: 15 }, seq(0.35));
     expect(Object.fromEntries(pops(s, 'e2').map(c => [c.playerId, [c.coins, c.reason]]))).toEqual({
-      p1: [-3, 'Bowser Tax: −3 coins (all you had)'], p2: [0, 'Bowser Tax: you had no coins to lose'],
+      p1: [-3, 'Bowser Tax: −3 Coins (All You Had)'], p2: [0, 'Bowser Tax: No Coins to Lose'],
     });
     // Asleep with 0 coins
     s = patch(mk2(), 'p1', { space: 14, coins: 0 });
@@ -1992,7 +1992,7 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     const s = into(CONFIG.sameSpaceBattleFromRound);
     const expected = RULE_CHANGES.filter(r => r.fromRound === CONFIG.sameSpaceBattleFromRound).map(r => r.id);
     expect(s.current.announcement).toEqual({ round: CONFIG.sameSpaceBattleFromRound, ids: expected });
-    expect(s.current.log[0].description).toMatch(/^New from round/);
+    expect(s.current.log[0].description).toMatch(/^New from Round/);
     expect(dispatch(s, { type: 'dismissAnnouncement', id: 'd' }).current.announcement).toBeUndefined();
     const moved = dispatch(patch(s, 'p1', { space: 1 }), { type: 'enterSpace', id: 'e', playerId: 'p1', spaceId: 2 });
     expect(moved.current.announcement).toBeUndefined();
@@ -2017,7 +2017,7 @@ describe('+3 for landing (gift, Lucky, event, VS, shop)', () => {
     expect(s.current.players['p1'].coins).toBe(CONFIG.starPrice);
     s = dispatch(s, { type: 'answerPending', id: 'e2', playerId: 'p1', answer: { type: 'starOffer', buy: true } });
     expect(s.current.players['p1'].stars).toBe(1);
-    expect(s.current.log[0].description).toBe(`+${CONFIG.landingCoins} coins for landing`);
+    expect(s.current.log[0].description).toBe(`Space: +${CONFIG.landingCoins} Coins`);
   });
 
   it('a VS space pays the +3 only after the battle', () => {
@@ -2031,7 +2031,7 @@ describe('+3 for landing (gift, Lucky, event, VS, shop)', () => {
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins);
     s = dispatch(s, { type: 'resolveVsBattle', id: 'r' });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
-    expect(s.current.log[0].description).toBe(`+${CONFIG.landingCoins} coins for landing`);
+    expect(s.current.log[0].description).toBe(`Space: +${CONFIG.landingCoins} Coins`);
   });
 });
 
@@ -2041,7 +2041,7 @@ describe('shops closed in the last round', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 51 });
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + CONFIG.landingCoins);
-    expect(s.current.log[1].description).toBe('Shop 1 is closed in the last round');
+    expect(s.current.log[1].description).toBe('Shop 1: Closed in the Last Round');
     expect(s.current.turnIndex).toBe(1);
   });
 
@@ -2061,8 +2061,8 @@ describe('history: a line for every landing', () => {
   it('says who landed where, and is not part of the popup text', () => {
     const s = dispatch(patch(mk2(), 'p1', { space: 3 }), { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 4 });
     const line = s.current.log.find(e => e.landed === 4);
-    expect(line?.description).toBe('Mia landed on space 4 (Coins)');
-    expect(pops(s, 'e1').find(c => c.playerId === 'p1')?.reason).toBe(`+${CONFIG.coinsGain} coins`);
+    expect(line?.description).toBe('Landed on Space 4 (Blue Space)');
+    expect(pops(s, 'e1').find(c => c.playerId === 'p1')?.reason).toBe(`Blue Space: +${CONFIG.coinsGain} Coins`);
   });
 });
 
@@ -2077,7 +2077,7 @@ describe('player corrections', () => {
     s = dispatch(s, { type: 'undoMyTurn', id: 'u1', playerId: 'p1' });
     expect(s.current.players.p1).toEqual(before.players.p1);
     expect(s.current.turnIndex).toBe(0);
-    expect(s.current.log[0].description).toBe('Mia undid their turn and goes again');
+    expect(s.current.log[0].description).toBe('Turn Undone: Mia goes again');
     expect(dispatch(s, { type: 'undoMyTurn', id: 'u2', playerId: 'p1' })).toBe(s); // once
     s = enter(s, 'e2', 'p1', 5);                                                   // and goes again
     expect(s.current.players.p1.space).toBe(5);
@@ -2115,7 +2115,7 @@ describe('player corrections', () => {
     const coins = s.current.players.p1.coins;
     s = dispatch(s, { type: 'fixMySpace', id: 'f1', playerId: 'p1', spaceId: 5 });
     expect(s.current.players.p1).toMatchObject({ space: 5, coins });
-    expect(s.current.log[0].description).toBe('Mia corrected their space: 4 → 5 (nothing else changes)');
+    expect(s.current.log[0].description).toBe('Space Fixed: 4 → 5 (Nothing Else Changes)');
     s = enter(s, 'e3', 'p3', 2);   // p3 is before p1: once they have started, it is too late
     expect(dispatch(s, { type: 'fixMySpace', id: 'f2', playerId: 'p1', spaceId: 6 })).toBe(s);
   });

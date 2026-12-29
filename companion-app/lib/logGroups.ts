@@ -13,7 +13,13 @@ export function groupLog(log: LogEntry[]): LogGroup[] {
   return groups;
 }
 
-/** A line's text under its player's name: a landing reads "📍 space 7 (Gift)". */
+/** A line's text under its player's name: a landing reads "📍 Landed on Space 7 (Gift Space)". */
 export function groupedText(e: LogEntry): string {
-  return e.landed !== undefined ? `📍 ${e.description.replace(/^.* landed on /, '')}` : e.description;
+  // Games before 30 Dec wrote "Kidus landed on space 7 (Gift)"
+  return e.landed !== undefined ? `📍 ${e.description.replace(/^.+ landed on space /, 'Landed on Space ')}` : e.description;
+}
+
+/** Just the space of a landing line: "Space 7 (Gift Space)". */
+export function landedSpace(e: LogEntry): string {
+  return e.description.replace(/^.*?landed on s/i, 'S');
 }

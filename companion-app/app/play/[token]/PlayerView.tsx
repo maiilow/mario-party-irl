@@ -8,7 +8,7 @@ import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
 import type { ItemId, GameState, LogEntry, PlayerChange } from '@/lib/game.types';
-import { groupLog, groupedText } from '@/lib/logGroups';
+import { groupLog, groupedText, landedSpace } from '@/lib/logGroups';
 import PendingPanel from './PendingPanel';
 import { ITEM_HOW, ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
 import BoardTab from './BoardTab';
@@ -605,7 +605,7 @@ function History({ state, playerId, now }: { state: GameState; playerId: string;
       <div className="flex flex-col gap-2">
         {turns.slice(0, shown).map((t, i) => (
           <div key={t.head?.id ?? `t${i}`} className="cc-card px-4 py-3">
-            {t.head && <div className="text-xs font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>📍 {t.head.description.replace(/^.* landed on /, '')}</div>}
+            {t.head && <div className="text-xs font-black uppercase tracking-wide mb-1" style={{ color: '#d4a93e' }}>📍 {landedSpace(t.head)}</div>}
             {t.lines.length === 0 && <div className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>Nothing else happened</div>}
             {t.lines.map(({ entry, text }) => (
               <div key={entry.id} className="flex items-start justify-between gap-3 py-0.5">

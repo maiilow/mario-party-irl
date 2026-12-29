@@ -52,7 +52,7 @@ import {
   getStarSpot,
   shopsPassedEnRoute,
 } from './board';
-import { SPACE_LABEL } from './board-utils';
+import { SPACE_LOG_NAME } from './board-utils';
 
 // ─── Utility helpers ─────────────────────────────────────────────────────────
 
@@ -121,7 +121,12 @@ function setPlayer(state: GameState, player: Player): GameState {
 
 // What a fixed loss really cost a player who had fewer coins: "−5 coins", "−3 coins (all you had)", "no coins to lose"
 function lossText(lost: number, wanted: number): string {
-  return lost === 0 ? 'you had no coins to lose' : lost < wanted ? `−${lost} coins (all you had)` : `−${lost} coins`;
+  return lost === 0 ? 'No Coins to Lose' : lost < wanted ? `−${lost} Coins (All You Had)` : `−${lost} Coins`;
+}
+
+/** "+3", "−2", "0": a change with its sign, for log lines. */
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 }
 
 function addCoins(state: GameState, playerId: string, delta: number): GameState {
@@ -237,19 +242,19 @@ function payStake(state: GameState, winnerId: string, loserId: string, stake: nu
   const actual = Math.min(stake, state.players[loserId].coins);
   state = addCoins(state, loserId, -actual);
   state = addCoins(state, winnerId, actual);
-  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beats ${state.players[loserId].realName} and wins ${actual} coins`, actual));
+  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${actual} Coins`, actual));
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
 
 function applyCoinsSpace(state: GameState, playerId: string): GameState {
   state = addCoins(state, playerId, CONFIG.coinsGain);
-  return addLog(state, logEntry(playerId, `+${CONFIG.coinsGain} coins`, CONFIG.coinsGain));
+  return addLog(state, logEntry(playerId, `Blue Space: +${CONFIG.coinsGain} Coins`, CONFIG.coinsGain));
 }
 
 function applyLoseCoinsSpace(state: GameState, playerId: string): GameState {
   state = loseCoinsUnlucky(state, playerId, CONFIG.coinsLoss).state;
-  return addLog(state, logEntry(playerId, `−${CONFIG.coinsLoss} coins`, -CONFIG.coinsLoss));
+  return addLog(state, logEntry(playerId, `Red Space: −${CONFIG.coinsLoss} Coins`, -CONFIG.coinsLoss));
 }
 
 function applyGiftSpace(state: GameState, playerId: string, rng: () => number): GameState {
@@ -257,12 +262,12 @@ function applyGiftSpace(state: GameState, playerId: string, rng: () => number): 
   const item = pickRandomItem(rng);
 
   if (p.items.length >= CONFIG.itemLimit) {
-    state = addLog(state, logEntry(playerId, `Gift space: would receive ${ITEMS[item].name} (choose swap)`));
+    state = addLog(state, logEntry(playerId, `Gift: ${ITEMS[item].name} (Bag Full, Choose a Swap)`));
     return enqueue(state, { type: 'giftSwap', newItem: item });
   }
 
   state = giveItem(state, playerId, item);
-  return addLog(state, logEntry(playerId, `Gift: received ${ITEMS[item].name}`));
+  return addLog(state, logEntry(playerId, `Gift: ${ITEMS[item].name}`));
 }
 
 function applyLuckySpace(state: GameState, playerId: string, rng: () => number): GameState {
@@ -270,17 +275,17 @@ function applyLuckySpace(state: GameState, playerId: string, rng: () => number):
 
   if (outcome.type === 'coins') {
     state = addCoins(state, playerId, outcome.amount);
-    return addLog(state, { ...logEntry(playerId, `Lucky! +${outcome.amount} coins`, outcome.amount), lucky: { coins: outcome.amount } });
+    return addLog(state, { ...logEntry(playerId, `Lucky Payout: +${outcome.amount} Coins`, outcome.amount), lucky: { coins: outcome.amount } });
   }
 
   // item outcome
   const item = pickRandomItem(rng);
   if (state.players[playerId].items.length >= CONFIG.itemLimit) {
-    state = addLog(state, { ...logEntry(playerId, `Lucky! ${ITEMS[item].name} (choose swap)`), lucky: { item, bagFull: true } });
+    state = addLog(state, { ...logEntry(playerId, `Lucky Payout: ${ITEMS[item].name} (Bag Full, Choose a Swap)`), lucky: { item, bagFull: true } });
     return enqueue(state, { type: 'giftSwap', newItem: item });
   }
   state = giveItem(state, playerId, item);
-  return addLog(state, { ...logEntry(playerId, `Lucky! Got a ${ITEMS[item].name}`), lucky: { item } });
+  return addLog(state, { ...logEntry(playerId, `Lucky Payout: ${ITEMS[item].name}`), lucky: { item } });
 }
 
 /**
@@ -308,7 +313,7 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
   state = addCoins(state, playerId, gained);
   const names = payers.map(id => state.players[id].realName);
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return addLog(state, logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} coin${CONFIG.shootingStarCoins === 1 ? '' : 's'} each (+${gained})`, gained));
+  return addLog(state, logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${gained} Coins`, gained));
 }
 
 /** Yoshi's Egg, once the player taps it: draw what's inside. */
@@ -316,10 +321,10 @@ function crackEgg(state: GameState, playerId: string, rng: () => number): GameSt
   const outcome = weightedPick(YOSHI_EGG_OUTCOMES, rng);
   if (outcome.type === 'coins') {
     state = addCoins(state, playerId, CONFIG.yoshiEggCoins);
-    return addLog(state, logEntry(playerId, `Yoshi's Egg: +${CONFIG.yoshiEggCoins} coins!`, CONFIG.yoshiEggCoins));
+    return addLog(state, logEntry(playerId, `Yoshi's Egg: +${CONFIG.yoshiEggCoins} Coins`, CONFIG.yoshiEggCoins));
   }
   if (outcome.type === 'item') return applyGiftSpace(state, playerId, rng);
-  return addLog(state, logEntry(playerId, "Yoshi's Egg: nothing inside."));
+  return addLog(state, logEntry(playerId, "Yoshi's Egg: Empty"));
 }
 
 function applyEventSpace(state: GameState, playerId: string, rng: () => number): GameState {
@@ -344,12 +349,12 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
   switch (eventId) {
     case 'yoshisEgg': {
       // The player taps the egg on their phone; what's inside is drawn when they do
-      state = addLog(state, logEntry(playerId, "Yoshi's Egg: tap to crack it"));
+      state = addLog(state, logEntry(playerId, "Yoshi's Egg: Tap to Crack It"));
       return enqueue(state, { type: 'yoshisEgg' });
     }
 
     case 'boosBargain': {
-      state = addLog(state, logEntry(playerId, "Boo's Bargain: choose your deal"));
+      state = addLog(state, logEntry(playerId, "Boo's Bargain: Choose Your Deal"));
       return enqueue(state, { type: 'booBargain' });
     }
 
@@ -366,13 +371,13 @@ function applyEvent(state: GameState, playerId: string, eventId: EventId, rng: (
     case 'starShuffle': {
       const newSpot = pickOtherStarSpot(state.starSpot, rng);
       state = { ...state, starSpot: newSpot };
-      state = addLog(state, logEntry(playerId, `Star Shuffle: Star moved to spot ${newSpot}`)); // the lander's event
+      state = addLog(state, logEntry(playerId, `Star Shuffle: Star Moved to Spot ${newSpot}`)); // the lander's event
       return state;
     }
 
     case 'shootingStar': {
       // The player spins on their phone; the draw happens when they answer
-      state = addLog(state, logEntry(playerId, 'Shooting Star: spin to see who pays'));
+      state = addLog(state, logEntry(playerId, 'Shooting Star: Spin to See Who Pays'));
       return enqueue(state, { type: 'shootingStar' });
     }
 
@@ -392,7 +397,7 @@ export function shopsOpen(round: number): boolean {
 
 function applyShopSpace(state: GameState, shopId: 1 | 2 | 3): GameState {
   if (!shopsOpen(state.round)) {
-    return addLog(state, logEntry(currentPlayerId(state), `Shop ${shopId} is closed in the last round`));
+    return addLog(state, logEntry(currentPlayerId(state), `Shop ${shopId}: Closed in the Last Round`));
   }
   return enqueue(state, { type: 'shop', shopId });
 }
@@ -401,7 +406,7 @@ function applyBowserSpace(state: GameState, playerId: string, rng: () => number)
   if (state.round <= CONFIG.bowserSleepRounds) {
     const lost = Math.min(state.players[playerId].coins, CONFIG.bowserSleepCost);
     state = addCoins(state, playerId, -lost);
-    state = addLog(state, { ...logEntry(playerId, `Bowser: asleep, ${lossText(lost, CONFIG.bowserSleepCost)}`, -lost), bowserHit: 'Bowser is asleep' });
+    state = addLog(state, { ...logEntry(playerId, `Bowser Asleep: ${lossText(lost, CONFIG.bowserSleepCost)}`, -lost), bowserHit: 'Bowser is asleep' });
     return state;
   }
 
@@ -420,8 +425,8 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const p = state.players[playerId];
       const lost = Math.floor(p.coins / 2);
       state = addCoins(state, playerId, -lost);
-      state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${lost} coins`
-        : p.coins === 0 ? "Bowser's Toll: you had no coins to lose" : "Bowser's Toll: half of 1 coin rounds down to 0, nothing lost", -lost));
+      state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${lost} Coins`
+        : p.coins === 0 ? "Bowser's Toll: No Coins to Lose" : "Bowser's Toll: Half of 1 Coin Rounds Down, Nothing Lost", -lost));
       return state;
     }
 
@@ -429,11 +434,11 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const p = state.players[playerId];
       if (p.stars > 0) {
         state = setPlayer(state, { ...p, stars: p.stars - 1 });
-        state = addLog(state, logEntry(playerId, 'Bowser Star Grab: lost 1 Star', 0, -1));
+        state = addLog(state, logEntry(playerId, "Bowser's Star Grab: −1 Star", 0, -1));
       } else {
         const lost = Math.min(p.coins, CONFIG.starGrabFallback);
         state = addCoins(state, playerId, -lost);
-        state = addLog(state, logEntry(playerId, `Bowser Star Grab: no Star, ${lossText(lost, CONFIG.starGrabFallback)}`, -lost));
+        state = addLog(state, logEntry(playerId, `Bowser's Star Grab: No Star, ${lossText(lost, CONFIG.starGrabFallback)}`, -lost));
       }
       return state;
     }
@@ -445,7 +450,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
         if (lost < 5) notes[id] = `Bowser Tax: ${lossText(lost, 5)}`;
         state = addCoins(state, id, -lost);
       }
-      state = addLog(state, { ...logEntry(null, 'Bowser Tax: everyone −5 coins'), ...(Object.keys(notes).length ? { notes } : {}) });
+      state = addLog(state, { ...logEntry(null, 'Bowser Tax: Everyone −5 Coins'), ...(Object.keys(notes).length ? { notes } : {}) });
       return state;
     }
 
@@ -455,7 +460,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       for (const id of state.turnOrder) {
         state = setPlayer(state, { ...state.players[id], coins: share });
       }
-      state = addLog(state, logEntry(null, `Bowser Revolution: each player gets ${share} coins`));
+      state = addLog(state, logEntry(null, `Bowser Revolution: Everyone Now Has ${share} Coins`));
       return state;
     }
 
@@ -463,7 +468,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       // The lander gives bowserCharityCoins (or all they have) to the last of the other players
       // (fewest Stars, then fewest coins; a tie is drawn at random).
       const others = state.turnOrder.filter(id => id !== playerId && isActive(state, id));
-      if (others.length === 0) return addLog(state, logEntry(playerId, "Bowser's Charity: nobody to give to"));
+      if (others.length === 0) return addLog(state, logEntry(playerId, "Bowser's Charity: Nobody to Give To"));
       const rank = (id: string) => [state.players[id].stars, state.players[id].coins];
       const [ls, lc] = others.map(rank).reduce((m, r) => (r[0] < m[0] || (r[0] === m[0] && r[1] < m[1]) ? r : m));
       const lastOnes = others.filter(id => rank(id)[0] === ls && rank(id)[1] === lc);
@@ -473,23 +478,23 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       state = addCoins(state, toId, given);
       const to = state.players[toId].realName;
       return addLog(state, logEntry(playerId, given > 0
-        ? `Bowser's Charity: ${state.players[playerId].realName} gives ${given} coins${given < CONFIG.bowserCharityCoins ? ' (all they had)' : ''} to ${to} (last place)`
-        : `Bowser's Charity: no coins to give to ${to} (last place)`, -given));
+        ? `Bowser's Charity: ${state.players[playerId].realName} gives ${given} Coins${given < CONFIG.bowserCharityCoins ? ' (All They Had)' : ''} to ${to} (Last Place)`
+        : `Bowser's Charity: No Coins to Give to ${to} (Last Place)`, -given));
     }
 
     case 'coinSwap': {
       const others = state.turnOrder.filter(id => id !== playerId && isActive(state, id));
-      if (others.length === 0) return addLog(state, logEntry(playerId, 'Coin Swap: nobody to swap with'));
+      if (others.length === 0) return addLog(state, logEntry(playerId, 'Coin Swap: Nobody to Swap With'));
       const otherId = others[Math.floor(rng() * others.length)];
       const mine = state.players[playerId].coins, theirs = state.players[otherId].coins;
       state = setPlayer(state, { ...state.players[playerId], coins: theirs });
       state = setPlayer(state, { ...state.players[otherId], coins: mine });
-      return addLog(state, logEntry(playerId, `Coin Swap: ${state.players[playerId].realName} (${mine}) and ${state.players[otherId].realName} (${theirs}) swap coins`, theirs - mine));
+      return addLog(state, logEntry(playerId, `Coin Swap: ${state.players[playerId].realName} (${mine}) and ${state.players[otherId].realName} (${theirs}) swap Coins`, theirs - mine));
     }
 
     case 'fakeGift': {
       state = addCoins(state, playerId, 1);
-      state = addLog(state, logEntry(playerId, 'Fake Gift: +1 coin', 1));
+      state = addLog(state, logEntry(playerId, 'Fake Gift: +1 Coin', 1));
       return state;
     }
 
@@ -567,7 +572,7 @@ function processQueue(state: GameState, rng: () => number): GameState {
       : []; // moved away by the space itself (Haunted Mirror…)
     if (among.length > 0) {
       const names = among.map(id => state.players[id].realName).join(' and ');
-      state = addLog(state, logEntry(playerId, `Same space as ${names}: VS battle!`));
+      state = addLog(state, logEntry(playerId, `Same Space as ${names}: VS Battle!`));
       return enqueue(state, { type: 'chooseVsOpponent', among });
     }
   }
@@ -580,7 +585,7 @@ function processQueue(state: GameState, rng: () => number): GameState {
       // Its own popup step, after the space's result
       state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length, starSpot: state.starSpot }] };
       state = addCoins(state, playerId, CONFIG.landingCoins);
-      state = addLog(state, logEntry(playerId, `+${CONFIG.landingCoins} coins for landing`, CONFIG.landingCoins));
+      state = addLog(state, logEntry(playerId, `Space: +${CONFIG.landingCoins} Coins`, CONFIG.landingCoins));
     }
   }
 
@@ -599,8 +604,8 @@ function finishVsBattle(state: GameState, step: Extract<PendingStep, { type: 'vs
   if (winnerId === null) {
     const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
     const both = !!step.quiz?.answer && step.quiz.guesses?.[step.attackerId] === step.quiz.answer;
-    const why = step.quiz ? (both ? 'both guessed right at the same moment' : 'nobody guessed right') : 'a tie';
-    state = addLog(state, logEntry(null, `${battle.name}: ${why}. ${names} tie and keep their coins`));
+    const why = step.quiz ? (both ? 'Both Right at the Same Moment' : 'Nobody Guessed Right') : 'Tie';
+    state = addLog(state, logEntry(null, `${battle.name}: ${why}, ${names} Keep Their Coins`));
   } else {
     const loserId = winnerId === step.attackerId ? step.defenderId : step.attackerId;
     state = payStake(state, winnerId, loserId, step.stake, battle.name);
@@ -756,7 +761,7 @@ function handleEnterSpace(
 
   // Move the player; any Mushroom bonus and Reverse Mushroom are used up by this move
   state = setPlayer(state, { ...player, space: spaceId, reversed: false });
-  state = addLog(state, { ...logEntry(playerId, `${player.realName} landed on space ${spaceId} (${SPACE_LABEL[getSpace(spaceId).type]})`), landed: spaceId });
+  state = addLog(state, { ...logEntry(playerId, `Landed on Space ${spaceId} (${SPACE_LOG_NAME[getSpace(spaceId).type]})`), landed: spaceId });
   if ((EVENT_STAR_SPACES as readonly string[]).includes(getSpace(spaceId).type)) {
     state = bumpStats(state, playerId, s => ({ ...s, eventLandings: s.eventLandings + 1 }));
   }
@@ -812,9 +817,9 @@ function handleAnswerPending(
         // Star moves to a different spot after purchase
         const newSpot = pickOtherStarSpot(step.starSpot, rng);
         state = { ...state, starSpot: newSpot };
-        state = addLog(state, logEntry(playerId, `Bought a Star! (−${CONFIG.starPrice} coins, Star moves to spot ${newSpot})`, -CONFIG.starPrice, 1));
+        state = addLog(state, logEntry(playerId, `Star Bought: −${CONFIG.starPrice} Coins, Star Moves to Spot ${newSpot}`, -CONFIG.starPrice, 1));
       } else {
-        state = addLog(state, logEntry(playerId, 'Passed on the Star'));
+        state = addLog(state, logEntry(playerId, 'Star: Not Bought'));
       }
       return processQueue(state, rng);
     }
@@ -828,10 +833,10 @@ function handleAnswerPending(
         if (p.coins >= item.price && p.items.length < CONFIG.itemLimit && item.shops.includes(step.shopId)) {
           state = addCoins(state, playerId, -item.price);
           state = giveItem(state, playerId, ans.itemId);
-          state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: bought ${item.name} (−${item.price} coins)`, -item.price));
+          state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: Bought ${item.name} (−${item.price} Coins)`, -item.price));
         }
       } else {
-        state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: browsed and left`));
+        state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: Bought Nothing`));
       }
       return processQueue(state, rng);
     }
@@ -851,7 +856,7 @@ function handleAnswerPending(
       if (!Number.isInteger(stake) || stake < min || stake > max) return state;
       state = dequeueFirst(state);
 
-      state = addLog(state, logEntry(playerId, `${attacker.realName} challenges ${defender.realName} for ${stake} coins. ${defender.realName} picks the battle`));
+      state = addLog(state, logEntry(playerId, `VS Battle: ${attacker.realName} challenges ${defender.realName} for ${stake} Coins, ${defender.realName} picks the battle`));
       state = prependQueue(state, {
         type: 'chooseVsBattle',
         attackerId: playerId,
@@ -868,7 +873,7 @@ function handleAnswerPending(
       const { attackerId, defenderId, stake } = step;
       if (!battle.quiz) {
         state = dequeueFirst(state);
-        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].realName} picks ${battle.name}`));
+        state = addLog(state, logEntry(defenderId, `VS Battle: ${state.players[defenderId].realName} picks ${battle.name}`));
       }
 
       if (battle.id === 'deathroll') {
@@ -890,7 +895,7 @@ function handleAnswerPending(
         const quiz: QuizShown = { id: pick.id, kind: pick.kind, ...(pick.quote !== undefined ? { quote: pick.quote } : {}), ...(pick.hasFull ? { hasFull: true } : {}) };
         state = { ...state, usedSubmissions: [...(state.usedSubmissions ?? []), pick.id] };
         state = dequeueFirst(state);
-        state = addLog(state, logEntry(defenderId, `${state.players[defenderId].realName} picks ${battle.name}`));
+        state = addLog(state, logEntry(defenderId, `VS Battle: ${state.players[defenderId].realName} picks ${battle.name}`));
         return prependQueue(state, { type: 'vsBattle', battleId: battle.id, attackerId, defenderId, stake, quiz });
       }
       return state;
@@ -930,9 +935,9 @@ function handleAnswerPending(
         const newItems = p.items.filter(i => i !== ans.swapOut);
         newItems.push(step.newItem);
         state = setPlayer(state, { ...p, items: newItems });
-        state = addLog(state, logEntry(playerId, `Swapped ${ITEMS[ans.swapOut].name} for ${ITEMS[step.newItem].name}`));
+        state = addLog(state, logEntry(playerId, `Bag: Swapped ${ITEMS[ans.swapOut].name} for ${ITEMS[step.newItem].name}`));
       } else {
-        state = addLog(state, logEntry(playerId, `Declined ${ITEMS[step.newItem].name} (inventory full)`));
+        state = addLog(state, logEntry(playerId, `Bag Full: Left the ${ITEMS[step.newItem].name}`));
       }
       return processQueue(state, rng);
     }
@@ -950,7 +955,7 @@ function handleAnswerPending(
           const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
           state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
           state = loseCoinsUnlucky(state, ans.targetId, steal).state;
-          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost), big: true });
+          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} Coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost), big: true });
         }
       } else if (ans.choice === 'stealStar' && ans.targetId) {
         const p = state.players[playerId];
@@ -964,7 +969,7 @@ function handleAnswerPending(
           state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole a Star from ${target.realName}`, -CONFIG.booBargainStarCost, 1), big: true });
         }
       } else {
-        state = addLog(state, logEntry(playerId, "Boo's Bargain: skipped"));
+        state = addLog(state, logEntry(playerId, "Boo's Bargain: Skipped"));
       }
       state = tagEvent(state, logBefore, eventName('boosBargain'));
       return processQueue(state, rng);
@@ -1094,7 +1099,7 @@ function handleUseItem(
     state = removeItem(state, targetId, 'superShield');
     const target = state.players[targetId];
     const blocked = { itemId, attackerId: playerId, attackerName: p.realName, targetId, targetName: target.realName };
-    return addLog(state, { ...logEntry(playerId, `${p.realName}'s ${ITEMS[itemId].name} on ${target.realName} was blocked by a Super Shield`), blocked, big: true });
+    return addLog(state, { ...logEntry(playerId, `Super Shield: ${target.realName} blocked ${p.realName}'s ${ITEMS[itemId].name}`), blocked, big: true });
   }
 
   switch (itemId) {
@@ -1103,7 +1108,7 @@ function handleUseItem(
       const target = state.players[targetId];
       if (!target) return state;
       state = loseCoinsUnlucky(state, targetId, CONFIG.shellCost).state;
-      state = addLog(state, { ...logEntry(playerId, `Shell: ${p.realName} hit ${target.realName}, −${CONFIG.shellCost} coins`), big: true });
+      state = addLog(state, { ...logEntry(playerId, `Shell: ${p.realName} hit ${target.realName} (−${CONFIG.shellCost} Coins)`), big: true });
       return state;
     }
 
@@ -1111,7 +1116,7 @@ function handleUseItem(
       const target = state.players[targetId!];
       state = setPlayer(state, { ...target, reversed: true });
       const who = targetId === playerId ? 'themselves' : target.realName;
-      return addLog(state, { ...logEntry(playerId, `Reverse Mushroom: ${p.realName} used it on ${who}, their next move goes backwards`), big: targetId !== playerId });
+      return addLog(state, { ...logEntry(playerId, `Reverse Mushroom: ${p.realName} used it on ${who}, next move goes backwards`), big: targetId !== playerId });
     }
 
     case 'warpCard': {
@@ -1133,7 +1138,7 @@ function handleUseItem(
       const steal = Math.min(CONFIG.booBellMax, target.coins);
       state = loseCoinsUnlucky(state, targetId, steal).state;
       state = addCoins(state, playerId, steal);
-      state = addLog(state, { ...logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} coins from ${target.realName}`), big: true });
+      state = addLog(state, { ...logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} Coins from ${target.realName}`), big: true });
       return state;
     }
 
@@ -1141,16 +1146,16 @@ function handleUseItem(
     // the actual extra movement is handled when the player enters their new space.
     case 'mushroom':
       state = { ...state, bonusSteps: (state.bonusSteps ?? 0) + CONFIG.mushRoll };
-      state = addLog(state, logEntry(playerId, `Mushroom: +${CONFIG.mushRoll} extra spaces this turn`));
+      state = addLog(state, logEntry(playerId, `Mushroom: +${CONFIG.mushRoll} Spaces This Turn`));
       return state;
 
     case 'goldenMushroom':
       state = { ...state, bonusSteps: (state.bonusSteps ?? 0) + CONFIG.goldenRoll };
-      state = addLog(state, logEntry(playerId, 'Golden Mushroom: throws the dice 2 times'));
+      state = addLog(state, logEntry(playerId, 'Golden Mushroom: Throw the Dice Twice'));
       return state;
 
     case 'customDice':
-      state = addLog(state, logEntry(playerId, 'Custom Dice: choose your roll (1–10)'));
+      state = addLog(state, logEntry(playerId, 'Custom Dice: Choose Your Roll (1–10)'));
       return state;
 
     case 'superShield':
@@ -1187,30 +1192,30 @@ function handlePayMinigame(
     const dodgerPay = Math.max(0, CATCHER_PAYOUTS.dodgerBase - caught * CATCHER_PAYOUTS.perCaught);
     for (const id of state.turnOrder) {
       rows.push(id === catcherId
-        ? { playerId: id, coins: catcherPay, place: `Catcher, caught ${caught}`, order: 0 }
+        ? { playerId: id, coins: catcherPay, place: `Catcher, Caught ${caught}`, order: 0 }
         : { playerId: id, coins: dodgerPay, place: 'Dodger', order: 1 });
     }
-    summary = `${game.name}: ${state.players[catcherId].realName} caught ${caught} (+${catcherPay}), everyone else +${dodgerPay}`;
+    summary = `${game.name}: ${state.players[catcherId].realName} caught ${caught} (+${catcherPay} Coins), Everyone Else +${dodgerPay} Coins`;
   } else {
     for (const { playerId, rank } of action.rankings) {
       if (!isActive(state, playerId)) continue;
       if (game.payout === 'twoTeam') {
-        rows.push({ playerId, coins: rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser, place: rank === 1 ? 'Winning team' : 'Losing team', order: rank });
+        rows.push({ playerId, coins: rank === 1 ? TWO_TEAM_PAYOUTS.winner : TWO_TEAM_PAYOUTS.loser, place: rank === 1 ? 'Winning Team' : 'Losing Team', order: rank });
       } else if (game.payout === 'topTwo') {
-        rows.push({ playerId, coins: rank === 1 ? TOP_TWO_PAYOUTS.winner : TOP_TWO_PAYOUTS.other, place: rank === 1 ? 'Winner' : 'Everyone else', order: rank });
+        rows.push({ playerId, coins: rank === 1 ? TOP_TWO_PAYOUTS.winner : TOP_TWO_PAYOUTS.other, place: rank === 1 ? 'Winner' : 'Everyone Else', order: rank });
       } else {
-        rows.push({ playerId, coins: MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER, place: MINIGAME_PAYOUTS[rank] ? ordinal(rank) : 'Everyone else', order: rank });
+        rows.push({ playerId, coins: MINIGAME_PAYOUTS[rank] ?? MINIGAME_PAYOUT_OTHER, place: MINIGAME_PAYOUTS[rank] ? ordinal(rank) : 'Everyone Else', order: rank });
       }
     }
     const top = rows.filter(r => r.order === 1).map(r => state.players[r.playerId].realName);
-    summary = top.length ? `${game.name}: ${top.join(' & ')} ${top.length === 1 ? 'wins' : 'win'}` : `${game.name}: payouts applied`;
+    summary = top.length ? `${game.name}: ${top.join(' & ')} ${top.length === 1 ? 'wins' : 'win'}` : `${game.name}: Paid Out`;
   }
 
   rows.sort((x, y) => x.order - y.order || y.coins - x.coins);
   const notes: Record<string, string> = {};
   for (const r of rows) {
     state = addCoins(state, r.playerId, r.coins);
-    notes[r.playerId] = `${game.name}: ${r.place}, +${r.coins} coins`;
+    notes[r.playerId] = `${game.name}: ${r.place}, +${r.coins} Coins`;
   }
   state = { ...state, minigameResult: { gameId: game.id, at: Date.now(), rows: rows.map(({ playerId, coins, place }) => ({ playerId, coins, place })) } };
   return addLog(state, { ...logEntry(null, summary), notes });
@@ -1239,7 +1244,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
         items: [],
       };
       state = { ...state, players: { ...state.players, [action.playerId]: player } };
-      state = addLog(state, logEntry(action.playerId, `${action.character} (${action.realName}) joined`));
+      state = addLog(state, logEntry(action.playerId, `Joined as ${action.character}`));
       return state;
     }
 
@@ -1251,7 +1256,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
         const players = { ...state.players };
         delete players[action.playerId];
         state = { ...state, players };
-        return addLog(state, logEntry(null, `${gone.character} (${gone.realName}) was removed by the host`));
+        return addLog(state, logEntry(null, `Host: Removed ${gone.realName} (${gone.character})`));
       }
       // During the game (someone goes home): their Stars, coins and items stay as they are,
       // and they leave the turn order, so they get no more turns, payouts or bonus Stars
@@ -1271,13 +1276,13 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       }
       state = { ...state, turnOrder, turnIndex, phase, bonusSteps };
       state = setPlayer(state, { ...gone, left: true });
-      return addLog(state, logEntry(action.playerId, `${gone.realName} went home: ${gone.stars} ⭐ and ${gone.coins} coins kept as they are`));
+      return addLog(state, logEntry(action.playerId, `Went Home: Keeps ${gone.stars} ⭐ and ${gone.coins} Coins`));
     }
 
     case 'resetGame': {
       // Back to an empty lobby. Undo brings the old game back (dispatch keeps it in history).
       const fresh: GameState = { ...emptyState(), gameId: action.gameId };
-      return addLog(fresh, logEntry(null, 'The host reset the game'));
+      return addLog(fresh, logEntry(null, 'Host: Game Reset'));
     }
 
     case 'startGame': {
@@ -1285,7 +1290,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       // The Star starts on a random spot
       const starSpot = ([1, 2, 3, 4] as const)[Math.floor(rng() * 4)];
       state = { ...state, phase: 'playing', turnOrder: action.turnOrder, turnIndex: 0, starSpot };
-      return addLog(state, logEntry(null, `The game begins! The Star starts at spot ${starSpot}`));
+      return addLog(state, logEntry(null, `The Game Begins! Star at Spot ${starSpot}`));
     }
 
     case 'enterSpace':
@@ -1304,13 +1309,13 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (action.coinDelta !== undefined) updated = { ...updated, coins: clampCoins(p.coins + action.coinDelta) };
       if (action.starDelta !== undefined) updated = { ...updated, stars: Math.max(0, p.stars + action.starDelta) };
       state = setPlayer(state, updated);
-      state = addLog(state, logEntry(action.playerId, `Host adjusted: ${action.coinDelta ?? 0} coins, ${action.starDelta ?? 0} stars`, action.coinDelta, action.starDelta));
+      state = addLog(state, logEntry(action.playerId, `Host Adjustment: ${signed(action.coinDelta ?? 0)} Coins, ${signed(action.starDelta ?? 0)} Stars`, action.coinDelta, action.starDelta));
       return state;
     }
 
     case 'moveStar':
       if (action.newSpot === state.starSpot) return state;
-      return addLog({ ...state, starSpot: action.newSpot }, logEntry(null, `The host moved the Star to spot ${action.newSpot}`));
+      return addLog({ ...state, starSpot: action.newSpot }, logEntry(null, `Host: Star Moved to Spot ${action.newSpot}`));
 
     case 'payMinigame': {
       const before = state;
@@ -1338,7 +1343,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       return addLog(state, {
         ...logEntry(null, winners.length
           ? `${def.name} (${def.description.toLowerCase()}): ${names} (${score} ${def.unit})`
-          : `${def.name}: nobody qualified`),
+          : `${def.name}: Nobody Qualified`),
         bonusStar: def.name,
       });
     }
@@ -1348,7 +1353,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (state.phase !== 'finished' || state.winnerRevealedAt) return state;
       if ((state.bonusAwards ?? []).length < bonusStarsInPlay(state).length) return state;
       const names = finalWinners(state).map(p => p.realName).join(' & ');
-      return addLog({ ...state, winnerRevealedAt: Date.now() }, { ...logEntry(null, `And the winner is… ${names}!`), winner: true });
+      return addLog({ ...state, winnerRevealedAt: Date.now() }, { ...logEntry(null, `And the Winner Is… ${names}!`), winner: true });
     }
 
     case 'drawMinigame': {
@@ -1359,7 +1364,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (pool.length === 0) return state;
       const game = pool[Math.floor(rng() * pool.length)];
       state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [], minigameTeams: undefined };
-      state = addLog(state, logEntry(null, `Minigame for round ${state.round}: ${game.name}`));
+      state = addLog(state, logEntry(null, `Minigame, Round ${state.round}: ${game.name}`));
       return withTeams(state, rng);
     }
 
@@ -1372,7 +1377,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (pool.length === 0) return state;
       const game = pool[Math.floor(rng() * pool.length)];
       state = { ...state, minigameId: game.id, playedMinigames: [...played, game.id], minigameLetters: [], minigameTeams: undefined };
-      state = addLog(state, logEntry(null, `New draw for round ${state.round}: ${game.name}`));
+      state = addLog(state, logEntry(null, `Minigame, Round ${state.round} (Redrawn): ${game.name}`));
       return withTeams(state, rng);
     }
 
@@ -1391,7 +1396,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const pool = [...LETTERS].filter(l => !drawn.includes(l));
       const letter = pool[Math.floor(rng() * pool.length)];
       state = { ...state, minigameLetters: [...drawn, letter] };
-      return addLog(state, logEntry(null, `Round ${drawn.length + 1} of ${spec.rounds}: letter ${letter}`));
+      return addLog(state, logEntry(null, `Letter, Round ${drawn.length + 1} of ${spec.rounds}: ${letter}`));
     }
 
     case 'quizGuess': {
@@ -1440,7 +1445,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       state = { ...state, pendingQueue: [{ ...step, quiz }, ...state.pendingQueue.slice(1)] };
       const guessers = state.turnOrder.filter(id => quiz.guesses?.[id]);
       const right = guessers.filter(id => quiz.guesses![id] === action.answer).map(id => state.players[id].realName);
-      state = addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The photo shows' : 'The quote is about'} ${action.answer}. ${right.length ? `Right: ${right.join(', ')}` : 'Nobody guessed right'} (${right.length} of ${guessers.length})`));
+      state = addLog(state, logEntry(null, `${step.quiz.kind === 'photo' ? 'The Photo Shows' : 'The Quote Is About'} ${action.answer}! ${right.length ? `Right: ${right.join(', ')}` : 'Nobody Guessed Right'} (${right.length} of ${guessers.length})`));
       return state;
     }
 
@@ -1449,7 +1454,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       if (fixSpaceProblem(state, action.playerId, action.spaceId)) return state;
       const p = state.players[action.playerId];
       state = setPlayer(state, { ...p, space: action.spaceId });
-      return addLog(state, logEntry(action.playerId, `${p.realName} corrected their space: ${p.space ?? 'start'} → ${action.spaceId} (nothing else changes)`));
+      return addLog(state, logEntry(action.playerId, `Space Fixed: ${p.space ?? 'Start'} → ${action.spaceId} (Nothing Else Changes)`));
     }
 
     case 'undoMyTurn':
@@ -1478,20 +1483,20 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
         state = { ...state, phase: 'finished', bonusStarIds: pool.slice(0, BONUS_STARS_DRAWN) };
-        return addLog(state, logEntry(null, `Game over! Time for ${BONUS_STARS_DRAWN} bonus Stars`));
+        return addLog(state, logEntry(null, `Game Over! Time for ${BONUS_STARS_DRAWN} Bonus Stars`));
       }
       state = { ...state, round: nextRound, phase: 'playing', turnIndex: 0, minigameId: null, minigameLetters: [], minigameTeams: undefined, minigameResult: undefined, announcement: undefined };
       // Rules that start this round are announced on every screen
       const starting = RULE_CHANGES.filter(r => r.fromRound === nextRound);
       if (starting.length === 0) return state;
       state = { ...state, announcement: { round: nextRound, ids: starting.map(r => r.id) } };
-      return addLog(state, logEntry(null, `New from round ${nextRound}: ${starting.map(r => r.title).join(' · ')}`));
+      return addLog(state, logEntry(null, `New from Round ${nextRound}: ${starting.map(r => r.title).join(' · ')}`));
     }
 
     case 'skipTurn': {
       if (state.phase !== 'playing') return state;
       if (state.pendingQueue.length > 0) return state;
-      state = addLog(state, logEntry(currentPlayerId(state), 'Turn skipped'));
+      state = addLog(state, logEntry(currentPlayerId(state), 'Turn Skipped'));
       return advanceTurn(state);
     }
 
@@ -1664,7 +1669,7 @@ export function dispatch(store: GameStore, action: Action, rng = Math.random): G
     const changes = (store.current.changes ?? []).filter(c => !undone.has(c.id.split(':')[0]));
     const name = store.current.players[action.playerId]?.realName;
     const current: GameState = {
-      ...addLog({ ...restored, turnStart: undefined }, logEntry(action.playerId, `${name} undid their turn and goes again`)),
+      ...addLog({ ...restored, turnStart: undefined }, logEntry(action.playerId, `Turn Undone: ${name} goes again`)),
       processedActionIds: [...restored.processedActionIds, action.id],
       changes,
     };

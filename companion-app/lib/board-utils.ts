@@ -65,6 +65,18 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
   bowser:    'Bowser',
 };
 
+/** How a space reads in the history: "Landed on Space 5 (Lucky Space)". */
+export const SPACE_LOG_NAME: Record<SpaceType, string> = {
+  coins:     'Blue Space',
+  loseCoins: 'Red Space',
+  event:     'Event Space',
+  lucky:     'Lucky Space',
+  gift:      'Gift Space',
+  vs:        'VS Space',
+  shop:      'Shop',
+  bowser:    'Bowser Space',
+};
+
 export const SPACE_DESC: Record<SpaceType, string> = {
   coins:     `Gain ${CONFIG.coinsGain} coins.`,
   loseCoins: `Lose ${CONFIG.coinsLoss} coins.`,

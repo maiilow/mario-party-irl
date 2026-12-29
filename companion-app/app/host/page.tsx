@@ -801,6 +801,7 @@ function Dashboard({ state }: { state: GameState }) {
               {recentLog.map(entry => (
                 <p key={entry.id} className="text-xs font-semibold leading-snug"
                   style={{ color: 'rgba(255,255,255,0.65)' }}>
+                  {entry.playerId && state.players[entry.playerId] && <span className="font-black text-white/90">{state.players[entry.playerId].realName}: </span>}
                   {entry.description}
                 </p>
               ))}

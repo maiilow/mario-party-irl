@@ -178,6 +178,8 @@ Coins never go below 0. Turn order stays the same all game; the host can change 
 - **Fix my space** (`fixMySpace`): after that, and until the player before them starts their next turn, the player can only move their token to another space: no effects, no coins. The host fixes coins by hand if needed. Refused during their own turn.
 - Every landing adds a history line "X landed on space N (Type)"; the phone groups each turn under it.
 
+**History wording (decided 30 Dec):** every log line reads "Label: Result" in Title Case, with "Coins", "Star", "Space" and "Spot" capitalised: "Landed on Space 5 (Lucky Space)", "Lucky Payout: +5 Coins", "Space: +3 Coins" (the coins for landing on a gift, Lucky, event, VS, shop or Star space), "Blue Space: +3 Coins", "Red Space: −3 Coins", "Gift: Mushroom", "Shop 3: Bought Custom Dice (−3 Coins)", "Star Bought: −20 Coins, Star Moves to Spot 1". A line about two players keeps both names, with the verb in lower case: "Shell: Kidus hit Khanh (−8 Coins)", "Deathroll: Kidus beat Khanh, +3 Coins". The phone popups use the same text. Space names for the landing line: `SPACE_LOG_NAME` in `lib/board-utils.ts`. The host's "Latest changes" puts the player's name in front of each line.
+
 **Minigame (30 Dec):** the host can "🔀 Draw another game" before paying out (`redrawMinigame`; the old one goes back into the pool). A minigame pays out once per round. After payout the TV shows the places and coins for 15 s and the banner lists them; each phone shows the player's place and coins.
 
 ---
