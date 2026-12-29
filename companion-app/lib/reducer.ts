@@ -16,7 +16,6 @@ import {
   BONUS_STARS,
   EVENT_STAR_SPACES,
   UNLUCKY_STAR_VALUE,
-  BOWSER_CHALLENGES,
   BOWSER_WHEEL,
   CATCHER_PAYOUTS,
   CONFIG,
@@ -194,7 +193,6 @@ export function pendingResponder(state: GameState): string | null {
     case 'chooseVsBattle': return step.defenderId;
     case 'deathroll':      return step.currentRollerId;
     case 'vsBattle':       return null;
-    case 'bowserChallenge': return null; // the host judges
     case 'applySpace':     return null;
     default:               return currentPlayerId(state);
   }
@@ -443,16 +441,32 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       return state;
     }
 
-    case 'bowsersChallenge': {
-      // A random challenge not played yet this game (any, once all are played).
-      const played = state.playedChallenges ?? [];
-      const fresh = BOWSER_CHALLENGES.filter(c => !played.includes(c.id));
-      const pool = fresh.length > 0 ? fresh : BOWSER_CHALLENGES;
-      const challenge = pool[Math.floor(rng() * pool.length)];
-      state = { ...state, playedChallenges: [...played, challenge.id] };
-      state = addLog(state, logEntry(playerId, `Bowser's Challenge: ${challenge.name}`));
-      state = enqueue(state, { type: 'bowserChallenge', playerId, challengeId: challenge.id });
-      return state;
+    case 'bowsersCharity': {
+      // The lander gives bowserCharityCoins (or all they have) to the last of the other players
+      // (fewest Stars, then fewest coins; a tie is drawn at random).
+      const others = state.turnOrder.filter(id => id !== playerId && isActive(state, id));
+      if (others.length === 0) return addLog(state, logEntry(playerId, "Bowser's Charity: nobody to give to"));
+      const rank = (id: string) => [state.players[id].stars, state.players[id].coins];
+      const [ls, lc] = others.map(rank).reduce((m, r) => (r[0] < m[0] || (r[0] === m[0] && r[1] < m[1]) ? r : m));
+      const lastOnes = others.filter(id => rank(id)[0] === ls && rank(id)[1] === lc);
+      const toId = lastOnes[Math.floor(rng() * lastOnes.length)];
+      const given = Math.min(state.players[playerId].coins, CONFIG.bowserCharityCoins);
+      state = addCoins(state, playerId, -given);
+      state = addCoins(state, toId, given);
+      const to = state.players[toId].realName;
+      return addLog(state, logEntry(playerId, given > 0
+        ? `Bowser's Charity: ${state.players[playerId].realName} gives ${given} coins${given < CONFIG.bowserCharityCoins ? ' (all they had)' : ''} to ${to} (last place)`
+        : `Bowser's Charity: no coins to give to ${to} (last place)`, -given));
+    }
+
+    case 'coinSwap': {
+      const others = state.turnOrder.filter(id => id !== playerId && isActive(state, id));
+      if (others.length === 0) return addLog(state, logEntry(playerId, 'Coin Swap: nobody to swap with'));
+      const otherId = others[Math.floor(rng() * others.length)];
+      const mine = state.players[playerId].coins, theirs = state.players[otherId].coins;
+      state = setPlayer(state, { ...state.players[playerId], coins: theirs });
+      state = setPlayer(state, { ...state.players[otherId], coins: mine });
+      return addLog(state, logEntry(playerId, `Coin Swap: ${state.players[playerId].realName} (${mine}) and ${state.players[otherId].realName} (${theirs}) swap coins`, theirs - mine));
     }
 
     case 'fakeGift': {
@@ -953,9 +967,6 @@ function handleAnswerPending(
       return processQueue(state, rng);
     }
 
-    case 'bowserChallenge':
-      return state; // the host starts the timer and taps won or lost
-
     case 'applySpace':
     case 'vsBattle':
       return state; // applySpace runs in processQueue; vsBattle is resolved by the host
@@ -1292,29 +1303,6 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const letter = pool[Math.floor(rng() * pool.length)];
       state = { ...state, minigameLetters: [...drawn, letter] };
       return addLog(state, logEntry(null, `Round ${drawn.length + 1} of ${spec.rounds}: letter ${letter}`));
-    }
-
-    case 'startBowserTimer': {
-      const step = state.pendingQueue[0];
-      if (!step || step.type !== 'bowserChallenge' || step.startedAt) return state;
-      state = { ...state, pendingQueue: [{ ...step, startedAt: Date.now() }, ...state.pendingQueue.slice(1)] };
-      return addLog(state, logEntry(step.playerId ?? null, `Bowser's Challenge: ${CONFIG.bowserChallengeSeconds} seconds, go!`));
-    }
-
-    case 'resolveBowserChallenge': {
-      const step = state.pendingQueue[0];
-      if (!step || step.type !== 'bowserChallenge') return state;
-      const pid = step.playerId ?? currentPlayerId(state);
-      const delta = action.won ? CONFIG.bowserChallengePayout : -Math.min(state.players[pid].coins, CONFIG.bowserChallengePayout);
-      state = dequeueFirst(state);
-      state = addCoins(state, pid, delta);
-      state = addLog(state, {
-        ...logEntry(pid, action.won
-          ? `Bowser's Challenge: won! +${CONFIG.bowserChallengePayout} coins`
-          : `Bowser's Challenge: lost! ${lossText(-delta, CONFIG.bowserChallengePayout)}`, delta),
-        bowserHit: BOWSER_WHEEL.find(w => w.id === 'bowsersChallenge')!.name,
-      });
-      return processQueue(state, rng);
     }
 
     case 'quizGuess': {

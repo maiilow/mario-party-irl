@@ -80,7 +80,6 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
     .filter(c => c.bowserSpin && Math.abs(c.timestamp - spin.at) < 3000 && (c.coins || c.stars))
     .map(c => ({ player: state.players[c.playerId], coins: c.coins, stars: c.stars }))
     .filter(e => e.player);
-  const challengeNext = spin.eventId === 'bowsersChallenge';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center gap-16 p-10" style={{ background: 'rgba(20,8,32,0.95)' }}>
@@ -136,8 +135,7 @@ function Wheel({ state, spin, now }: { state: GameState; spin: NonNullable<GameS
                 ))}
               </div>
             )}
-            {effects.length === 0 && !challengeNext && <div className="text-xl font-bold mt-4 text-white/60">No coins changed hands.</div>}
-            {challengeNext && <div className="text-xl font-bold mt-4" style={{ color: '#d4a93e' }}>The challenge comes up next…</div>}
+            {effects.length === 0 && <div className="text-xl font-bold mt-4 text-white/60">No coins changed hands.</div>}
           </div>
         ) : (
           <div className="text-4xl font-black text-white/70">The wheel is spinning…</div>

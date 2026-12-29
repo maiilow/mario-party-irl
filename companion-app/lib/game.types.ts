@@ -1,4 +1,4 @@
-import type { BonusStarId, BowserChallengeId, BowserEventId, MinigameId, QuizKind, RuleChangeId, VsBattleId } from './game.config';
+import type { BonusStarId, BowserEventId, MinigameId, QuizKind, RuleChangeId, VsBattleId } from './game.config';
 
 export type ItemId =
   | 'mushroom'
@@ -50,9 +50,7 @@ export type PendingStep =
   | { type: 'giftSwap'; newItem: ItemId }
   | { type: 'booBargain' }
   | { type: 'shootingStar' } // the player spins to draw who pays
-  | { type: 'yoshisEgg' }    // the player taps to crack the egg
-  // Drawn when the wheel lands on it; the host starts the timer and taps won or lost.
-  | { type: 'bowserChallenge'; playerId?: string; challengeId?: BowserChallengeId; startedAt?: number };
+  | { type: 'yoshisEgg' };   // the player taps to crack the egg
 
 export type PendingAnswer =
   | { type: 'starOffer'; buy: boolean }
@@ -163,10 +161,9 @@ export interface GameState {
   pendingQueue: PendingStep[];
   minigameId?: MinigameId | null;   // this round's drawn minigame (cleared on nextRound)
   playedMinigames?: MinigameId[];   // every game drawn so far; never drawn again
-  minigameLetters?: string[];
+  minigameLetters?: string[];         // letter games (Stadt Land Fluss): letters drawn so far this minigame
   // Team games (MINIGAME_TEAMS): the drawn teams, as player ids. Cleared on nextRound.
   minigameTeams?: string[][];
-  playedChallenges?: BowserChallengeId[]; // Bowser's Challenges drawn so far this game       // letter games (Stadt Land Fluss): letters drawn so far this minigame
   log: LogEntry[];
   processedActionIds: string[];
   // Changes on every reset. Player links belong to one game. Missing in games made before resets existed.
@@ -222,8 +219,6 @@ export type Action =
   | { type: 'drawTeams'; id: string } // the host draws the teams again
   | { type: 'dismissAnnouncement'; id: string } // the host closes the new-rules announcement
   | { type: 'drawLetter'; id: string }
-  | { type: 'startBowserTimer'; id: string }
-  | { type: 'resolveBowserChallenge'; id: string; won: boolean }
   | { type: 'nextRound'; id: string }
   | { type: 'skipTurn'; id: string }
   | { type: 'resetGame'; id: string; gameId: string }

@@ -22,8 +22,7 @@ export const CONFIG = {
   deathrollStart: 100,
   bowserSleepRounds: 4,
   bowserSleepCost: 5,
-  bowserChallengePayout: 10,
-  bowserChallengeSeconds: 60, // the TV counts down from this once the host starts the timer
+  bowserCharityCoins: 10,     // Bowser's Charity: the lander gives this many to the last-placed other player
   booBargainCoinCost: 5,
   booBargainCoinMax: 10,
   booBargainStarCost: 35,
@@ -138,7 +137,9 @@ export const BOWSER_WHEEL = [
   { id: 'starGrab'         as const, name: 'Star Grab',         description: 'Lose 1 Star; if no Star, lose 20 coins', weight: 1 },
   { id: 'bowserTax'        as const, name: 'Bowser Tax',        description: 'Every player loses 5 coins', weight: 2 },
   { id: 'bowserRevolution' as const, name: 'Bowser Revolution', description: 'All coins pooled and split equally (remainders to bank)', weight: 1 },
-  { id: 'bowsersChallenge' as const, name: "Bowser's Challenge", description: '1-min challenge: win +10 coins, lose −10 coins', weight: 2 },
+  // Bowser's Charity replaced Bowser's Challenge and Coin Swap was added (30 Dec). OPEN: Coin Swap's weight (default 1)
+  { id: 'bowsersCharity'   as const, name: "Bowser's Charity",  description: 'Give 10 coins to the player in last place', weight: 2 },
+  { id: 'coinSwap'         as const, name: 'Coin Swap',         description: 'Swap your coins with a random other player', weight: 1 },
   { id: 'fakeGift'         as const, name: 'Fake Gift',         description: 'Gain 1 coin', weight: 2 },
 ] as const;
 
@@ -148,25 +149,13 @@ export type BowserEventId = typeof BOWSER_WHEEL[number]['id'];
 // phone announce them, until the host closes it or the first player moves.
 export const RULE_CHANGES = [
   { id: 'bowserAwake', fromRound: CONFIG.bowserSleepRounds + 1, icon: '🔥', title: 'Bowser is awake!',
-    text: `Land on Bowser's space (15) and the Bowser wheel spins: lose half your coins, lose a Star, Bowser Tax for everyone, Bowser Revolution, Bowser's Challenge or a Fake Gift.` },
+    text: `Land on Bowser's space (15) and the Bowser wheel spins: lose half your coins, lose a Star, Bowser Tax for everyone, Bowser Revolution, give 10 coins to last place, swap coins with someone or a Fake Gift.` },
   { id: 'sameSpaceBattle', fromRound: CONFIG.sameSpaceBattleFromRound, icon: '⚔️', title: '1 vs 1 on the same space',
     text: 'Land with your own roll on a space where someone already stands and you challenge them to a VS battle.' },
   { id: 'shopsClosed', fromRound: CONFIG.shopsClosedLastRound ? CONFIG.rounds : Infinity, icon: '🔒', title: 'Last round: the shops are closed',
     text: 'Items can’t be used after this round, so no shop opens, passed or landed on. Use the items you have now!' },
 ] as const;
 export type RuleChangeId = typeof RULE_CHANGES[number]['id'];
-
-// Bowser's Challenge (decided 26 Dec): the app draws one at random, never one
-// already played this game (once all are played, any can come again). The TV
-// shows it with a countdown the host starts; the host taps won or lost.
-export const BOWSER_CHALLENGES = [
-  { id: 'cupPyramid', name: 'Cup pyramid', howItWorks: 'Stack 10 cups into a pyramid (4-3-2-1)', materials: [{ item: 'Plastic cups', amount: '10' }] },
-  { id: 'bottleFlip', name: 'Bottle flip', howItWorks: 'Flip a bottle so it lands standing up, 3 times', materials: [{ item: 'Bottles', amount: '1 (partly filled with water)' }] },
-  { id: 'cupWalk',    name: 'Cup walk',    howItWorks: 'Walk once around the room with a cup on your head without dropping it or touching it', materials: [{ item: 'Plastic cups', amount: '1' }] },
-  { id: 'chopsticks', name: 'Chopstick challenge', howItWorks: 'Stack 5 coins into a tower using only chopsticks', materials: [{ item: 'Chopsticks', amount: '1 pair' }, { item: 'Coins (real ones)', amount: '5' }] },
-] as const satisfies ReadonlyArray<{ id: string; name: string; howItWorks: string; materials: readonly Material[] }>;
-
-export type BowserChallengeId = typeof BOWSER_CHALLENGES[number]['id'];
 
 // ─── Bonus Stars (§11) ───────────────────────────────────────────────────────
 // Revealed one by one by the host after the last round. Tied players all get
