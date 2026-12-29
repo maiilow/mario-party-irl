@@ -1,6 +1,7 @@
 'use client';
 // The TV's bonus Star reveal on the leaderboard: a Star appears, hops over the
 // top candidates' cards, then flies to the winner, whose Star count goes up.
+import { displayZoom } from './display/DisplayFrame';
 import { useEffect, useRef, useState } from 'react';
 import { bonusScore } from '@/lib/reducer';
 import type { BonusAward, GameState } from '@/lib/game.types';
@@ -82,14 +83,17 @@ export function useReveal(state: GameState): Reveal {
 type Pt = { x: number; y: number };
 const HOVER = 40; // how high the Star hovers above a card's Star count
 
+// Points are in the display's zoomed layout (DisplayFrame): screen pixels ÷ zoom.
 function spot(): Pt {
-  return { x: window.innerWidth / 2, y: window.innerHeight * 0.34 };
+  const z = displayZoom();
+  return { x: window.innerWidth / 2 / z, y: window.innerHeight * 0.34 / z };
 }
 function target(playerId: string): Pt {
   const el = document.querySelector(`[data-star-for="${playerId}"]`) ?? document.querySelector(`[data-player="${playerId}"]`);
   if (!el) return spot();
   const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  const z = displayZoom();
+  return { x: (r.left + r.width / 2) / z, y: (r.top + r.height / 2) / z };
 }
 const ease = (f: number) => (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2);
 function between(a: Pt, b: Pt, f: number, arc: number): Pt {

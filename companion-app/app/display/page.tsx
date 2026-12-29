@@ -7,6 +7,7 @@ import { BowserWheelOverlay } from '../BowserWheel';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import type { GameState, Player } from '@/lib/game.types';
 import LobbyDisplay from './LobbyDisplay';
+import DisplayFrame, { displayZoom } from './DisplayFrame';
 import SoundCues, { useCue } from './SoundCues';
 import { playBonusLand, playWinner } from '@/lib/sound';
 import BonusRace from '../BonusRace';
@@ -404,7 +405,9 @@ function useSlidingCards(layout: string, paused: boolean) {
       const r = el.getBoundingClientRect();
       next.set(id, r);
       if (!prev) return;
-      const dx = prev.left - r.left, dy = prev.top - r.top;
+      // Measured in screen pixels; the slide runs inside the zoomed layout (DisplayFrame)
+      const z = displayZoom();
+      const dx = (prev.left - r.left) / z, dy = (prev.top - r.top) / z;
       if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
       el.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
@@ -661,10 +664,10 @@ export default function OverviewPage() {
     );
   }
 
-  if (state.phase === 'lobby') return <><LobbyDisplay state={state} /><SoundCues state={state} /></>;
+  if (state.phase === 'lobby') return <DisplayFrame><LobbyDisplay state={state} /><SoundCues state={state} /></DisplayFrame>;
 
   return (
-    <>
+    <DisplayFrame>
       <Overview state={state} />
       <QuizOverlay state={state} />
       <BowserOverlay state={state} />
@@ -673,6 +676,6 @@ export default function OverviewPage() {
       <StarMovedOverlay state={state} />
       <SoundCues state={state} />
       {state.phase === 'finished' && BONUS_REVEAL_STYLE === 'race' && <BonusRace state={state} />}
-    </>
+    </DisplayFrame>
   );
 }

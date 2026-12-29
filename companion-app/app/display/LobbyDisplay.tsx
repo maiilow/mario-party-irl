@@ -1,7 +1,8 @@
 'use client';
 // The TV (`/display`) before the game starts: who has joined so far, and where
 // to join (a QR code that signs the phone in, and the address). Nothing to tap here; guests join on
-// their phones at `/`. Sized to fit one screen without scrolling.
+// their phones at `/`. Laid out for a 1280 × 720 view (DisplayFrame zooms it to the window):
+// the 2 × 5 cards fill most of the screen.
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { GUESTS } from '@/lib/game.config';
@@ -29,7 +30,7 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
   const everyone = joined >= GUESTS.length;
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col px-12 py-8" style={{ background: '#1b2745' }}>
+    <div className="h-full overflow-hidden flex flex-col px-12 py-8" style={{ background: '#1b2745' }}>
       <div className="flex items-center justify-between gap-6">
         <h1 className="text-5xl font-black whitespace-nowrap" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
         <span className="px-6 py-2 rounded-full font-black text-2xl shrink-0" style={{ background: '#0f1830', color: 'white' }}>
@@ -49,15 +50,15 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
             const p = byName.get(g);
             return (
               <div key={g}
-                className={`cc-card w-[min(10rem,12vw)] flex flex-col items-center gap-1.5 py-4 px-2 ${p ? 'cc-pop' : ''}`}
+                className={`cc-card w-[10.5rem] flex flex-col items-center gap-2 py-6 px-2 ${p ? 'cc-pop' : ''}`}
                 style={{ background: p ? '#223060' : '#18223f', color: 'white' }}>
                 <div style={{ opacity: p ? 1 : 0.3 }}>
                   {p
-                    ? <PlayerAvatar player={p} size={76} ring={3} />
-                    : <Avatar realName={g} character={g} color="#5b6684" size={76} ring={3} />}
+                    ? <PlayerAvatar player={p} size={112} ring={4} />
+                    : <Avatar realName={g} character={g} color="#5b6684" size={112} ring={4} />}
                 </div>
-                <div className="font-black text-xl leading-tight truncate max-w-full" style={{ opacity: p ? 1 : 0.35 }}>{g}</div>
-                <div className="text-sm font-bold truncate max-w-full" style={{ opacity: p ? 0.7 : 0.3 }}>
+                <div className="font-black text-2xl leading-tight truncate max-w-full mt-1" style={{ opacity: p ? 1 : 0.35 }}>{g}</div>
+                <div className="text-base font-bold truncate max-w-full" style={{ opacity: p ? 0.7 : 0.3 }}>
                   {p ? p.character : 'not joined yet'}
                 </div>
               </div>
@@ -65,16 +66,12 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           })}
         </div>
 
-        <div className="@container flex-1 min-w-[230px] flex justify-center">
+        <div className="flex-1 min-w-[220px] flex justify-center pl-6">
         {!everyone && site && (
-          <div className="cc-card flex flex-col items-center gap-2 p-3" style={{
-            background: '#fbf1dc', color: '#1b2745',
-            // Half its own width to the right of centre, but never closer than 16 px to the screen's edge.
-            transform: 'translateX(min(50%, max(0px, calc((100cqw - 100%) / 2 - 16px))))',
-          }}>
-            <div className="font-black text-base">Scan to join</div>
+          <div className="cc-card flex flex-col items-center gap-2 p-3" style={{ background: '#fbf1dc', color: '#1b2745' }}>
+            <div className="font-black text-lg">Scan to join</div>
             <div className="bg-white p-2 rounded-lg">
-              <QRCodeSVG value={site.url} size={150} level="M" />
+              <QRCodeSVG value={site.url} size={176} level="M" />
             </div>
           </div>
         )}

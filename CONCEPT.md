@@ -111,8 +111,12 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 
 ### `/display` — Lobby (TV screen, before the game)
 - Fits one screen (no scrolling). Title on one line with "N of 10 joined" beside it; underneath, small: "Join on your phone: scan the code or open <this site's address>"
-- One small card per guest (`GUESTS`, 5 × 2): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
+- One large card per guest (`GUESTS`, 5 × 2, filling most of the screen): photo, name and character once joined; dimmed with "not joined yet" until then. Nothing to tap
 - "Scan to join" QR code beside the cards, pointing at `/` on this site (drawn in the browser with `qrcode.react`); hidden once all 10 have joined
+
+### `/display` — Screen size and full screen (29 Dec)
+- The public screen is now a computer screen at 1920 × 1080, not a TV. Every `/display` screen is laid out for a 1280 × 720 view and zoomed to fit the window (1.5× at 1920 × 1080; CSS `zoom`, `app/display/DisplayFrame.tsx`), so photos, text, the QR code and the Bowser wheel all grow together. Code that measures the screen (the flying bonus Star, cards sliding to a new rank) divides by `displayZoom()`
+- "⛶ Full screen" button in the bottom-left corner; hidden while full screen (Esc leaves it)
 
 ### `/display` — Sound (27 Dec)
 - Synthesised in the browser (Web Audio, `lib/sound.ts`): no sound files, nothing borrowed
