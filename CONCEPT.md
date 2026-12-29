@@ -594,6 +594,12 @@ Sixth session (27 Dec, evening), all committed and pushed. **Start here tomorrow
 - **Test game:** round 6, after the Bottle reach payout (players include Kidus/Mario and Manu/Wario). Test data; reset freely (back up first).
 - **Next (28 Dec):** the user's second full test run. Ask what they found and fix it.
 
+Seventh session (29 Dec), all committed and pushed:
+- **New character roster** (by request): Mario, Luigi, Yoshi, Toad, Toadette, Kirby, Koopa, Goomba, Shy Guy, Bob-Omb (§1). Players who joined before keep their old character until a reset.
+- **Bowser popups:** every player a Bowser result is about gets a popup headed "Bowser: <result>", even when nothing changed, and it says what was really lost ("−3 coins (all you had)", "you had no coins to lose") (§9). The user tested it on phones.
+- Quiz submissions so far: 50, from Joe, Khanh, Khoa, Manu, Phuong, Sandrine and Quynh; none yet from Kevin, Kidus or Lukas (counted by sender only).
+- The user did a whole test run on 29 Dec and found nothing else. **Next:** another test round on the evening of 29 Dec; fix whatever it finds. Phase 6 is not marked done yet: ask the user.
+
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
 **Next:** the user runs a second full test on 28 Dec (they did one on 27 Dec and everything they noticed was fixed). Fix what they report. The party is on 31 Dec.
