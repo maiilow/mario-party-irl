@@ -98,6 +98,8 @@ export interface LogEntry {
   // A Bowser result (its name): everyone it is about gets a popup, even if nothing changed
   // (playerId null = every player still in the game, e.g. Bowser Tax)
   bowserHit?: string;
+  // What this line means for one player, when it differs from the description (e.g. Bowser Tax on 0 coins)
+  notes?: Record<string, string>;
   winner?: boolean;       // the winner reveal
   // A Super Shield blocked an attack (Shell, Boo Bell, Warp Card, Reverse Mushroom): both players get a popup
   blocked?: ShieldBlock;

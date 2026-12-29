@@ -1923,6 +1923,12 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     expect(pops(s, 'e1').map(c => c.playerId)).toEqual(['p1']);
     s = dispatch(s, { type: 'resolveBowserChallenge', id: 'r1', won: false });
     expect(pops(s, 'r1').map(c => [c.playerId, c.coins, c.bowserHit])).toEqual([['p1', 0, "Bowser's Challenge"]]);
+    // The popup says what really happened to each player
+    s = withRound(patch(patch(patch(mk2(), 'p1', { space: 14 }), 'p2', { coins: 0 }), 'p1', { coins: 3 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e2', playerId: 'p1', spaceId: 15 }, seq(0.35));
+    expect(Object.fromEntries(pops(s, 'e2').map(c => [c.playerId, [c.coins, c.reason]]))).toEqual({
+      p1: [-3, 'Bowser Tax: −3 coins (all you had)'], p2: [0, 'Bowser Tax: you had no coins to lose'],
+    });
     // Asleep with 0 coins
     s = patch(mk2(), 'p1', { space: 14, coins: 0 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });

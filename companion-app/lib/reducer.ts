@@ -119,6 +119,11 @@ function setPlayer(state: GameState, player: Player): GameState {
   return { ...state, players: { ...state.players, [player.id]: player } };
 }
 
+// What a fixed loss really cost a player who had fewer coins: "−5 coins", "−3 coins (all you had)", "no coins to lose"
+function lossText(lost: number, wanted: number): string {
+  return lost === 0 ? 'you had no coins to lose' : lost < wanted ? `−${lost} coins (all you had)` : `−${lost} coins`;
+}
+
 function addCoins(state: GameState, playerId: string, delta: number): GameState {
   const p = state.players[playerId];
   return setPlayer(state, { ...p, coins: clampCoins(p.coins + delta) });
@@ -379,8 +384,9 @@ function applyShopSpace(state: GameState, shopId: 1 | 2 | 3): GameState {
 
 function applyBowserSpace(state: GameState, playerId: string, rng: () => number): GameState {
   if (state.round <= CONFIG.bowserSleepRounds) {
-    state = addCoins(state, playerId, -CONFIG.bowserSleepCost);
-    state = addLog(state, { ...logEntry(playerId, `Bowser: asleep, −${CONFIG.bowserSleepCost} coins`, -CONFIG.bowserSleepCost), bowserHit: 'Bowser is asleep' });
+    const lost = Math.min(state.players[playerId].coins, CONFIG.bowserSleepCost);
+    state = addCoins(state, playerId, -lost);
+    state = addLog(state, { ...logEntry(playerId, `Bowser: asleep, ${lossText(lost, CONFIG.bowserSleepCost)}`, -lost), bowserHit: 'Bowser is asleep' });
     return state;
   }
 
@@ -399,7 +405,8 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const p = state.players[playerId];
       const lost = Math.floor(p.coins / 2);
       state = addCoins(state, playerId, -lost);
-      state = addLog(state, logEntry(playerId, `Bowser's Toll: −${lost} coins`, -lost));
+      state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${lost} coins`
+        : p.coins === 0 ? "Bowser's Toll: you had no coins to lose" : "Bowser's Toll: half of 1 coin rounds down to 0, nothing lost", -lost));
       return state;
     }
 
@@ -409,17 +416,21 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
         state = setPlayer(state, { ...p, stars: p.stars - 1 });
         state = addLog(state, logEntry(playerId, 'Bowser Star Grab: lost 1 Star', 0, -1));
       } else {
-        state = addCoins(state, playerId, -CONFIG.starGrabFallback);
-        state = addLog(state, logEntry(playerId, `Bowser Star Grab: no Star, −${CONFIG.starGrabFallback} coins`, -CONFIG.starGrabFallback));
+        const lost = Math.min(p.coins, CONFIG.starGrabFallback);
+        state = addCoins(state, playerId, -lost);
+        state = addLog(state, logEntry(playerId, `Bowser Star Grab: no Star, ${lossText(lost, CONFIG.starGrabFallback)}`, -lost));
       }
       return state;
     }
 
     case 'bowserTax': {
+      const notes: Record<string, string> = {};
       for (const id of state.turnOrder) {
-        state = addCoins(state, id, -5);
+        const lost = Math.min(state.players[id].coins, 5);
+        if (lost < 5) notes[id] = `Bowser Tax: ${lossText(lost, 5)}`;
+        state = addCoins(state, id, -lost);
       }
-      state = addLog(state, logEntry(null, 'Bowser Tax: everyone −5 coins'));
+      state = addLog(state, { ...logEntry(null, 'Bowser Tax: everyone −5 coins'), ...(Object.keys(notes).length ? { notes } : {}) });
       return state;
     }
 
@@ -1301,13 +1312,13 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const step = state.pendingQueue[0];
       if (!step || step.type !== 'bowserChallenge') return state;
       const pid = step.playerId ?? currentPlayerId(state);
-      const delta = action.won ? CONFIG.bowserChallengePayout : -CONFIG.bowserChallengePayout;
+      const delta = action.won ? CONFIG.bowserChallengePayout : -Math.min(state.players[pid].coins, CONFIG.bowserChallengePayout);
       state = dequeueFirst(state);
       state = addCoins(state, pid, delta);
       state = addLog(state, {
         ...logEntry(pid, action.won
           ? `Bowser's Challenge: won! +${CONFIG.bowserChallengePayout} coins`
-          : `Bowser's Challenge: lost! −${CONFIG.bowserChallengePayout} coins`, delta),
+          : `Bowser's Challenge: lost! ${lossText(-delta, CONFIG.bowserChallengePayout)}`, delta),
         bowserHit: BOWSER_WHEEL.find(w => w.id === 'bowsersChallenge')!.name,
       });
       return processQueue(state, rng);
@@ -1488,7 +1499,7 @@ function stepChanges(
 
     const mine = newLog.filter(e => e.playerId === p.id);
     const general = newLog.filter(e => e.playerId === null);
-    const lines = (mine.length ? mine : general.length ? general : newLog).map(e => e.description);
+    const lines = (mine.length ? mine : general.length ? general : newLog).map(e => e.notes?.[p.id] ?? e.description);
     found.push({
       id: `${actionId}:${p.id}`,
       timestamp: Date.now(),
