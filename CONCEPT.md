@@ -598,13 +598,15 @@ Sixth session (27 Dec, evening), all committed and pushed. **Start here tomorrow
 - **Test game:** round 6, after the Bottle reach payout (players include Kidus/Mario and Manu/Wario). Test data; reset freely (back up first).
 - **Next (28 Dec):** the user's second full test run. Ask what they found and fix it.
 
-Seventh session (29 Dec), all committed and pushed:
+Seventh session (29 Dec), all committed and pushed. **Start here next session.**
 - **New character roster** (by request): Mario, Luigi, Yoshi, Toad, Toadette, Kirby, Koopa, Goomba, Shy Guy, Bob-Omb (§1). Players who joined before keep their old character until a reset.
 - **Bowser popups:** every player a Bowser result is about gets a popup headed "Bowser: <result>", even when nothing changed, and it says what was really lost ("−3 coins (all you had)", "you had no coins to lose") (§9). The user tested it on phones.
-- Quiz submissions so far: 50, from Joe, Khanh, Khoa, Manu, Phuong, Sandrine and Quynh; none yet from Kevin, Kidus or Lukas (counted by sender only).
-- The user did a whole test run on 29 Dec and found nothing else. **Next:** another test round on the evening of 29 Dec; fix whatever it finds. Phase 6 is not marked done yet: ask the user.
-
-- **Test quiz submissions (29 Dec):** `quiz_submissions.game_id` (nullable). A row with a `game_id` is only drawn in that game, and a game that has test rows only ever draws those (used up: the quiz battles have none left), so a test game never shows a real guest's submission (`eligible` in `lib/quiz.ts`). Guest submissions leave it empty. Two test rows (sender "Test": a quote about Kidus, a zoomed-in photo of Khoa cropped from his guest photo) are tied to the 29 Dec test game `a3928b8f…`; after a reset they are never drawn again, and may be deleted (only rows with submitter "Test").
+- **Public screen is now a computer screen (1920 × 1080), not a TV** (§3, "Screen size and full screen"): every `/display` screen is zoomed to fit the window (1.5× at 1920 × 1080, `app/display/DisplayFrame.tsx`); "⛶ Full screen" button bottom-left; lobby cards much larger, on the left, with a gap before the QR code. Checked by screenshots (headless Chrome at 1920 × 1080): lobby, overview, an overlay, end-of-game screen. **Not yet seen moving:** the flying bonus Star and cards sliding to a new rank (both corrected for the zoom with `displayZoom()`); ask the user whether they looked right.
+- **Test quiz submissions:** `quiz_submissions.game_id` (nullable). A row with a `game_id` is only drawn in that game, and a game that has test rows only ever draws those (used up: the quiz battles have none left), so a test game never shows a real guest's submission (`eligible` in `lib/quiz.ts`). Guest submissions leave it empty. Two test rows (sender "Test": a quote about Kidus, a zoomed-in photo of Khoa cropped from his guest photo) are tied to the 29 Dec test game `a3928b8f…`; after a reset they are never drawn again, and may be deleted (only rows with submitter "Test"). Schema changes: `node scripts/add-quiz.cjs` needs `pg`, which is not in the project's dependencies (install it somewhere temporary and use NODE_PATH); after adding a column, run `NOTIFY pgrst, 'reload schema'` or the REST API won't see it.
+- Quiz submissions so far: 50 real ones, from Joe, Khanh, Khoa, Manu, Phuong, Sandrine and Quynh; none yet from Kevin, Kidus or Lukas (counted by sender only).
+- 233 tests pass. One old lint error in `app/display/LobbyDisplay.tsx` (setState in an effect, for the QR code's party key).
+- **Test game:** 6 players (Kidus, Khanh, Khoa, Manu, Quynh, Phuong), round 5; the user was testing the quiz battles with the test submissions. Test data: reset freely (back up first).
+- **Next:** the user's evening test round on 29 Dec; ask what they found and fix it. Phase 6 is not marked done yet: ask the user. The party is on 31 Dec.
 
 **Deployed (26 Dec):** https://mario-party-irl.vercel.app (Vercel, root directory `companion-app`, the env vars from `.env.local`, including `PARTY_PASSWORD`; no Supabase integration). Guests send submissions at https://mario-party-irl.vercel.app/submit. Pushing to `main` redeploys.
 
