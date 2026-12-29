@@ -71,6 +71,12 @@ function ItemIcons({ player }: { player: Player }) {
   );
 }
 
+/** Where the player's token stands. */
+function SpaceBadge({ player, short }: { player: Player; short?: boolean }) {
+  const at = player.space === null ? 'Start' : short ? String(player.space) : `Space ${player.space}`;
+  return <span className="text-sm font-bold text-white/70 whitespace-nowrap" title={`Space ${player.space ?? 'Start'}`}>📍 {at}</span>;
+}
+
 /** A player who went home mid-game: the whole card in grey and dimmed (unless they still won). */
 function goneStyle(player: Player, crowned?: boolean): React.CSSProperties {
   return player.left && !crowned ? { filter: 'grayscale(1)', opacity: 0.45 } : {};
@@ -97,9 +103,10 @@ function PlayerRow({ player, rank, glow, crowned, hideItems, current }: { player
           {player.left && <WentHome />}
           {current && <span className="ml-2 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
         </div>
-        <div className="flex items-center gap-3 mt-0.5 text-sm font-bold text-white/80">
+        <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-sm font-bold text-white/80">
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
           <StatBadge icon="🪙" value={player.coins} />
+          {!hideItems && <SpaceBadge player={player} short />}
           {!hideItems && <ItemIcons player={player} />}
         </div>
       </div>
@@ -119,9 +126,10 @@ function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current 
       <div className="font-black text-base text-center leading-tight">{player.realName}</div>
       <div className="text-xs text-white/50 font-bold">{player.character}{player.left && <WentHome />}</div>
       {current && <span className="absolute top-2 left-3 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
-      <div className="flex gap-4">
+      <div className="flex flex-wrap justify-center gap-x-4">
         <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
         <StatBadge icon="🪙" value={player.coins} />
+        {!hideItems && <SpaceBadge player={player} />}
         {!hideItems && <ItemIcons player={player} />}
       </div>
       {badges && badges.length > 0 && <BonusBadges names={badges} />}
