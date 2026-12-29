@@ -127,7 +127,8 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 - Ranked scoreboard for all players: Stars ⭐, coins 🪙, item count 🎒
 - Each card shows the player's space (30 Dec): "📍 7" (just the number, also on the phones' Scores tab), "Start" before the first move; hidden at the end of the game, like the items
 - Top 3 get larger featured cards; ranks 4–11 in a compact two-column grid
-- Right sidebar: active Star spot and price, whose turn it is and the next two players, latest 6 log entries (30 Dec: lines in a row about the same player are grouped under their photo and name, like the phones' Game history; shared helper `lib/logGroups.ts`)
+- **Layout (30 Dec, for a 2560 × 1440 screen):** while playing, the right sidebar takes a third of the width and the player cards are large (top 3 in a row, the rest in two columns); "Just happened" fills the sidebar's height, in larger text, with the oldest lines fading out at the bottom. During the minigame and at the end of the game the compact cards and the narrow sidebar come back, so the banners keep room
+- Right sidebar: active Star spot and price, whose turn it is and the next two players, recent log entries (30 Dec: lines in a row about the same player are grouped under their photo and name, like the phones' Game history; shared helper `lib/logGroups.ts`)
 - Readable from ~4 m; designed for 1920 × 1080. Updates live via Supabase Realtime.
 
 ### `/play/[token]` — Player home

@@ -50,9 +50,9 @@ function BonusBadges({ names, starFor, compact }: { names: string[]; starFor?: s
   );
 }
 
-function StatBadge({ icon, value, starFor }: { icon: string; value: number; starFor?: string }) {
+function StatBadge({ icon, value, starFor, big }: { icon: string; value: number; starFor?: string; big?: boolean }) {
   return (
-    <span className="flex items-center gap-1 text-sm font-bold" data-star-for={starFor}>
+    <span className={`flex items-center gap-1 ${big ? 'text-lg gap-1.5' : 'text-sm'} font-bold`} data-star-for={starFor}>
       <span>{icon}</span>
       {/* keyed by value, so a new Star count pops in */}
       <span key={value} className={starFor ? 'cc-pop inline-block' : undefined}>{value}</span>
@@ -61,20 +61,20 @@ function StatBadge({ icon, value, starFor }: { icon: string; value: number; star
 }
 
 
-function ItemIcons({ player }: { player: Player }) {
+function ItemIcons({ player, big }: { player: Player; big?: boolean }) {
   if (player.items.length === 0) return null;
   return (
-    <span className="flex items-center gap-1 text-sm">
-      <span className="text-xs font-bold text-white/50">Items:</span>
+    <span className={`flex items-center gap-1 ${big ? 'text-lg' : 'text-sm'}`}>
+      {!big && <span className="text-xs font-bold text-white/50">Items:</span>}
       {player.items.map((item, i) => <span key={i} title={ITEMS[item].name}>{ITEM_ICON[item]}</span>)}
     </span>
   );
 }
 
 /** Where the player's token stands. */
-function SpaceBadge({ player }: { player: Player }) {
+function SpaceBadge({ player, big }: { player: Player; big?: boolean }) {
   const at = player.space === null ? 'Start' : String(player.space);
-  return <span className="text-sm font-bold text-white/70 whitespace-nowrap" title={`Space ${player.space ?? 'Start'}`}>📍 {at}</span>;
+  return <span className={`${big ? 'text-lg' : 'text-sm'} font-bold text-white/70 whitespace-nowrap`} title={`Space ${player.space ?? 'Start'}`}>📍 {at}</span>;
 }
 
 /** A player who went home mid-game: the whole card in grey and dimmed (unless they still won). */
@@ -90,47 +90,47 @@ function WentHome() {
 /** Whose turn it is: a gold frame around their card. */
 const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e' };
 
-function PlayerRow({ player, rank, glow, crowned, hideItems, current }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean }) {
+function PlayerRow({ player, rank, glow, crowned, hideItems, current, big }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean; big?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center gap-3 px-4 py-2 ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
-      <span className="w-6 text-center font-black text-white/50 text-sm">{rank}</span>
-      <Crowned player={player} size={36} crowned={crowned} />
+    <div className={`cc-card flex items-center ${big ? 'gap-3 px-4 py-2.5' : 'gap-3 px-4 py-2'} ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
+      <span className={`w-6 text-center font-black text-white/50 ${big ? 'text-lg' : 'text-sm'}`}>{rank}</span>
+      <Crowned player={player} size={big ? 48 : 36} crowned={crowned} />
       <div className="flex-1 min-w-0">
-        <div className="font-bold truncate leading-tight">
+        <div className={`font-bold truncate leading-tight ${big ? 'text-xl' : ''}`}>
           {player.realName}
-          <span className="ml-2 text-xs font-bold text-white/50">{player.character}</span>
+          <span className={`ml-2 font-bold text-white/50 ${big ? 'text-sm' : 'text-xs'}`}>{player.character}</span>
           {player.left && <WentHome />}
           {current && <span className="ml-2 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-sm font-bold text-white/80">
-          <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
-          <StatBadge icon="🪙" value={player.coins} />
-          {!hideItems && <SpaceBadge player={player} />}
-          {!hideItems && <ItemIcons player={player} />}
+        <div className={`flex flex-wrap items-center ${big ? 'gap-x-4 mt-0.5' : 'gap-x-3 mt-0.5'} text-sm font-bold text-white/80`}>
+          <StatBadge icon="⭐" value={player.stars} starFor={player.id} big={big} />
+          <StatBadge icon="🪙" value={player.coins} big={big} />
+          {!hideItems && <SpaceBadge player={player} big={big} />}
+          {!hideItems && <ItemIcons player={player} big={big} />}
         </div>
       </div>
     </div>
   );
 }
 
-function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current }: {
-  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean; current?: boolean;
+function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current, big }: {
+  player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean; current?: boolean; big?: boolean;
 }) {
   return (
-    <div className={`cc-card h-full flex flex-col items-center gap-1.5 p-3 relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
+    <div className={`cc-card h-full flex flex-col items-center ${big ? 'gap-1.5 p-4' : 'gap-1.5 p-3'} relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
       style={{ ...goneStyle(player, crowned), ...(current ? CURRENT : {}), background: '#2d3f7a', transform: crowned ? 'scale(1.05)' : undefined, transformOrigin: 'center top', transition: 'transform 1s cubic-bezier(0.22,1,0.36,1)', zIndex: crowned ? 2 : undefined }}>
-      <span className="absolute top-2 right-3 font-black text-2xl text-white/20">{rank}</span>
-      <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={38} crowned={crowned} /></div>
-      <div className="font-black text-base text-center leading-tight">{player.realName}</div>
-      <div className="text-xs text-white/50 font-bold">{player.character}{player.left && <WentHome />}</div>
-      {current && <span className="absolute top-2 left-3 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
-      <div className="flex flex-wrap justify-center gap-x-4">
-        <StatBadge icon="⭐" value={player.stars} starFor={player.id} />
-        <StatBadge icon="🪙" value={player.coins} />
-        {!hideItems && <SpaceBadge player={player} />}
-        {!hideItems && <ItemIcons player={player} />}
+      <span className={`absolute top-2 right-3 font-black text-white/20 ${big ? 'text-4xl' : 'text-2xl'}`}>{rank}</span>
+      <div className={crowned ? 'mt-6' : ''} style={{ transition: 'margin 0.8s' }}><Crowned player={player} size={big ? 64 : 38} crowned={crowned} /></div>
+      <div className={`font-black text-center leading-tight ${big ? 'text-2xl' : 'text-base'}`}>{player.realName}</div>
+      <div className={`text-white/50 font-bold ${big ? 'text-base' : 'text-xs'}`}>{player.character}{player.left && <WentHome />}</div>
+      {current && <span className={`absolute top-2 left-3 font-black ${big ? 'text-base' : 'text-xs'}`} style={{ color: '#d4a93e' }}>🎲 rolling</span>}
+      <div className={`flex flex-wrap justify-center ${big ? 'gap-x-6 mt-1' : 'gap-x-4'}`}>
+        <StatBadge icon="⭐" value={player.stars} starFor={player.id} big={big} />
+        <StatBadge icon="🪙" value={player.coins} big={big} />
+        {!hideItems && <SpaceBadge player={player} big={big} />}
+        {!hideItems && <ItemIcons player={player} big={big} />}
       </div>
       {badges && badges.length > 0 && <BonusBadges names={badges} />}
     </div>
@@ -631,12 +631,14 @@ function Overview({ state }: { state: GameState }) {
   // …and the winner's until the crown drops
   const recentLog = state.log
     .filter(e => !(fly && reveal.flying && e.bonusStar) && !(e.winner && finalStage !== 'crowned'))
-    .slice(0, 6); // newest first
+    .slice(0, 14); // newest first (the card shows as many as fit)
   // Lines in a row about the same player share one block (newest block on top, its lines in order)
   const recentGroups = groupLog(recentLog);
+  // Big cards while playing; the minigame banner and the end of the game keep the compact ones
+  const big = state.phase === 'playing';
 
   return (
-    <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
+    <div className="h-full flex flex-col p-6" style={{ background: '#1b2745' }}>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-black" style={{ color: '#d4a93e' }}>Race to Midnight</h1>
@@ -650,8 +652,8 @@ function Overview({ state }: { state: GameState }) {
         </div>
       </div>
 
-      <div className="flex gap-6">
-        {/* Main board */}
+      <div className="flex gap-6 flex-1 min-h-0">
+        {/* Main board (two thirds of the width while playing; the log gets the last third) */}
         <div className="flex-1 min-w-0">
           {/* Minigame banner (between rounds) */}
           {state.phase === 'minigame' && (() => {
@@ -743,17 +745,17 @@ function Overview({ state }: { state: GameState }) {
                 <div className={`grid grid-cols-3 ${finished ? 'mt-8 mb-10 gap-10' : 'mb-4 gap-4'}`}>
                   {top3.map((p, i) => (
                     <div key={p.id} className="h-full" style={riseStyle(i + 1)}>
-                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId}
+                      <FeaturedCard player={p} rank={i + 1} glow={glowing.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId} big={big}
                         crowned={crowned.includes(p.id)} badges={finished ? badgesOf(p.id) : undefined} />
                     </div>
                   ))}
                 </div>
               )}
               {/* Rest */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className={`grid ${big ? 'grid-cols-2 gap-3' : 'grid-cols-3 gap-2'}`}>
                 {rest.map((p, i) => (
                   <div key={p.id} style={riseStyle(i + 4)}>
-                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId} />
+                    <PlayerRow player={p} rank={i + 4} glow={glowing.includes(p.id)} crowned={crowned.includes(p.id)} hideItems={finished} current={state.phase === 'playing' && p.id === currentPlayerId} big={big} />
                   </div>
                 ))}
               </div>
@@ -762,14 +764,15 @@ function Overview({ state }: { state: GameState }) {
         </div>
 
         {/* Right sidebar (not at the end: the bonus Stars and the winner get the full width) */}
-        {!finished && <div className="w-64 shrink-0 flex flex-col gap-4">
+        {/* A third of the width while playing; narrow during the minigame, so its banner keeps room */}
+        {!finished && <div className="shrink-0 flex flex-col gap-4 min-h-0" style={{ width: big ? 'calc((100% - 1.5rem) / 3)' : '16rem' }}>
           {/* Star */}
           {state.phase !== 'finished' && <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
             <div className="flex items-center gap-3">
               <span className="text-4xl">⭐</span>
               <div>
-                <div className="font-black text-lg leading-tight">Star at spot {state.starSpot}</div>
-                <div className="text-sm font-bold" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
+                <div className="font-black text-xl leading-tight">Star at spot {state.starSpot}</div>
+                <div className="text-base font-bold" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
               </div>
             </div>
           </div>}
@@ -778,11 +781,11 @@ function Overview({ state }: { state: GameState }) {
           {currentPlayer && state.phase === 'playing' && (
             <div className="cc-card p-4">
               <div className="flex items-center gap-3">
-                <Avatar player={currentPlayer} size={40} />
+                <Avatar player={currentPlayer} size={48} />
                 <div>
-                  <div className="font-black">{currentPlayer.realName} is rolling</div>
+                  <div className="font-black text-xl">{currentPlayer.realName} is rolling</div>
                   {nextIds.length > 0 && (
-                    <div className="text-xs text-white/50 font-bold mt-0.5">
+                    <div className="text-sm text-white/50 font-bold mt-0.5">
                       Then {nextIds.map(id => state.players[id]?.realName).filter(Boolean).join(' and ')}
                     </div>
                   )}
@@ -793,22 +796,23 @@ function Overview({ state }: { state: GameState }) {
 
           {/* Log */}
           {recentLog.length > 0 && (
-            <div className="cc-card p-4">
+            // Fills the rest of the column; the oldest lines fade out at the bottom
+            <div className="cc-card p-5 flex-1 min-h-0 overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent)' }}>
               <div className="font-black text-sm mb-3 text-white/60 uppercase tracking-wide">Just happened</div>
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {recentGroups.map(g => {
                   const p = g.playerId ? state.players[g.playerId] : null;
                   return (
                     <div key={g.entries[0].id} className="flex items-start gap-2">
                       {p ? (
-                        <Avatar player={p} size={22} />
+                        <Avatar player={p} size={32} />
                       ) : (
-                        <span className="w-5 h-5 rounded-full bg-white/10 shrink-0" />
+                        <span className="w-8 h-8 rounded-full bg-white/10 shrink-0 flex items-center justify-center text-base">📣</span>
                       )}
                       <div className="min-w-0">
-                        {p && <div className="text-xs font-black leading-snug" style={{ color: '#d4a93e' }}>{p.realName}</div>}
+                        {p && <div className="text-base font-black leading-snug" style={{ color: '#d4a93e' }}>{p.realName}</div>}
                         {g.entries.slice().reverse().map(e => (
-                          <div key={e.id} className="text-xs font-semibold text-white/80 leading-snug">{p ? groupedText(e) : e.description}</div>
+                          <div key={e.id} className="text-base font-semibold text-white/85 leading-snug">{p ? groupedText(e) : e.description}</div>
                         ))}
                       </div>
                     </div>
