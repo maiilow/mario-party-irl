@@ -47,7 +47,6 @@ import {
   START_ID,
   isBoardPosition,
   stepsBetween,
-  starSpotOf,
   checkStarPass,
   getSpace,
   getStarSpot,
@@ -521,12 +520,6 @@ function processQueue(state: GameState, rng: () => number): GameState {
       case 'bowser':
         state = applyBowserSpace(state, playerId, rng);
         break;
-      case 'star':
-        // The Star offer (if this is the active spot) was queued before this step.
-        if (state.starSpot !== starSpotOf(spaceId)) {
-          state = addLog(state, logEntry(playerId, `Landed on Star spot ${starSpotOf(spaceId)} (no Star there now)`));
-        }
-        break;
     }
     // Loop continues — might be more automatic steps (e.g., giftSwap could follow)
   }
@@ -630,7 +623,7 @@ export function maxStepsThisTurn(state: GameState): number {
 
 /**
  * Why this move is not allowed, or null if it is. A move may be at most the
- * die's 10 steps (Star spots count), plus 3 for a Mushroom or 10 for a Golden Mushroom (2 throws)
+ * die's 10 steps, plus 3 for a Mushroom or 10 for a Golden Mushroom (2 throws)
  * used this turn. Used by the reducer and by /api/action for a clear message.
  */
 export function moveProblem(state: GameState, playerId: string, spaceId: number): string | null {

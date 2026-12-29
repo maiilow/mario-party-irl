@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSpace, SPACE_LABEL, SPACE_COLOR, spaceDesc } from '@/lib/board-utils';
 import { newActionId } from '@/lib/actionId';
-import { starNodeId, starSpotOf } from '@/lib/board-utils';
 import { rememberState, useGameState } from '@/lib/useGameState';
 import { CONFIG, ITEMS } from '@/lib/game.config';
 import { positionName, stepsBetween } from '@/lib/board-utils';
@@ -57,8 +56,6 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   const router = useRouter();
   const { state } = useGameState();
   const [digits, setDigits] = useState('');
-  // ⭐ mode: the player landed on a Star spot and types its number (1–4).
-  const [star, setStar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   // The board tab keeps what you typed: switch, count, switch back.
@@ -69,7 +66,6 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   // a "Saving…" button.
   function reset() {
     setDigits('');
-    setStar(false);
     setSubmitting(false);
     setError('');
     setView('enter');
@@ -82,11 +78,10 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   useEffect(() => reset, []);
 
   const typed = digits ? parseInt(digits, 10) : null;
-  const spaceNum = typed === null ? null : star ? starNodeId(typed) : typed;
-  const spaceData = spaceNum !== null && (!star || starSpotOf(spaceNum) !== null) ? getSpace(spaceNum) : null;
-  const starIsHere = star && typed !== null && state?.starSpot === typed;
+  const spaceNum = typed;
+  const spaceData = spaceNum !== null ? getSpace(spaceNum) : null;
 
-  // Move limit: the die goes to 10 (Star spots count as steps), plus any Mushroom used.
+  // Move limit: the die goes to 10, plus any Mushroom used.
   // The server checks this too; here it explains and offers a Mushroom that would cover it.
   const me = state?.players[playerId];
   const maxSteps = CONFIG.maxRoll + (state?.bonusSteps ?? 0);
@@ -100,21 +95,13 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
   function press(d: string) {
     setError('');
     setDigits(prev => {
-      if (star) return d; // Star spots are 1–4: one digit
       const next = prev + d;
       return next.length > 2 ? prev : next;
     });
   }
 
   function backspace() {
-    if (!digits && star) setStar(false);
     setDigits(prev => prev.slice(0, -1));
-    setError('');
-  }
-
-  function toggleStar() {
-    setStar(s => !s);
-    setDigits('');
     setError('');
   }
 
@@ -220,7 +207,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
               transition: 'background 0.2s ease',
             }}
           >
-            {star ? `⭐${digits}` : digits || '—'}
+            {digits || '—'}
           </div>
 
           <div className="text-center">
@@ -233,13 +220,6 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
                   : `That’s ${steps} steps away. You can move at most ${maxSteps}.`}
               </div>
             </div>
-          ) : spaceData && star ? (
-            <div>
-              <div className="text-lg font-black leading-tight">Star spot {digits}</div>
-              <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.5)' }}>
-                {starIsHere ? `The Star is here! Buy it for ${CONFIG.starPrice} coins.` : 'No Star here right now.'} Then +{CONFIG.landingCoins} coins.
-              </div>
-            </div>
           ) : spaceData ? (
             <div>
               <div className="text-lg font-black leading-tight">{SPACE_LABEL[spaceData.type]}</div>
@@ -249,11 +229,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
             </div>
           ) : digits ? (
             <div className="text-sm font-bold" style={{ color: '#e05252' }}>
-              {star ? `Star spots are 1 to 4` : `Space ${digits} doesn't exist`}
-            </div>
-          ) : star ? (
-            <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.4)' }}>
-              Which Star spot? Tap 1 to 4
+              {`Space ${digits} doesn't exist`}
             </div>
           ) : (
             <div className="text-sm font-semibold" style={{ color: 'rgba(27,39,69,0.4)' }}>
@@ -272,7 +248,7 @@ export default function EnterSpaceView({ token, playerId }: { token: string; pla
           {['1','2','3','4','5','6','7','8','9'].map(d => (
             <NumKey key={d} label={d} onPress={() => press(d)} />
           ))}
-          <NumKey label="⭐" onPress={toggleStar} active={star} />
+          <div />
           <NumKey label="0" onPress={() => press('0')} />
           <NumKey label="⌫" onPress={backspace} />
         </div>

@@ -131,7 +131,7 @@ export const LUCKY_OUTCOMES = [
 
 // Spaces that pay CONFIG.landingCoins on top of what they do (decided 27 Dec). Blue spaces
 // already pay coinsGain; red and Bowser spaces pay nothing extra.
-export const LANDING_COINS_SPACES = ['gift', 'lucky', 'event', 'vs', 'shop', 'star'] as const;
+export const LANDING_COINS_SPACES = ['gift', 'lucky', 'event', 'vs', 'shop'] as const;
 
 export const BOWSER_WHEEL = [
   { id: 'bowsersToll'      as const, name: "Bowser's Toll",     description: 'Lose half your coins (rounded down)', weight: 2 },

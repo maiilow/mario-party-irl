@@ -2,15 +2,15 @@ import { getSpace as boardSpace, isBoardPosition, previousSpaces, stepsBetween, 
 import type { SpaceType } from './game.types';
 import { BOWSER_WHEEL, CONFIG, LANDING_COINS_SPACES } from './game.config';
 
-export { positionName, previousSpaces, starSpotOf, starNodeId, stepsBetween } from './board';
+export { positionName, previousSpaces, stepsBetween } from './board';
 
-/** A space or Star spot the player can be on, or undefined (also for start and unknown ids). */
+/** A space the player can be on, or undefined (also for start and unknown ids). */
 export function getSpace(id: number): Space | undefined {
   return isBoardPosition(id) ? boardSpace(id) : undefined;
 }
 
 /**
- * Follow the board from `fromId` for `steps` steps (Star spots count), returning each one.
+ * Follow the board from `fromId` for `steps` steps, returning each one.
  * At a fork, take the way with fewer steps to `towardsId` (the active Star spot);
  * if both are equal, the first way in board.json.
  */
@@ -52,7 +52,6 @@ export const SPACE_COLOR: Record<SpaceType, string> = {
   vs:        '#c94dab',
   shop:      '#c47b3a',
   bowser:    '#9b4de0',
-  star:      '#d4a93e',
 };
 
 export const SPACE_LABEL: Record<SpaceType, string> = {
@@ -64,7 +63,6 @@ export const SPACE_LABEL: Record<SpaceType, string> = {
   vs:        'VS Battle',
   shop:      'Shop',
   bowser:    'Bowser',
-  star:      'Star spot',
 };
 
 export const SPACE_DESC: Record<SpaceType, string> = {
@@ -76,7 +74,6 @@ export const SPACE_DESC: Record<SpaceType, string> = {
   vs:        'Challenge another player in a 1v1.',
   shop:      'Spend coins on items.',
   bowser:    `Rounds 1–${CONFIG.bowserSleepRounds}: Bowser sleeps, −${CONFIG.bowserSleepCost} coins. From round ${CONFIG.bowserSleepRounds + 1}: spin the Bowser wheel.`,
-  star:      'Buy the Star if it is here.',
 };
 
 /** What a space does in this round (Bowser sleeps until round bowserSleepRounds, then the wheel spins). */

@@ -10,7 +10,6 @@ import type { GameState, Player } from '@/lib/game.types';
 import { newActionId } from '@/lib/actionId';
 import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
-import { starSpotOf } from '@/lib/board-utils';
 import { quizWinner } from '@/lib/reducer';
 import { PlayerAvatar } from '../PlayerAvatar';
 
@@ -747,7 +746,7 @@ function Dashboard({ state }: { state: GameState }) {
                 ))}
               </div>
               {/* Space */}
-              <div className="text-center font-bold">{p.space === null ? '—' : starSpotOf(p.space) !== null ? `⭐${starSpotOf(p.space)}` : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
+              <div className="text-center font-bold">{p.space === null ? '—' : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
             </div>
           ))}
         </div>
