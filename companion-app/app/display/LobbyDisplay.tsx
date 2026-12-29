@@ -42,9 +42,8 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           : <>Join on your phone: scan the code or open <span className="text-white">{site?.host}</span></>}
       </p>
 
-      {/* Cards in the middle; the QR code centred in the space to their right. */}
+      {/* Cards on the left; the QR code centred in the space to their right. */}
       <div className="flex-1 min-h-0 flex items-center">
-        <div className="flex-1 min-w-0" />
         <div className="grid grid-cols-5 gap-4 shrink-0">
           {GUESTS.map(g => {
             const p = byName.get(g);
@@ -66,7 +65,7 @@ export default function LobbyDisplay({ state }: { state: GameState }) {
           })}
         </div>
 
-        <div className="flex-1 min-w-[220px] flex justify-center pl-6">
+        <div className="flex-1 min-w-[220px] flex justify-center">
         {!everyone && site && (
           <div className="cc-card flex flex-col items-center gap-2 p-3" style={{ background: '#fbf1dc', color: '#1b2745' }}>
             <div className="font-black text-lg">Scan to join</div>
