@@ -503,7 +503,7 @@ function ResetButton({ busy, run }: { busy: boolean; run: (a: Record<string, unk
     <button
       disabled={busy}
       onClick={() => confirm(RESET_WARNING) && run({ type: 'resetGame' })}
-      className="px-5 py-2 rounded-full text-sm font-black disabled:opacity-40"
+      className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap disabled:opacity-40"
       style={{ border: '2px solid #e05252', color: '#e05252' }}
     >
       Reset game
@@ -553,8 +553,8 @@ function Lobby({ state }: { state: GameState }) {
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-2xl font-black">Host dashboard</h1>
           <div className="flex gap-2">
-            <a href="/display" target="_blank" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
-            <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
+            <a href="/display" target="_blank" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
+            <a href="/materials" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button
               disabled={busy}
@@ -651,21 +651,21 @@ function Dashboard({ state }: { state: GameState }) {
     <div className="min-h-screen p-6 flex gap-6" style={{ background: '#1b2745' }}>
       {/* Left — player table */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between mb-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
-            <h1 className="text-2xl font-black">Host dashboard</h1>
+            <h1 className="text-2xl font-black whitespace-nowrap">Host dashboard</h1>
             <p className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
               Round {state.round} of {CONFIG.rounds} · {state.turnOrder.length} players
             </p>
           </div>
-          <div className="flex gap-2">
-            <a href="/display" target="_blank" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
-            <a href="/materials" className="px-5 py-2 rounded-full text-sm font-black" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
+          <div className="flex flex-wrap gap-2">
+            <a href="/display" target="_blank" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
+            <a href="/materials" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
             <ResetButton busy={busy} run={run} />
             <button
               disabled={busy}
               onClick={() => run({ type: 'undo' })}
-              className="cc-btn-outline px-5 py-2 text-sm font-black flex items-center gap-1 disabled:opacity-40"
+              className="cc-btn-outline px-4 py-2 text-sm font-black whitespace-nowrap flex items-center gap-1 disabled:opacity-40"
             >
               ↺ Undo
             </button>
@@ -673,7 +673,7 @@ function Dashboard({ state }: { state: GameState }) {
               <button
                 disabled={busy}
                 onClick={() => run({ type: 'nextRound' })}
-                className="cc-btn px-5 py-2 text-sm font-black disabled:opacity-40"
+                className="cc-btn px-4 py-2 text-sm font-black whitespace-nowrap disabled:opacity-40"
               >
                 {lastRound ? 'Finish game' : 'Start next round'}
               </button>
@@ -693,8 +693,8 @@ function Dashboard({ state }: { state: GameState }) {
         )}
 
         {/* Table header */}
-        <div className="grid gap-2">
-          <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] text-xs font-black px-4 py-1"
+        <div className="grid gap-1.5">
+          <div className="grid grid-cols-[2fr_1fr_1fr_1fr_0.6fr] text-xs font-black px-3 py-0.5"
             style={{ color: 'rgba(255,255,255,0.4)' }}>
             <span>Player</span>
             <span className="text-center">Stars</span>
@@ -704,19 +704,20 @@ function Dashboard({ state }: { state: GameState }) {
           </div>
 
           {players.map(p => (
-            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-3"
+            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_0.6fr] items-center gap-2 px-3 py-1.5"
               style={p.left ? { opacity: 0.45 } : undefined}>
               <div className="flex items-center gap-2 min-w-0">
-                <Avatar player={p} size={32} />
-                <div className="min-w-0">
+                <Avatar player={p} size={28} />
+                {/* Name and "Went home" on one line keep the rows short */}
+                <div className="min-w-0 flex items-baseline gap-2">
                   <div className="font-bold truncate">{p.realName}</div>
                   {p.left ? (
-                    <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.6)' }}>🏠 Went home</div>
+                    <div className="text-xs font-bold shrink-0" style={{ color: 'rgba(255,255,255,0.6)' }}>🏠 Went home</div>
                   ) : state.phase !== 'finished' && (
                     <button disabled={busy}
                       onClick={() => confirm(`${p.realName} goes home? Their ${p.stars} ⭐, ${p.coins} coins and items stay as they are. They get no more turns or coins and nobody can pick them. They stay in the final ranking. Undo brings them back.`)
                         && run({ type: 'removePlayer', playerId: p.id })}
-                      className="text-xs font-bold underline disabled:opacity-40" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                      className="text-xs font-bold underline shrink-0 disabled:opacity-40" style={{ color: 'rgba(255,255,255,0.45)' }}>
                       Went home
                     </button>
                   )}
@@ -750,8 +751,8 @@ function Dashboard({ state }: { state: GameState }) {
         </div>
       </div>
 
-      {/* Right sidebar */}
-      <div className="w-64 shrink-0 flex flex-col gap-4">
+      {/* Right sidebar: wide, so the minigame payout lanes hold everyone without scrolling */}
+      <div className="shrink-0 flex flex-col gap-4" style={{ width: '40%', minWidth: '18rem', maxWidth: '42rem' }}>
         {state.phase === 'finished' && <BonusStarsPanel state={state} busy={busy} run={run} />}
 
         {/* Star location */}
