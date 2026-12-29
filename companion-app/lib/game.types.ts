@@ -95,6 +95,9 @@ export interface LogEntry {
   event?: string;
   bonusStar?: string;     // set on a bonus Star reveal (its Star name)
   bowser?: boolean;       // the result of a Bowser wheel spin (the TV spins the wheel first)
+  // A Bowser result (its name): everyone it is about gets a popup, even if nothing changed
+  // (playerId null = every player still in the game, e.g. Bowser Tax)
+  bowserHit?: string;
   winner?: boolean;       // the winner reveal
   // A Super Shield blocked an attack (Shell, Boo Bell, Warp Card, Reverse Mushroom): both players get a popup
   blocked?: ShieldBlock;
@@ -119,6 +122,7 @@ export interface PlayerChange {
   event?: string;         // the result of this player's Event space (its name)
   bonusStar?: string;     // won this bonus Star at the end of the game
   bowserSpin?: boolean;   // from a Bowser wheel spin: the phone waits until the TV wheel has stopped
+  bowserHit?: string;     // a Bowser result that is about this player (its name): always pops up
   starMovedTo?: 1 | 2 | 3 | 4; // the Star moved (shown to every player)
   blocked?: ShieldBlock;  // a Super Shield blocked an attack this player made or received
 }

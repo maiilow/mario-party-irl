@@ -1902,6 +1902,33 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     expect(a.current.bowserSpin).toBeUndefined();
   });
 
+  it('everyone a Bowser result is about gets a popup, even when nothing changed', () => {
+    const pops = (st: GameStore, id: string) => (st.current.changes ?? []).filter(c => c.id.startsWith(id));
+    // Bowser's Toll with 1 coin: halves to 0 lost, still a popup for the lander only
+    let s = withRound(patch(mk2(), 'p1', { space: 14, coins: 1 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0));
+    expect(pops(s, 'e1').map(c => [c.playerId, c.coins, c.bowserHit])).toEqual([['p1', 0, "Bowser's Toll"]]);
+    // Bowser Tax: a player with 0 coins still hears about it
+    s = withRound(patch(patch(mk2(), 'p1', { space: 14 }), 'p2', { coins: 0 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.35));
+    expect(pops(s, 'e1').map(c => c.playerId).sort()).toEqual(['p1', 'p2']);
+    expect(pops(s, 'e1').every(c => c.bowserHit === 'Bowser Tax' && c.bowserSpin)).toBe(true);
+    // Bowser Revolution with equal coins: nothing changes, both get a popup
+    s = withRound(patch(mk2(), 'p1', { space: 14 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.5));
+    expect(pops(s, 'e1').map(c => c.playerId).sort()).toEqual(['p1', 'p2']);
+    // Bowser's Challenge: the draw pops up for the lander; a loss at 0 coins too
+    s = withRound(patch(mk2(), 'p1', { space: 14, coins: 0 }), CONFIG.bowserSleepRounds + 1);
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 }, seq(0.65, 0));
+    expect(pops(s, 'e1').map(c => c.playerId)).toEqual(['p1']);
+    s = dispatch(s, { type: 'resolveBowserChallenge', id: 'r1', won: false });
+    expect(pops(s, 'r1').map(c => [c.playerId, c.coins, c.bowserHit])).toEqual([['p1', 0, "Bowser's Challenge"]]);
+    // Asleep with 0 coins
+    s = patch(mk2(), 'p1', { space: 14, coins: 0 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });
+    expect(pops(s, 'e1').map(c => [c.playerId, c.bowserHit])).toEqual([['p1', 'Bowser is asleep']]);
+  });
+
   it('the round where rules start announces them; the host or the first move closes it', () => {
     const into = (round: number) => dispatch(withPhase(withRound(mk2(), round - 1), 'minigame'), { type: 'nextRound', id: 'n' });
     const s = into(CONFIG.sameSpaceBattleFromRound);

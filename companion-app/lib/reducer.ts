@@ -380,7 +380,7 @@ function applyShopSpace(state: GameState, shopId: 1 | 2 | 3): GameState {
 function applyBowserSpace(state: GameState, playerId: string, rng: () => number): GameState {
   if (state.round <= CONFIG.bowserSleepRounds) {
     state = addCoins(state, playerId, -CONFIG.bowserSleepCost);
-    state = addLog(state, logEntry(playerId, `Bowser: asleep, −${CONFIG.bowserSleepCost} coins`, -CONFIG.bowserSleepCost));
+    state = addLog(state, { ...logEntry(playerId, `Bowser: asleep, −${CONFIG.bowserSleepCost} coins`, -CONFIG.bowserSleepCost), bowserHit: 'Bowser is asleep' });
     return state;
   }
 
@@ -390,7 +390,7 @@ function applyBowserSpace(state: GameState, playerId: string, rng: () => number)
   const before = state.log.length;
   state = applyBowserEvent(state, playerId, spin.id, rng);
   const added = state.log.length - before;
-  return added > 0 ? { ...state, log: [...state.log.slice(0, added).map(e => ({ ...e, bowser: true })), ...state.log.slice(added)] } : state;
+  return added > 0 ? { ...state, log: [...state.log.slice(0, added).map(e => ({ ...e, bowser: true, bowserHit: spin.name })), ...state.log.slice(added)] } : state;
 }
 
 function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEventId, rng: () => number): GameState {
@@ -1304,9 +1304,12 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       const delta = action.won ? CONFIG.bowserChallengePayout : -CONFIG.bowserChallengePayout;
       state = dequeueFirst(state);
       state = addCoins(state, pid, delta);
-      state = addLog(state, logEntry(pid, action.won
-        ? `Bowser's Challenge: won! +${CONFIG.bowserChallengePayout} coins`
-        : `Bowser's Challenge: lost! −${CONFIG.bowserChallengePayout} coins`, delta));
+      state = addLog(state, {
+        ...logEntry(pid, action.won
+          ? `Bowser's Challenge: won! +${CONFIG.bowserChallengePayout} coins`
+          : `Bowser's Challenge: lost! −${CONFIG.bowserChallengePayout} coins`, delta),
+        bowserHit: BOWSER_WHEEL.find(w => w.id === 'bowsersChallenge')!.name,
+      });
       return processQueue(state, rng);
     }
 
@@ -1479,7 +1482,9 @@ function stepChanges(
     const bonusStar = newLog.find(e => e.bonusStar)?.bonusStar;
     const bowserSpin = newLog.some(e => e.bowser);
     const blocked = newLog.find(e => e.blocked && (e.blocked.attackerId === p.id || e.blocked.targetId === p.id))?.blocked;
-    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event) continue;
+    // Bowser: everyone it is about hears about it, even when nothing changed (0 coins to halve, a Revolution that evens out…)
+    const bowserHit = newLog.find(e => e.bowserHit && (e.playerId === p.id || (e.playerId === null && !p.left)))?.bowserHit;
+    if (!coins && !stars && !itemsGained.length && !itemsLost.length && movedTo === undefined && !reversed && !event && !bowserHit) continue;
 
     const mine = newLog.filter(e => e.playerId === p.id);
     const general = newLog.filter(e => e.playerId === null);
@@ -1497,6 +1502,7 @@ function stepChanges(
       ...(mine.some(e => e.lucky) ? { lucky: true } : {}),
       ...(bowserSpin ? { bowserSpin } : {}),
       ...(blocked ? { blocked } : {}),
+      ...(bowserHit ? { bowserHit } : {}),
     });
   }
   return found;
