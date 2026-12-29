@@ -496,38 +496,59 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
   const hidden = state.phase === 'finished' && !state.winnerRevealedAt; // the TV reveals the end result
   return (
     <div className="mx-5 mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <div className="font-black">Scores</div>
-        <div className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>⭐ at Star spot {state.starSpot}</div>
-      </div>
+      <div className="text-xs font-bold text-right mb-2" style={{ color: 'rgba(255,255,255,0.5)' }}>⭐ at Star spot {state.starSpot}</div>
       {hidden ? (
         <p className="text-sm font-bold text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>Watch the screen for the bonus Stars!</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        // Two columns, so ten players fit on about one screen
+        <div className="grid grid-cols-2 gap-2">
           {ranked.map((p, i) => {
             const now = p.id === current;
             return (
-              <div key={p.id} className="cc-card flex items-center gap-3 px-3 py-2.5"
+              <div key={p.id} className="cc-card px-3 py-2.5 min-w-0"
                 style={{ background: p.id === playerId ? '#2d3f7a' : '#223060', outline: now ? '2px solid #d4a93e' : undefined, opacity: p.left ? 0.5 : 1 }}>
-                <span className="w-5 text-center font-black text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>{i + 1}</span>
-                <PlayerAvatar player={p} size={36} />
-                <div className="flex-1 min-w-0">
-                  <div className="font-black leading-tight truncate">{p.realName}{p.id === playerId ? ' (you)' : ''}{p.left ? ' 🏠' : ''}</div>
-                  <div className="text-xs font-bold truncate" style={{ color: now ? '#d4a93e' : 'rgba(255,255,255,0.5)' }}>
-                    {now ? '🎲 Their turn · ' : ''}📍 {p.space === null ? 'Start' : p.space}{p.reversed ? ' · ↩ backwards' : ''}
-                    {p.items.length > 0 && <> · {p.items.map((it, k) => <span key={k}>{ITEM_ICON[it]}</span>)}</>}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-black shrink-0" style={{ color: 'rgba(255,255,255,0.5)' }}>{i + 1}</span>
+                  <PlayerAvatar player={p} size={30} />
+                  <div className="min-w-0">
+                    <div className="font-black text-sm leading-tight truncate">{p.realName}{p.id === playerId ? ' (you)' : ''}{p.left ? ' 🏠' : ''}</div>
+                    {now && <div className="text-[11px] font-black leading-tight" style={{ color: '#d4a93e' }}>🎲 Their turn</div>}
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="font-black tabular-nums">⭐ {p.stars}</div>
-                  <div className="text-sm font-bold tabular-nums" style={{ color: '#d4a93e' }}>🪙 {p.coins}</div>
+                <div className="flex items-center gap-2.5 mt-1.5 text-sm font-black tabular-nums">
+                  <span>⭐ {p.stars}</span>
+                  <span style={{ color: '#d4a93e' }}>🪙 {p.coins}</span>
+                  <span className="font-bold" style={{ color: 'rgba(255,255,255,0.6)' }}>📍 {p.space === null ? 'Start' : p.space}</span>
                 </div>
+                {(p.items.length > 0 || p.reversed) && (
+                  <div className="text-xs mt-1 truncate" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                    {p.items.map((it, k) => <span key={k}>{ITEM_ICON[it]}</span>)}{p.reversed ? <span className="font-bold"> ↩ backwards</span> : null}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+/** The Scores tab: players or the game history, picked at the top. */
+function ScoresPage({ state, playerId, now }: { state: GameState; playerId: string; now: number }) {
+  const [view, setView] = useState<'players' | 'history'>('players');
+  return (
+    <>
+      <div className="mx-5 mb-3 flex p-1 rounded-full" style={{ background: '#1b2745' }}>
+        {([['players', '👥 Players'], ['history', '📜 Game history']] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setView(id)} className="flex-1 py-2 rounded-full text-sm font-black"
+            style={view === id ? { background: '#d4a93e', color: '#1b2745' } : { color: 'rgba(255,255,255,0.6)' }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === 'players' ? <ScoresTab state={state} playerId={playerId} /> : <GameLog state={state} playerId={playerId} now={now} />}
+    </>
   );
 }
 
@@ -540,10 +561,9 @@ function GameLog({ state, playerId, now }: { state: GameState; playerId: string;
   const log = state.log.filter(e => !spinning(e, now) && !QUIET.test(e.description)
     && !((e.bonusStar || e.winner) && !state.winnerRevealedAt));
   const groups = groupLog(log);
-  if (!groups.length) return null;
+  if (!groups.length) return <p className="mx-5 text-sm font-bold text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>Nothing has happened yet.</p>;
   return (
     <div className="mx-5 mb-6">
-      <div className="font-black mb-3">Game history</div>
       <div className="flex flex-col gap-2">
         {groups.slice(0, shown).map(g => {
           const p = g.playerId ? state.players[g.playerId] : null;
@@ -974,7 +994,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
 
       </>)}
 
-      {tab === 'scores' && <><ScoresTab state={state} playerId={playerId} /><GameLog state={state} playerId={playerId} now={now} /></>}
+      {tab === 'scores' && <ScoresPage state={state} playerId={playerId} now={now} />}
       {tab === 'board' && <BoardTab player={player} starSpot={state.starSpot} />}
 
       {/* Tabs, always at the bottom. A dot on "Me" when something waits for you there. */}
