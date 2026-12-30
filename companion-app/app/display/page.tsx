@@ -824,25 +824,29 @@ function Overview({ state }: { state: GameState }) {
 
           {/* Log */}
           {recentLog.length > 0 && (
-            // Fills the rest of the column; the oldest lines fade out at the bottom
-            <div className="cc-card p-5 flex-1 min-h-0 flex flex-col">
+            // Fills the rest of the column, one card per player in a row (like the phones'
+            // Game history); the oldest cards fade out at the bottom
+            <div className="flex-1 min-h-0 flex flex-col">
               <div className="font-black text-sm mb-3 text-white/60 uppercase tracking-wide">Just happened</div>
-              <div className="space-y-4 flex-1 min-h-0 overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent)' }}>
+              <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-hidden" style={{ maskImage: 'linear-gradient(to bottom, black 85%, transparent)' }}>
                 {recentGroups.map(g => {
                   const p = g.playerId ? state.players[g.playerId] : null;
                   return (
-                    <div key={g.entries[0].id} className="flex items-start gap-2">
-                      {p ? (
-                        <Avatar player={p} size={32} />
-                      ) : (
-                        <span className="w-8 h-8 rounded-full bg-white/10 shrink-0 flex items-center justify-center text-base">📣</span>
-                      )}
-                      <div className="min-w-0">
-                        {p && <div className="text-base font-black leading-snug" style={{ color: '#d4a93e' }}>{p.realName}</div>}
-                        {g.entries.slice().reverse().map(e => (
-                          <div key={e.id} className="text-base font-semibold text-white/85 leading-snug">{p ? groupedText(e) : e.description}</div>
-                        ))}
+                    <div key={g.entries[0].id} className="cc-card px-4 py-3 shrink-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        {p ? <Avatar player={p} size={28} /> : <span className="text-lg leading-none">📣</span>}
+                        <span className="text-sm font-black uppercase tracking-wide" style={{ color: '#d4a93e' }}>{p ? p.realName : 'Game'}</span>
                       </div>
+                      {g.entries.slice().reverse().map(e => (
+                        <div key={e.id} className="flex items-start justify-between gap-3 py-0.5">
+                          <span className="text-base font-semibold text-white/85 leading-snug">{p ? groupedText(e) : e.description}</span>
+                          {e.coinDelta !== undefined && e.coinDelta !== 0 && (
+                            <span className="text-base font-black shrink-0" style={{ color: e.coinDelta > 0 ? '#4ca85c' : '#e05252' }}>
+                              {e.coinDelta > 0 ? '+' : ''}{e.coinDelta}
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   );
                 })}

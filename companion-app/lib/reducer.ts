@@ -121,7 +121,12 @@ function setPlayer(state: GameState, player: Player): GameState {
 
 // What a fixed loss really cost a player who had fewer coins: "−5 coins", "−3 coins (all you had)", "no coins to lose"
 function lossText(lost: number, wanted: number): string {
-  return lost === 0 ? 'No Coins to Lose' : lost < wanted ? `−${lost} Coins (All You Had)` : `−${lost} Coins`;
+  return lost === 0 ? 'No Coins to Lose' : lost < wanted ? `−${coinCount(lost)} (All You Had)` : `−${coinCount(lost)}`;
+}
+
+/** "1 Coin", "5 Coins": an amount of coins for log lines. */
+function coinCount(n: number): string {
+  return `${n} ${n === 1 ? 'Coin' : 'Coins'}`;
 }
 
 /** "+3", "−2", "0": a change with its sign, for log lines. */
@@ -243,19 +248,19 @@ function payStake(state: GameState, winnerId: string, loserId: string, stake: nu
   state = addCoins(state, loserId, -actual);
   state = addCoins(state, winnerId, actual);
   // A battle result touches both players: the screen and the other phones pop it up
-  return addLog(state, { ...logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${actual} Coins`, actual), big: true });
+  return addLog(state, { ...logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${coinCount(actual)}`, actual), big: true });
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
 
 function applyCoinsSpace(state: GameState, playerId: string): GameState {
   state = addCoins(state, playerId, CONFIG.coinsGain);
-  return addLog(state, logEntry(playerId, `Blue Space: +${CONFIG.coinsGain} Coins`, CONFIG.coinsGain));
+  return addLog(state, logEntry(playerId, `Blue Space: +${coinCount(CONFIG.coinsGain)}`, CONFIG.coinsGain));
 }
 
 function applyLoseCoinsSpace(state: GameState, playerId: string): GameState {
   state = loseCoinsUnlucky(state, playerId, CONFIG.coinsLoss).state;
-  return addLog(state, logEntry(playerId, `Red Space: −${CONFIG.coinsLoss} Coins`, -CONFIG.coinsLoss));
+  return addLog(state, logEntry(playerId, `Red Space: −${coinCount(CONFIG.coinsLoss)}`, -CONFIG.coinsLoss));
 }
 
 function applyGiftSpace(state: GameState, playerId: string, rng: () => number): GameState {
@@ -276,7 +281,7 @@ function applyLuckySpace(state: GameState, playerId: string, rng: () => number):
 
   if (outcome.type === 'coins') {
     state = addCoins(state, playerId, outcome.amount);
-    return addLog(state, { ...logEntry(playerId, `Lucky Payout: +${outcome.amount} Coins`, outcome.amount), lucky: { coins: outcome.amount } });
+    return addLog(state, { ...logEntry(playerId, `Lucky Payout: +${coinCount(outcome.amount)}`, outcome.amount), lucky: { coins: outcome.amount } });
   }
 
   // item outcome
@@ -314,7 +319,7 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
   state = addCoins(state, playerId, gained);
   const names = payers.map(id => state.players[id].realName);
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return addLog(state, { ...logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${gained} Coins`, gained), big: true }); // others pay: the screen pops it up
+  return addLog(state, { ...logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${coinCount(gained)}`, gained), big: true }); // others pay: the screen pops it up
 }
 
 /** Yoshi's Egg, once the player taps it: draw what's inside. */
@@ -322,7 +327,7 @@ function crackEgg(state: GameState, playerId: string, rng: () => number): GameSt
   const outcome = weightedPick(YOSHI_EGG_OUTCOMES, rng);
   if (outcome.type === 'coins') {
     state = addCoins(state, playerId, CONFIG.yoshiEggCoins);
-    return addLog(state, logEntry(playerId, `Yoshi's Egg: +${CONFIG.yoshiEggCoins} Coins`, CONFIG.yoshiEggCoins));
+    return addLog(state, logEntry(playerId, `Yoshi's Egg: +${coinCount(CONFIG.yoshiEggCoins)}`, CONFIG.yoshiEggCoins));
   }
   if (outcome.type === 'item') return applyGiftSpace(state, playerId, rng);
   return addLog(state, logEntry(playerId, "Yoshi's Egg: Empty"));
@@ -426,7 +431,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const p = state.players[playerId];
       const lost = Math.floor(p.coins / 2);
       state = addCoins(state, playerId, -lost);
-      state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${lost} Coins`
+      state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${coinCount(lost)}`
         : p.coins === 0 ? "Bowser's Toll: No Coins to Lose" : "Bowser's Toll: Half of 1 Coin Rounds Down, Nothing Lost", -lost));
       return state;
     }
@@ -461,7 +466,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       for (const id of state.turnOrder) {
         state = setPlayer(state, { ...state.players[id], coins: share });
       }
-      state = addLog(state, logEntry(null, `Bowser Revolution: Everyone Now Has ${share} Coins`));
+      state = addLog(state, logEntry(null, `Bowser Revolution: Everyone Now Has ${coinCount(share)}`));
       return state;
     }
 
@@ -479,7 +484,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       state = addCoins(state, toId, given);
       const to = state.players[toId].realName;
       return addLog(state, logEntry(playerId, given > 0
-        ? `Bowser's Charity: ${state.players[playerId].realName} gives ${given} Coins${given < CONFIG.bowserCharityCoins ? ' (All They Had)' : ''} to ${to} (Last Place)`
+        ? `Bowser's Charity: ${state.players[playerId].realName} gives ${coinCount(given)}${given < CONFIG.bowserCharityCoins ? ' (All They Had)' : ''} to ${to} (Last Place)`
         : `Bowser's Charity: No Coins to Give to ${to} (Last Place)`, -given));
     }
 
@@ -586,7 +591,7 @@ function processQueue(state: GameState, rng: () => number): GameState {
       // Its own popup step, after the space's result
       state = { ...state, marks: [...(state.marks ?? []), { players: state.players, logLength: state.log.length, starSpot: state.starSpot }] };
       state = addCoins(state, playerId, CONFIG.landingCoins);
-      state = addLog(state, logEntry(playerId, `Space: +${CONFIG.landingCoins} Coins`, CONFIG.landingCoins));
+      state = addLog(state, logEntry(playerId, `Space: +${coinCount(CONFIG.landingCoins)}`, CONFIG.landingCoins));
     }
   }
 
@@ -818,7 +823,7 @@ function handleAnswerPending(
         // Star moves to a different spot after purchase
         const newSpot = pickOtherStarSpot(step.starSpot, rng);
         state = { ...state, starSpot: newSpot };
-        state = addLog(state, logEntry(playerId, `Star Bought: −${CONFIG.starPrice} Coins, Star Moves to Spot ${newSpot}`, -CONFIG.starPrice, 1));
+        state = addLog(state, logEntry(playerId, `Star Bought: −${coinCount(CONFIG.starPrice)}, Star Moves to Spot ${newSpot}`, -CONFIG.starPrice, 1));
       } else {
         state = addLog(state, logEntry(playerId, 'Star: Not Bought'));
       }
@@ -834,7 +839,7 @@ function handleAnswerPending(
         if (p.coins >= item.price && p.items.length < CONFIG.itemLimit && item.shops.includes(step.shopId)) {
           state = addCoins(state, playerId, -item.price);
           state = giveItem(state, playerId, ans.itemId);
-          state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: Bought ${item.name} (−${item.price} Coins)`, -item.price));
+          state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: Bought ${item.name} (−${coinCount(item.price)})`, -item.price));
         }
       } else {
         state = addLog(state, logEntry(playerId, `Shop ${step.shopId}: Bought Nothing`));
@@ -857,7 +862,7 @@ function handleAnswerPending(
       if (!Number.isInteger(stake) || stake < min || stake > max) return state;
       state = dequeueFirst(state);
 
-      state = addLog(state, logEntry(playerId, `VS Battle: ${attacker.realName} challenges ${defender.realName} for ${stake} Coins, ${defender.realName} picks the battle`));
+      state = addLog(state, logEntry(playerId, `VS Battle: ${attacker.realName} challenges ${defender.realName} for ${coinCount(stake)}, ${defender.realName} picks the battle`));
       state = prependQueue(state, {
         type: 'chooseVsBattle',
         attackerId: playerId,
@@ -956,7 +961,7 @@ function handleAnswerPending(
           const steal = Math.min(CONFIG.booBargainCoinMax, target.coins);
           state = addCoins(state, playerId, -CONFIG.booBargainCoinCost + steal);
           state = loseCoinsUnlucky(state, ans.targetId, steal).state;
-          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${steal} Coins from ${target.realName}`, steal - CONFIG.booBargainCoinCost), big: true });
+          state = addLog(state, { ...logEntry(playerId, `Boo's Bargain: ${p.realName} stole ${coinCount(steal)} from ${target.realName}`, steal - CONFIG.booBargainCoinCost), big: true });
         }
       } else if (ans.choice === 'stealStar' && ans.targetId) {
         const p = state.players[playerId];
@@ -1109,7 +1114,7 @@ function handleUseItem(
       const target = state.players[targetId];
       if (!target) return state;
       state = loseCoinsUnlucky(state, targetId, CONFIG.shellCost).state;
-      state = addLog(state, { ...logEntry(playerId, `Shell: ${p.realName} hit ${target.realName} (−${CONFIG.shellCost} Coins)`), big: true });
+      state = addLog(state, { ...logEntry(playerId, `Shell: ${p.realName} hit ${target.realName} (−${coinCount(CONFIG.shellCost)})`), big: true });
       return state;
     }
 
@@ -1139,7 +1144,7 @@ function handleUseItem(
       const steal = Math.min(CONFIG.booBellMax, target.coins);
       state = loseCoinsUnlucky(state, targetId, steal).state;
       state = addCoins(state, playerId, steal);
-      state = addLog(state, { ...logEntry(playerId, `Boo Bell: ${p.realName} stole ${steal} Coins from ${target.realName}`), big: true });
+      state = addLog(state, { ...logEntry(playerId, `Boo Bell: ${p.realName} stole ${coinCount(steal)} from ${target.realName}`), big: true });
       return state;
     }
 
@@ -1196,7 +1201,7 @@ function handlePayMinigame(
         ? { playerId: id, coins: catcherPay, place: `Catcher, Caught ${caught}`, order: 0 }
         : { playerId: id, coins: dodgerPay, place: 'Dodger', order: 1 });
     }
-    summary = `${game.name}: ${state.players[catcherId].realName} caught ${caught} (+${catcherPay} Coins), Everyone Else +${dodgerPay} Coins`;
+    summary = `${game.name}: ${state.players[catcherId].realName} caught ${caught} (+${coinCount(catcherPay)}), Everyone Else +${coinCount(dodgerPay)}`;
   } else {
     for (const { playerId, rank } of action.rankings) {
       if (!isActive(state, playerId)) continue;
@@ -1216,7 +1221,7 @@ function handlePayMinigame(
   const notes: Record<string, string> = {};
   for (const r of rows) {
     state = addCoins(state, r.playerId, r.coins);
-    notes[r.playerId] = `${game.name}: ${r.place}, +${r.coins} Coins`;
+    notes[r.playerId] = `${game.name}: ${r.place}, +${coinCount(r.coins)}`;
   }
   state = { ...state, minigameResult: { gameId: game.id, at: Date.now(), rows: rows.map(({ playerId, coins, place }) => ({ playerId, coins, place })) } };
   return addLog(state, { ...logEntry(null, summary), notes });
@@ -1277,7 +1282,7 @@ function applyAction(state: GameState, action: Action, rng: () => number): GameS
       }
       state = { ...state, turnOrder, turnIndex, phase, bonusSteps };
       state = setPlayer(state, { ...gone, left: true });
-      return addLog(state, logEntry(action.playerId, `Went Home: Keeps ${gone.stars} ⭐ and ${gone.coins} Coins`));
+      return addLog(state, logEntry(action.playerId, `Went Home: Keeps ${gone.stars} ⭐ and ${coinCount(gone.coins)}`));
     }
 
     case 'resetGame': {
