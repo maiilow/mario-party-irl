@@ -680,8 +680,8 @@ function Dashboard({ state }: { state: GameState }) {
         </div>
       </div>
     <div className="flex gap-6">
-      {/* Left — player table: not too wide, with tall rows; the right column gets the rest */}
-      <div className="shrink-0 min-w-0" style={{ width: 'min(44rem, 50%)' }}>
+      {/* Left — player table: 60% of the width, with tall rows; the right column gets the other 40% */}
+      <div className="shrink-0 min-w-0" style={{ width: 'calc((100% - 1.5rem) * 0.6)' }}>
 
         {state.phase === 'minigame' && (
           <div className="cc-card p-4 mb-4 font-bold" style={{ outline: '2px solid #d4a93e' }}>
