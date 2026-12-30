@@ -117,6 +117,32 @@ function PlayerRow({ player, rank, glow, crowned, hideItems, current, big }: { p
 function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current, big }: {
   player: Player; rank: number; glow?: boolean; crowned?: boolean; badges?: string[]; hideItems?: boolean; current?: boolean; big?: boolean;
 }) {
+  // While playing (big): photo beside the name and character, so the top three take less height
+  if (big && !crowned) return (
+    <div className={`cc-card h-full flex flex-col justify-center gap-2 px-5 py-4 relative ${glow ? 'cc-glow' : ''}`} data-player={player.id}
+      style={{ ...goneStyle(player), ...(current ? CURRENT : {}), background: '#2d3f7a' }}>
+      <span className="absolute top-2 right-3 font-black text-white/20 text-4xl">{rank}</span>
+      <div className="flex items-center gap-4 min-w-0">
+        <Avatar player={player} size={64} />
+        <div className="min-w-0">
+          {current && <div className="text-sm font-black leading-tight" style={{ color: '#d4a93e' }}>🎲 rolling</div>}
+          <div className="font-black text-2xl leading-tight truncate pr-8">{player.realName}</div>
+          {/* items beside the character, so the numbers below always fit on one line */}
+          <div className="flex flex-wrap items-center gap-x-2 min-w-0">
+            <span className="text-white/50 font-bold text-base whitespace-nowrap">{player.character}{player.left && <WentHome />}</span>
+            {!hideItems && <span className="shrink-0"><ItemIcons player={player} big /></span>}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-x-6 whitespace-nowrap">
+        <StatBadge icon="⭐" value={player.stars} starFor={player.id} big />
+        <StatBadge icon="🪙" value={player.coins} big />
+        {!hideItems && <SpaceBadge player={player} big />}
+      </div>
+      {badges && badges.length > 0 && <BonusBadges names={badges} />}
+    </div>
+  );
+
   return (
     <div className={`cc-card h-full flex flex-col items-center ${big ? 'gap-1.5 p-4' : 'gap-1.5 p-3'} relative ${glow || crowned ? 'cc-glow' : ''}`} data-player={player.id}
       // grows from its top edge, so it keeps its gap below the banner
