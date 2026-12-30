@@ -650,9 +650,9 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
-  it('the challenge is big: the screen announces the battle', () => {
+  it('the challenge is not big: the screen shows its challenge banner instead of a popup', () => {
     const line = challenged().current.log.find(e => e.description.startsWith('VS Battle:'))!;
-    expect(line.big).toBe(true);
+    expect(line.big).toBeFalsy();
   });
 
   it('cannot challenge yourself', () => {

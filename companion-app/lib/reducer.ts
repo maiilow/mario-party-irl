@@ -862,7 +862,7 @@ function handleAnswerPending(
       if (!Number.isInteger(stake) || stake < min || stake > max) return state;
       state = dequeueFirst(state);
 
-      state = addLog(state, { ...logEntry(playerId, `VS Battle: ${attacker.realName} challenges ${defender.realName} for ${coinCount(stake)}, ${defender.realName} picks the battle`), big: true }); // the screen announces it
+      state = addLog(state, logEntry(playerId, `VS Battle: ${attacker.realName} challenges ${defender.realName} for ${coinCount(stake)}, ${defender.realName} picks the battle`)); // not big: the screen shows its challenge banner instead
       state = prependQueue(state, {
         type: 'chooseVsBattle',
         attackerId: playerId,
