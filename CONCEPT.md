@@ -620,7 +620,8 @@ Eighth session, later part (30 Dec evening), all committed, pushed and live. **S
 - **Host:** 60 / 40 players / minigame; lobby buttons "🧪 Fill with test players" and "🧪 Use test quiz photos in this game".
 - **Log wording:** "Label: Result" in Title Case, "Space: +3 Coins", "1 Coin". 12 minigames (Cup blow, Memory picture, Song quiz removed).
 - **Test quiz photo:** one row (sender "Test", Kevin, cropped from his guest photo). It is tied to game `e2928e5e…`, **not** to the current test game `a1927022…` (Joe and Kevin, round 4): a quiz battle there would draw a real guest photo. Press "Use test quiz photos" in the lobby of the next test game first.
-- 245 tests pass. **Waiting on the user:** character photos; any retest findings. The party is on 31 Dec.
+- **Character pictures (30 Dec, late):** in `public/characters/` (made from `assets/characters-src/` by `scripts/character-images.mjs`), `image` in `CHARACTERS`. Shown in the join grid and as a corner badge on guest photos of 40 px and up (`app/PlayerAvatar.tsx`).
+- 245 tests pass. **Waiting on the user:** any retest findings. The party is on 31 Dec.
 
 Eighth session (30 Dec), all committed and pushed. Earlier part: The user's 29 Dec evening test with test players gave a list of feedback; all of it was built except character pictures:
 - **Rules:** Star spots are not steps, no ⭐ key (§5); Bowser's Challenge replaced by Bowser's Charity (10 coins to last of the others) and Coin Swap (§9); Cup crush pays the top two +10, rest +3; Don't get caught 0 / 9 (§10); 3 of the 5 bonus Stars drawn at random at the end, secret until then (§11); quiz battles with Ready + 3 s countdown, everyone guesses for 60 s, faster right answer wins, reveal of who guessed whom (§8).
