@@ -93,22 +93,28 @@ const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e' };
 function PlayerRow({ player, rank, glow, crowned, hideItems, current, big }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean; big?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center ${big ? 'gap-3 px-4 py-2.5' : 'gap-3 px-4 py-2'} ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
+    <div className={`cc-card flex items-center ${big ? 'gap-4 px-5 py-2.5' : 'gap-3 px-4 py-2'} ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
       <span className={`w-6 text-center font-black text-white/50 ${big ? 'text-lg' : 'text-sm'}`}>{rank}</span>
-      <Crowned player={player} size={big ? 48 : 36} crowned={crowned} />
+      <Crowned player={player} size={big ? 64 : 36} crowned={crowned} />
       <div className="flex-1 min-w-0">
-        <div className={`font-bold truncate leading-tight ${big ? 'text-xl' : ''}`}>
+        <div className={`truncate leading-tight ${big ? 'text-2xl font-black' : 'font-bold'}`}>
           {player.realName}
-          <span className={`ml-2 font-bold text-white/50 ${big ? 'text-sm' : 'text-xs'}`}>{player.character}</span>
+          <span className={`ml-2 font-bold text-white/50 ${big ? 'text-base' : 'text-xs'}`}>{player.character}</span>
           {player.left && <WentHome />}
-          {current && <span className="ml-2 text-xs font-black" style={{ color: '#d4a93e' }}>🎲 rolling</span>}
+          {current && <span className={`ml-2 font-black ${big ? 'text-sm' : 'text-xs'}`} style={{ color: '#d4a93e' }}>🎲 rolling</span>}
         </div>
-        <div className={`flex flex-wrap items-center ${big ? 'gap-x-4 mt-0.5' : 'gap-x-3 mt-0.5'} text-sm font-bold text-white/80`}>
+        <div className={`flex flex-wrap items-center ${big ? 'gap-x-5 mt-1' : 'gap-x-3 mt-0.5'} text-sm font-bold text-white/80`}>
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} big={big} />
           <StatBadge icon="🪙" value={player.coins} big={big} />
           {!hideItems && <SpaceBadge player={player} big={big} />}
-          {!hideItems && <ItemIcons player={player} big={big} />}
+          {!hideItems && !big && <ItemIcons player={player} />}
         </div>
+        {/* While playing: the items get a line of their own, with their names */}
+        {!hideItems && big && (
+          <div className="text-sm font-bold truncate mt-1 leading-snug" style={{ color: player.items.length ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.3)' }}>
+            {player.items.length ? player.items.map((i, k) => <span key={k}>{k > 0 && ' · '}{ITEM_ICON[i]} {ITEMS[i].name}</span>) : 'No items'}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -841,7 +847,7 @@ function Overview({ state }: { state: GameState }) {
                   <div className="font-black text-xl leading-tight truncate">{currentPlayer.realName} is rolling</div>
                   {nextIds.length > 0 && (
                     <div className="text-sm text-white/50 font-bold mt-0.5 truncate">
-                      Then {nextIds.map(id => state.players[id]?.realName).filter(Boolean).join(' and ')}
+                      {nextIds.map(id => `→ ${state.players[id]?.realName ?? ''}`).join(' ')}
                     </div>
                   )}
                 </div>
