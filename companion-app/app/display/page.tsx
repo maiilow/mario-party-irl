@@ -71,6 +71,18 @@ function ItemIcons({ player, big }: { player: Player; big?: boolean }) {
   );
 }
 
+/** The items with their names on a line of their own ("No items" in faint grey, three items as icons only), so all cards match. */
+function ItemLine({ player, className = '' }: { player: Player; className?: string }) {
+  return (
+    <div className={`text-sm font-bold truncate leading-snug ${className}`} style={{ color: player.items.length ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.3)' }}>
+      {player.items.length === 0 ? 'No items'
+        // three names don't fit on one line: then the icons alone
+        : player.items.length > 2 ? <span className="inline-flex gap-2">{player.items.map((i, k) => <span key={k} title={ITEMS[i].name}>{ITEM_ICON[i]}</span>)}</span>
+        : player.items.map((i, k) => <span key={k}>{k > 0 && ' · '}{ITEM_ICON[i]} {ITEMS[i].name}</span>)}
+    </div>
+  );
+}
+
 /** Where the player's token stands. */
 function SpaceBadge({ player, big }: { player: Player; big?: boolean }) {
   const at = player.space === null ? 'Start' : String(player.space);
@@ -93,28 +105,24 @@ const CURRENT: React.CSSProperties = { outline: '3px solid #d4a93e' };
 function PlayerRow({ player, rank, glow, crowned, hideItems, current, big }: { player: Player; rank: number; glow?: boolean; crowned?: boolean; hideItems?: boolean; current?: boolean; big?: boolean }) {
   // Two lines: the name gets the full width, Stars, coins and items go below it
   return (
-    <div className={`cc-card flex items-center ${big ? 'gap-4 px-5 py-2.5' : 'gap-3 px-4 py-2'} ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
+    <div className={`cc-card flex items-center ${big ? 'gap-3 px-4 py-2.5' : 'gap-3 px-4 py-2'} ${glow ? 'cc-glow' : ''}`} data-player={player.id} style={{ ...goneStyle(player, crowned), ...(current ? { ...CURRENT, background: '#2d3f7a' } : {}) }}>
       <span className={`w-6 text-center font-black text-white/50 ${big ? 'text-lg' : 'text-sm'}`}>{rank}</span>
-      <Crowned player={player} size={big ? 64 : 36} crowned={crowned} />
+      <Crowned player={player} size={big ? 52 : 36} crowned={crowned} />
       <div className="flex-1 min-w-0">
-        <div className={`truncate leading-tight ${big ? 'text-2xl font-black' : 'font-bold'}`}>
+        <div className={`truncate leading-tight ${big ? 'text-xl font-black' : 'font-bold'}`}>
           {player.realName}
-          <span className={`ml-2 font-bold text-white/50 ${big ? 'text-base' : 'text-xs'}`}>{player.character}</span>
+          <span className={`ml-2 font-bold text-white/50 ${big ? 'text-sm' : 'text-xs'}`}>{player.character}</span>
           {player.left && <WentHome />}
           {current && <span className={`ml-2 font-black ${big ? 'text-sm' : 'text-xs'}`} style={{ color: '#d4a93e' }}>🎲 rolling</span>}
         </div>
-        <div className={`flex flex-wrap items-center ${big ? 'gap-x-5 mt-1' : 'gap-x-3 mt-0.5'} text-sm font-bold text-white/80`}>
+        <div className={`flex flex-wrap items-center ${big ? 'gap-x-5 mt-0.5' : 'gap-x-3 mt-0.5'} text-sm font-bold text-white/80`}>
           <StatBadge icon="⭐" value={player.stars} starFor={player.id} big={big} />
           <StatBadge icon="🪙" value={player.coins} big={big} />
           {!hideItems && <SpaceBadge player={player} big={big} />}
           {!hideItems && !big && <ItemIcons player={player} />}
         </div>
         {/* While playing: the items get a line of their own, with their names */}
-        {!hideItems && big && (
-          <div className="text-sm font-bold truncate mt-1 leading-snug" style={{ color: player.items.length ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.3)' }}>
-            {player.items.length ? player.items.map((i, k) => <span key={k}>{k > 0 && ' · '}{ITEM_ICON[i]} {ITEMS[i].name}</span>) : 'No items'}
-          </div>
-        )}
+        {!hideItems && big && <ItemLine player={player} className="mt-1" />}
       </div>
     </div>
   );
@@ -133,11 +141,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current,
         <div className="min-w-0">
           {current && <div className="text-sm font-black leading-tight" style={{ color: '#d4a93e' }}>🎲 rolling</div>}
           <div className="font-black text-2xl leading-tight truncate pr-8">{player.realName}</div>
-          {/* items beside the character, so the numbers below always fit on one line */}
-          <div className="flex flex-wrap items-center gap-x-2 min-w-0">
-            <span className="text-white/50 font-bold text-base whitespace-nowrap">{player.character}{player.left && <WentHome />}</span>
-            {!hideItems && <span className="shrink-0"><ItemIcons player={player} big /></span>}
-          </div>
+          <div className="text-white/50 font-bold text-base truncate">{player.character}{player.left && <WentHome />}</div>
         </div>
       </div>
       <div className="flex items-center gap-x-6 whitespace-nowrap">
@@ -145,6 +149,7 @@ function FeaturedCard({ player, rank, glow, crowned, badges, hideItems, current,
         <StatBadge icon="🪙" value={player.coins} big />
         {!hideItems && <SpaceBadge player={player} big />}
       </div>
+      {!hideItems && <ItemLine player={player} className="-mt-1" />}
       {badges && badges.length > 0 && <BonusBadges names={badges} />}
     </div>
   );
