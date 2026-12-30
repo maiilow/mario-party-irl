@@ -313,7 +313,7 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
   state = addCoins(state, playerId, gained);
   const names = payers.map(id => state.players[id].realName);
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return addLog(state, logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${gained} Coins`, gained));
+  return addLog(state, { ...logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${gained} Coins`, gained), big: true }); // others pay: the screen pops it up
 }
 
 /** Yoshi's Egg, once the player taps it: draw what's inside. */

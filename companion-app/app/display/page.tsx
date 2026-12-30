@@ -476,8 +476,8 @@ function ChallengeBanner({ state }: { state: GameState }) {
   );
 }
 
-// Attacks and steals (log lines marked big) show this long, in the middle of the screen
-const BIG_EVENT_MS = 7000;
+// Attacks, steals and events where others pay (log lines marked big) show this long, in the middle of the screen
+const BIG_EVENT_MS = 5000;
 
 function BigEventOverlay({ state }: { state: GameState }) {
   const now = useNow(true, 500);

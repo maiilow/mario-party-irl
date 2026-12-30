@@ -627,6 +627,7 @@ describe('event space', () => {
     expect(paid).toHaveLength(2);
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
     expect(s.current.log[1].description).toMatch(/Shooting Star: .* pay 1 Coin Each, \+2 Coins/);
+    expect(s.current.log[1].big).toBe(true); // others paid: the screen and the other phones pop it up
   });
 });
 
