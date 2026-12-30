@@ -9,5 +9,4 @@ Read `CONCEPT.md` before writing any code. Look at the pictures in `design/` bef
 - Build in the phases listed in `CONCEPT.md`. After each phase, run the tests, say how to try it, and stop.
 - Rules marked OPEN are not decided. Use the default, keep it in the config, and do not invent further rules.
 - The companion app lives in `companion-app/`. All commands run from there.
-- Do not use Nintendo artwork, music, or logos. Character names are used as identifiers only.
 - After each meaningful change, commit and push to the remote.

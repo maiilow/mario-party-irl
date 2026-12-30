@@ -626,7 +626,7 @@ Eighth session (30 Dec), all committed and pushed. Earlier part: The user's 29 D
 - **Rules:** Star spots are not steps, no ⭐ key (§5); Bowser's Challenge replaced by Bowser's Charity (10 coins to last of the others) and Coin Swap (§9); Cup crush pays the top two +10, rest +3; Don't get caught 0 / 9 (§10); 3 of the 5 bonus Stars drawn at random at the end, secret until then (§11); quiz battles with Ready + 3 s countdown, everyone guesses for 60 s, faster right answer wins, reveal of who guessed whom (§8).
 - **Players:** Undo my turn and Fix my space (§4); Scores tab; history grouped by turn with landing lines and Show more; real names in the log; toasts for other players' news, popups for big events; challenge alert with vibration; Deathroll spectators; Bowser wheel on the lander's phone; full item descriptions in shops (§3).
 - **TV:** current player's card highlighted ("🎲 rolling"); quiz overlay (ready, countdown, who guessed, reveal); Deathroll overlay; challenge banner; big-event overlay (10 s, changed 30 Dec); minigame results (15 s). **Host:** Draw another game; quiz status per player.
-- **Waiting on the user:** character pictures (the user will supply photos; no Nintendo art). "No popup for their event" was seen once in the test; the user will report if it happens again.
+- **Waiting on the user:** character pictures (the user will supply photos). "No popup for their event" was seen once in the test; the user will report if it happens again.
 - 244 tests pass. The test game is back to the finished 29 Dec game (round 8); it predates the random bonus Stars, so it shows all five. Never play quiz battles in it: no test submissions are left, so it would draw a real one.
 - **Next:** ask the user what the retest found. The party is on 31 Dec.
 
