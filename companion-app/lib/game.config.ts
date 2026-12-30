@@ -37,19 +37,26 @@ export const CONFIG = {
 } as const;
 
 export const CHARACTERS = [
-  { id: 'mario',       name: 'Mario',        color: '#E63946' },
-  { id: 'luigi',       name: 'Luigi',        color: '#2E9E4F' },
-  { id: 'yoshi',       name: 'Yoshi',        color: '#90D26D' },
-  { id: 'toad',        name: 'Toad',         color: '#FAFAFA' },
-  { id: 'toadette',    name: 'Toadette',     color: '#E0457B' },
-  { id: 'kirby',       name: 'Kirby',        color: '#F7A8C8' },
-  { id: 'koopa',       name: 'Koopa',        color: '#F4D03F' },
-  { id: 'goomba',      name: 'Goomba',       color: '#8B5A2B' },
-  { id: 'shyguy',      name: 'Shy Guy',      color: '#9D0208' },
-  { id: 'bobomb',      name: 'Bob-Omb',      color: '#5C677D' },
+  { id: 'mario',       name: 'Mario',        color: '#E63946', image: '/characters/mario.png' },
+  { id: 'luigi',       name: 'Luigi',        color: '#2E9E4F', image: '/characters/luigi.png' },
+  { id: 'yoshi',       name: 'Yoshi',        color: '#90D26D', image: '/characters/yoshi.png' },
+  { id: 'toad',        name: 'Toad',         color: '#FAFAFA', image: '/characters/toad.png' },
+  { id: 'toadette',    name: 'Toadette',     color: '#E0457B', image: '/characters/toadette.png' },
+  { id: 'kirby',       name: 'Kirby',        color: '#F7A8C8', image: '/characters/kirby.png' },
+  { id: 'koopa',       name: 'Koopa',        color: '#F4D03F', image: '/characters/koopa.png' },
+  { id: 'goomba',      name: 'Goomba',       color: '#8B5A2B', image: '/characters/goomba.png' },
+  { id: 'shyguy',      name: 'Shy Guy',      color: '#9D0208', image: '/characters/shyguy.png' },
+  { id: 'bobomb',      name: 'Bob-Omb',      color: '#5C677D', image: '/characters/bobomb.png' },
 ] as const;
 
 export type CharacterId = typeof CHARACTERS[number]['id'];
+
+// The character's picture (public/characters/, made by scripts/character-images.mjs),
+// looked up by id or by name. Shown in the join grid and as a badge on player photos.
+export function characterImage(idOrName: string): string | null {
+  const c = CHARACTERS.find(c => c.id === idOrName || c.name === idOrName);
+  return c?.image ?? null;
+}
 
 interface ItemDef {
   name: string;

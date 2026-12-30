@@ -1,9 +1,7 @@
-# Character photos
+# Character pictures
 
-Put one photo per character here, named after the character id:
-
-mario.jpg, luigi.jpg, yoshi.jpg, toad.jpg, toadette.jpg,
-kirby.jpg, koopa.jpg, goomba.jpg, shyguy.jpg, bobomb.jpg
-
-Any size or format (jpg, png, webp) is fine; they get cropped to squares
-before they are wired into the app.
+Made by `node scripts/character-images.mjs` from the originals in
+`assets/characters-src/` (trimmed, centred in a 256 px transparent square).
+One file per character id: mario, luigi, yoshi, toad, toadette, kirby,
+koopa, goomba, shyguy, bobomb. Paths are set in `CHARACTERS` in
+`lib/game.config.ts`.

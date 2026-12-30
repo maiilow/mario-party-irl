@@ -167,7 +167,7 @@ export default function JoinScreen({ state }: { state: GameState }) {
                     }}
                   >
                     <div style={{ opacity: holder ? 0.45 : 1 }}>
-                      <Avatar character={c.name} color={c.color} size={40} />
+                      <Avatar character={c.name} color={c.color} size={56} />
                     </div>
                     <div className="min-w-0">
                       <div className="font-black leading-tight truncate" style={{ opacity: holder ? 0.45 : 1 }}>{c.name}</div>
