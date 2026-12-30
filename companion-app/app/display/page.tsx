@@ -77,7 +77,7 @@ function ItemLine({ player, className = '' }: { player: Player; className?: stri
     <div className={`text-sm font-bold truncate leading-snug ${className}`} style={{ color: player.items.length ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.3)' }}>
       {player.items.length === 0 ? 'No items'
         // three names don't fit on one line: then the icons alone
-        : player.items.length > 2 ? <span className="inline-flex gap-2">{player.items.map((i, k) => <span key={k} title={ITEMS[i].name}>{ITEM_ICON[i]}</span>)}</span>
+        : player.items.length > 2 ? <span className="inline-flex items-center gap-2">Items:{player.items.map((i, k) => <span key={k} title={ITEMS[i].name}>{ITEM_ICON[i]}</span>)}</span>
         : player.items.map((i, k) => <span key={k}>{k > 0 && ' · '}{ITEM_ICON[i]} {ITEMS[i].name}</span>)}
     </div>
   );
