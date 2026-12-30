@@ -212,14 +212,11 @@ export const MINIGAMES = [
   { id: 'cupHead',         name: 'Cup head battle',                 format: 'Solo, last one standing',    payout: 'ranked',     howItWorks: "Everyone balances a cup on their head and tries to knock off the others'", materials: [{ item: 'Plastic cups', amount: '1 per player (10)' }], tasks: [] },
   { id: 'candlePlate',     name: 'Candle and plate',                format: '5 pairs'                   , payout: 'ranked',     howItWorks: 'One holds a candle, the other blows it out with a paper plate held in the mouth', materials: [{ item: 'Candles', amount: '1 per pair (5) + spares' }, { item: 'Lighter', amount: '1' }, { item: 'Paper plates', amount: '1 per pair (5) + spares' }], tasks: [] },
   { id: 'bottleReach',     name: 'Bottle reach',                    format: '5 pairs',                    payout: 'ranked',     howItWorks: 'One player places a bottle as far away as possible while their partner holds them', materials: [{ item: 'Bottles', amount: '1 per pair (5)' }, { item: 'Tape', amount: '1 roll, for the start line' }], tasks: [] },
-  { id: 'cupBlow',         name: 'Cup blow',                        format: '2 teams',                    payout: 'twoTeam',    howItWorks: "Blow a cup across the table to the other team's side", materials: [{ item: 'Table', amount: '1' }, { item: 'Plastic cups', amount: '2 (1 + a spare)' }], tasks: [] },
   { id: 'puzzleRelay',     name: 'Puzzle relay',                    format: '2 teams',                    payout: 'twoTeam',    howItWorks: 'Teammates take turns making one move each; fastest team wins', materials: [{ item: 'Jigsaw puzzle', amount: '2 copies of the same puzzle' }], tasks: [] },
   { id: 'diceGame',        name: 'Dice game',                       format: 'Solo',                       payout: 'ranked',     howItWorks: 'Write down the numbers 1–100; you can write until the other person throws a pair', materials: [{ item: 'Dice', amount: '2' }, { item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: [] },
   { id: 'dontGetCaught',   name: "Don't get caught in the picture", format: '1 vs 9',                     payout: 'catcher',    howItWorks: 'One blindfolded person tries to catch as many people as possible on camera; the others dodge', materials: [{ item: 'Phone with camera', amount: '1' }, { item: 'Blindfold', amount: '1' }], tasks: [] },
   { id: 'stadtLandFluss',  name: 'Stadt Land Fluss',                format: 'Solo',                       payout: 'ranked',     howItWorks: 'The app draws a starting letter for each of 3 rounds; write one word per category starting with it', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: [] },
-  { id: 'memoryPicture',   name: 'Memory picture challenge',        format: 'Solo',                       payout: 'ranked',     howItWorks: '12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing', materials: [{ item: 'Paper', amount: '1 sheet per player (10)' }, { item: 'Pens', amount: '1 per player (10)' }], tasks: ['Write the list of 12 objects, numbered 1–12'] },
   { id: 'dodelido',        name: 'Dodelido',                        format: 'Solo',                       payout: 'ranked',     howItWorks: '', materials: [{ item: 'Dodelido card game', amount: '1' }], tasks: [] },
-  { id: 'songQuiz',        name: '0.1 second song quiz',            format: 'Solo',                       payout: 'ranked',     howItWorks: 'Played on musicquizly.com: 10 songs, each for 0.1 seconds; guess the title and artist. Most right answers wins; ties go to whoever was fastest', materials: [{ item: 'Speaker or TV with sound', amount: '1' }], tasks: [] },
 ] as const satisfies ReadonlyArray<{ id: string; name: string; format: string; payout: MinigamePayoutType; howItWorks: string; materials: readonly Material[]; tasks: readonly string[] }>;
 
 export type MinigameId = typeof MINIGAMES[number]['id'];
@@ -238,7 +235,6 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export type TeamSpec = { count: number } | { size: number } | { catcher: true };
 export const MINIGAME_TEAMS: Partial<Record<MinigameId, TeamSpec>> = {
   cupFlip: { count: 2 },
-  cupBlow: { count: 2 },
   puzzleRelay: { count: 2 },
   candlePlate: { size: 2 },
   bottleReach: { size: 2 },

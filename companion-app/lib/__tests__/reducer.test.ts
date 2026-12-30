@@ -1215,7 +1215,7 @@ describe('payMinigame', () => {
   it('two teams: winners and losers', () => {
     let s = withPhase(mk2(), 'minigame');
     s = dispatch(s, {
-      type: 'payMinigame', id: 'mg1', gameId: 'cupBlow',
+      type: 'payMinigame', id: 'mg1', gameId: 'cupFlip',
       rankings: [{ playerId: 'p1', rank: 1 }, { playerId: 'p2', rank: 2 }],
     });
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + TWO_TEAM_PAYOUTS.winner);

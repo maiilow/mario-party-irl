@@ -332,7 +332,7 @@ From round 5, every landing spins the Bowser wheel. **On the TV (added 27 Dec):*
 
 ## 10. Minigames
 
-15 games, picked at random by the app each round with no repeats (7 games stay unplayed across 8 rounds). The 1 vs 1 battles in §8 are not part of this list.
+12 games, picked at random by the app each round with no repeats (4 games stay unplayed across 8 rounds). Cup blow, Memory picture challenge and 0.1 second song quiz were taken out on 30 Dec. The 1 vs 1 battles in §8 are not part of this list.
 
 ### Payout types
 
@@ -357,16 +357,13 @@ What each game needs, with amounts for 10 players, is in `materials` and `tasks`
 | Cup head battle | Solo, last one standing | Everyone balances a cup on their head and tries to knock off the others' | Plastic cups | Ranked |
 | Candle and plate | 5 pairs | One holds a candle, the other blows it out with a paper plate held in the mouth | Candles, lighter, paper plates | Ranked |
 | Bottle reach | 5 pairs | One player places a bottle as far away as possible while their partner holds them | 1 bottle per pair (5), tape for the start line | Ranked |
-| Cup blow | 2 teams | Blow a cup across the table to the other team's side | Table, plastic cups | Two teams |
 | Puzzle relay | 2 teams | Teammates take turns making one move each; fastest team wins | 2 copies of the same puzzle | Two teams |
 | Dice game | Solo | Write down the numbers 1–100; you can write until the other person throws a pair | 2 dice, paper, pens | Ranked |
 | Don't get caught in the picture | 1 vs 9 | One blindfolded person tries to catch as many people as possible on camera; the others dodge | A phone camera, blindfold | Catcher |
 | Stadt Land Fluss | Solo | 3 rounds. Categories Stadt, Land, Beruf, Marke / Laden, Celebrity, Ausrede fürs Zuspätkommen. The host taps "Letter for round N" and the app draws the starting letter (A–Z, never twice in one game, logged, undoable); the TV shows the categories and letters | Paper, pens | Ranked |
-| Memory picture challenge | Solo | 12 objects are read out and players sketch them; then random numbers are read out and players name the matching drawing | Paper, pens | Ranked |
 | Dodelido | Solo | — | Dodelido card game | Ranked |
-| 0.1 second song quiz | Solo | Played on musicquizly.com: 10 songs, each for 0.1 seconds; guess the title and artist. Most right answers wins; ties go to whoever was fastest | Speaker or TV with sound | Ranked |
 
-**Teams (added 27 Dec):** when the host draws a team game, the app draws random teams from the players still in the game (`MINIGAME_TEAMS` in the config; logged, undoable). Cup flip, Cup blow and Puzzle relay: 2 teams, sizes differ by at most 1. Candle and plate and Bottle reach: pairs. Don't get caught in the picture: one random catcher against everyone else (the catcher starts in the Catcher zone of the payout panel; "🔀 New catcher" draws again). **OPEN:** with an odd number of players for pairs, one pair becomes a team of 3 (default). The TV banner shows the teams, each phone shows "You are in team N" with the teammates, and `/host` lists them with "🔀 New teams" (draws again). In the payout panel a dragged player's whole team moves with them.
+**Teams (added 27 Dec):** when the host draws a team game, the app draws random teams from the players still in the game (`MINIGAME_TEAMS` in the config; logged, undoable). Cup flip and Puzzle relay: 2 teams, sizes differ by at most 1. Candle and plate and Bottle reach: pairs. Don't get caught in the picture: one random catcher against everyone else (the catcher starts in the Catcher zone of the payout panel; "🔀 New catcher" draws again). **OPEN:** with an odd number of players for pairs, one pair becomes a team of 3 (default). The TV banner shows the teams, each phone shows "You are in team N" with the teammates, and `/host` lists them with "🔀 New teams" (draws again). In the payout panel a dragged player's whole team moves with them.
 
 Confirmed: Happy New Year scramble uses Ranked. Cup flip replaced the TV clip quiz (26 Dec). In Don't get caught in the picture it is 1 vs 9 (10 players), so every dodger loses 1 for each person caught.
 
