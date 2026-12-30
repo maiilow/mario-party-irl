@@ -527,7 +527,8 @@ function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) 
                   <PlayerAvatar player={p} size={30} />
                   <div className="min-w-0">
                     <div className="font-black text-sm leading-tight truncate">{p.realName}{p.id === playerId ? ' (you)' : ''}{p.left ? ' 🏠' : ''}</div>
-                    {now && <div className="text-[11px] font-black leading-tight" style={{ color: '#d4a93e' }}>🎲 Their turn</div>}
+                    {/* whose turn it is shows by the gold frame alone */}
+                    <div className="text-xs font-bold leading-tight truncate" style={{ color: 'rgba(255,255,255,0.5)' }}>{p.character}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 mt-1.5 text-sm font-black tabular-nums">
