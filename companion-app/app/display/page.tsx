@@ -478,7 +478,7 @@ function ChallengeBanner({ state }: { state: GameState }) {
 
 // Everything that touches more than the active player (log lines marked big: attacks, steals,
 // Haunted Mirror, Shooting Star, battle results) pops up in the middle of the screen this long.
-const BIG_EVENT_MS = 5000;
+const BIG_EVENT_MS = 10_000;
 // Older than this when the screen first gets to show it (asleep, hidden for long): skipped
 const BIG_BACKLOG_MS = 2 * 60_000;
 
