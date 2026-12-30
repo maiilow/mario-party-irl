@@ -794,26 +794,27 @@ function Overview({ state }: { state: GameState }) {
         {/* Right sidebar (not at the end: the bonus Stars and the winner get the full width) */}
         {/* A third of the width while playing; narrow during the minigame, so its banner keeps room */}
         {!finished && <div className="shrink-0 flex flex-col gap-4 min-h-0" style={{ width: big ? 'calc((100% - 1.5rem) / 3)' : '16rem', paddingBottom: '3rem' /* ends above the sound button */ }}>
-          {/* Star */}
-          {state.phase !== 'finished' && <div className="cc-card p-4" style={{ background: '#2d3f7a' }}>
-            <div className="flex items-center gap-3">
-              <span className="text-4xl">⭐</span>
+          {/* Star and whose turn: side by side while playing (more room for the log), stacked in the narrow sidebar */}
+          <div className={big ? 'flex gap-3' : 'flex flex-col gap-4'}>
+          {state.phase !== 'finished' && <div className={`cc-card ${big ? 'px-4 py-3 shrink-0' : 'p-4'}`} style={{ background: '#2d3f7a' }}>
+            <div className="flex items-center gap-3 h-full">
+              <span className={big ? 'text-3xl' : 'text-4xl'}>⭐</span>
               <div>
-                <div className="font-black text-xl leading-tight">Star at spot {state.starSpot}</div>
-                <div className="text-base font-bold" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
+                <div className="font-black text-xl leading-tight whitespace-nowrap">{big ? `Spot ${state.starSpot}` : `Star at spot ${state.starSpot}`}</div>
+                <div className="text-base font-bold whitespace-nowrap" style={{ color: '#d4a93e' }}>🪙 {CONFIG.starPrice} coins</div>
               </div>
             </div>
           </div>}
 
           {/* Whose turn */}
           {currentPlayer && state.phase === 'playing' && (
-            <div className="cc-card p-4">
-              <div className="flex items-center gap-3">
-                <Avatar player={currentPlayer} size={48} />
-                <div>
-                  <div className="font-black text-xl">{currentPlayer.realName} is rolling</div>
+            <div className={`cc-card ${big ? 'px-4 py-3 flex-1 min-w-0' : 'p-4'}`}>
+              <div className="flex items-center gap-3 h-full">
+                <Avatar player={currentPlayer} size={big ? 44 : 48} />
+                <div className="min-w-0">
+                  <div className="font-black text-xl leading-tight truncate">{currentPlayer.realName} is rolling</div>
                   {nextIds.length > 0 && (
-                    <div className="text-sm text-white/50 font-bold mt-0.5">
+                    <div className="text-sm text-white/50 font-bold mt-0.5 truncate">
                       Then {nextIds.map(id => state.players[id]?.realName).filter(Boolean).join(' and ')}
                     </div>
                   )}
@@ -821,6 +822,7 @@ function Overview({ state }: { state: GameState }) {
               </div>
             </div>
           )}
+          </div>
 
           {/* Log */}
           {recentLog.length > 0 && (
