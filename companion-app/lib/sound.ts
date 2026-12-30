@@ -143,6 +143,14 @@ export function playBowserResult(at = 0) {
   note(N.C3, at + 0.02, 0.5, { type: 'square', gain: 0.06, glideTo: N.C3 * 0.7 });
 }
 
+/** Something happened to more than one player (an attack, a steal, a battle result): a swoop and a two-note hit. */
+export function playBigEvent() {
+  note(N.C6, 0, 0.22, { type: 'sine', gain: 0.12, glideTo: N.C5 });
+  note(N.E5, 0.2, 0.16, { type: 'square', gain: 0.1 });
+  note(N.A5, 0.36, 0.5, { type: 'square', gain: 0.1 });
+  note(N.A4, 0.36, 0.5, { type: 'triangle', gain: 0.22 });
+}
+
 /** A quiz answer is revealed: ta-da! */
 export function playReveal() {
   note(N.G4, 0, 0.12, { type: 'square', gain: 0.12 });

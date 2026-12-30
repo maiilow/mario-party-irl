@@ -9,7 +9,7 @@ import type { GameState, LogEntry, Player } from '@/lib/game.types';
 import LobbyDisplay from './LobbyDisplay';
 import DisplayFrame, { displayZoom } from './DisplayFrame';
 import SoundCues, { useCue } from './SoundCues';
-import { playBonusLand, playWinner } from '@/lib/sound';
+import { playBigEvent, playBonusLand, playWinner } from '@/lib/sound';
 import BonusRace from '../BonusRace';
 import { StarFlyer, usePlayback, useReveal } from '../BonusFly';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -503,8 +503,10 @@ function BigEventOverlay({ state }: { state: GameState }) {
   const e = state.log
     .filter(l => l.big && !done.includes(l.id) && l.timestamp > openedAt - 3000 && now - l.timestamp < BIG_BACKLOG_MS)
     .at(-1) ?? null; // the oldest one still to show (the log is newest first)
+  const played = useRef<string | null>(null);
   useEffect(() => {
     if (!e || !visible) return;
+    if (played.current !== e.id) { played.current = e.id; playBigEvent(); } // once per popup
     const t = setTimeout(() => setDone(d => [...d, e.id].slice(-100)), BIG_EVENT_MS);
     return () => clearTimeout(t);
   }, [e?.id, visible]); // eslint-disable-line react-hooks/exhaustive-deps
