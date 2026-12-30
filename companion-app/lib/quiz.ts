@@ -93,3 +93,19 @@ export async function quizPhoto(id: string, full = false): Promise<Blob | null> 
   const file = await db.storage.from(QUIZ.photoBucket).download(path);
   return file.data ?? null;
 }
+
+/**
+ * Ties every test submission (sender "Test", game_id set) to this game, so a new test
+ * game can use them again. Guest submissions (game_id empty) are never touched.
+ */
+export async function tieTestSubmissions(gameId: string): Promise<{ photos: number; quotes: number }> {
+  const { data, error } = await serverClient()
+    .from('quiz_submissions')
+    .update({ game_id: gameId })
+    .eq('submitter', 'Test')
+    .not('game_id', 'is', null)
+    .select('kind');
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  return { photos: rows.filter(r => r.kind === 'photo').length, quotes: rows.filter(r => r.kind === 'quote').length };
+}

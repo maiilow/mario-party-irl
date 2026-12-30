@@ -542,6 +542,18 @@ function Lobby({ state }: { state: GameState }) {
     setBusy(false);
   }
 
+  async function testQuiz() {
+    if (!confirm('Use the test quiz photos and quotes in this game? It then draws only those, never a real guest\'s. For testing only, not at the party.')) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/test-quiz', { method: 'POST' });
+      const body = await res.json();
+      if (!res.ok) alert(body.error ?? 'Something went wrong');
+      else alert(`This game now uses ${body.photos} test photo${body.photos === 1 ? '' : 's'} and ${body.quotes} test quote${body.quotes === 1 ? '' : 's'}.`);
+    } catch { alert('No connection. Try again.'); }
+    setBusy(false);
+  }
+
   async function start() {
     if (!confirm(`Start the game with ${ids.length} players? Nobody can join after this.`)) return;
     await run({ type: 'startGame', turnOrder: ids });
@@ -611,6 +623,9 @@ function Lobby({ state }: { state: GameState }) {
             🧪 Fill with test players (everyone who hasn&apos;t joined)
           </button>
         )}
+        <button disabled={busy} onClick={testQuiz} className="cc-btn-outline w-full py-3 mt-3 text-sm font-black disabled:opacity-40">
+          🧪 Use test quiz photos in this game
+        </button>
       </div>
     </div>
   );
