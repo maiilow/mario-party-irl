@@ -621,6 +621,7 @@ Eighth session, later part (30 Dec evening), all committed, pushed and live. **S
 - **Log wording:** "Label: Result" in Title Case, "Space: +3 Coins", "1 Coin". 12 minigames (Cup blow, Memory picture, Song quiz removed).
 - **Test quiz photo:** one row (sender "Test", Kevin, cropped from his guest photo). It is tied to game `e2928e5e…`, **not** to the current test game `a1927022…` (Joe and Kevin, round 4): a quiz battle there would draw a real guest photo. Press "Use test quiz photos" in the lobby of the next test game first.
 - **Character pictures (30 Dec, late):** in `public/characters/` (made from `assets/characters-src/` by `scripts/character-images.mjs`), `image` in `CHARACTERS`. Shown in the join grid and as a corner badge on guest photos of 40 px and up (`app/PlayerAvatar.tsx`).
+- **Log wording (30 Dec, late):** Shooting Star and VS results say who pays whom ("Kevin and Lukas Each Pay Joe 1 Coin", "Kevin Beat Joe and Wins 5 Coins"); the players involved read their own version through `notes` ("You Pay Joe 1 Coin", "You Lost to Kevin"). Lines others read say "(All They Had)"; only a player's own note says "(All You Had)".
 - 245 tests pass. **Waiting on the user:** any retest findings. The party is on 31 Dec.
 
 Eighth session (30 Dec), all committed and pushed. Earlier part: The user's 29 Dec evening test with test players gave a list of feedback; all of it was built except character pictures:
