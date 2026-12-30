@@ -1049,7 +1049,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {state.bowserSpin?.playerId === playerId && <BowserWheelOverlay state={state} compact />}
       {popups.change && <ChangePopup change={popups.change} more={popups.more} onClose={popups.dismiss} />}
       {challenged && !challengeSeen && state.pendingQueue[0]?.type === 'chooseVsBattle' && (
-        <ChallengedPopup attacker={state.players[state.pendingQueue[0].attackerId]} stake={state.pendingQueue[0].stake} onClose={() => setChallengeSeen(true)} />
+        <ChallengedPopup attacker={state.players[state.pendingQueue[0].attackerId]} stake={state.pendingQueue[0].stake} onClose={() => { setChallengeSeen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
       )}
       {!(challenged && !challengeSeen) && !popups.change && elsewhere.big && <BigPopup entry={elsewhere.big} state={state} onClose={elsewhere.closeBig} />}
       {elsewhere.toast && <Toast entry={elsewhere.toast} state={state} />}

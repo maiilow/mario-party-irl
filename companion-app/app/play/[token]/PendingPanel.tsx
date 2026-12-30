@@ -319,27 +319,6 @@ function QuizPanel({ state, step, quiz, playerId, busy, send }: {
 }
 
 // ── You've been challenged ───────────────────────────────────────────────────
-// Hard to miss: a full-screen card and a buzz (Android; iPhones don't allow it).
-function ChallengeAlert({ from, stake }: { from: string; stake: number }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    try { navigator.vibrate?.([200, 100, 200, 100, 300]); } catch { /* not supported */ }
-  }, []);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.85)' }}>
-      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#c94dab', boxShadow: '0 0 0 4px #ffffff40' }}>
-        <div className="text-xs font-black uppercase tracking-widest" style={{ opacity: 0.85 }}>1 vs 1</div>
-        <div className="text-7xl my-3">⚔️</div>
-        <div className="text-3xl font-black leading-tight">{from} challenges you!</div>
-        <div className="text-base font-bold mt-2" style={{ opacity: 0.9 }}>Stake: {stake} coins. You pick the battle.</div>
-        <button onClick={() => { setOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="cc-btn w-full py-4 text-lg mt-6" style={{ background: '#fbf1dc', color: '#1b2745' }}>
-          Pick the battle
-        </button>
-      </div>
-    </div>
-  );
-}
 
 // ── Main panel ───────────────────────────────────────────────────────────────
 
@@ -480,7 +459,6 @@ export default function PendingPanel({ state, playerId, token }: {
       if (myMove) {
         body = (
           <>
-          <ChallengeAlert key={`${step.attackerId}-${step.defenderId}-${step.stake}`} from={name(step.attackerId)} stake={step.stake} />
           <Panel title={`⚔️ ${name(step.attackerId)} challenges you!`} subtitle={`Stake: ${step.stake} coins. Winner takes it all. You pick the battle.`} accent="#c94dab">
             <BattleChoice attackerId={step.attackerId} defenderId={step.defenderId} busy={busy}
               onPick={battleId => answer({ type: 'chooseVsBattle', battleId })} />
