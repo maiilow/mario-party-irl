@@ -476,13 +476,39 @@ function ChallengeBanner({ state }: { state: GameState }) {
   );
 }
 
-// Attacks, steals and events where others pay (log lines marked big) show this long, in the middle of the screen
+// Everything that touches more than the active player (log lines marked big: attacks, steals,
+// Haunted Mirror, Shooting Star, battle results) pops up in the middle of the screen this long.
 const BIG_EVENT_MS = 5000;
+// Older than this when the screen first gets to show it (asleep, hidden for long): skipped
+const BIG_BACKLOG_MS = 2 * 60_000;
+
+/** Whether this page is on screen (a hidden tab gets its timers slowed down). */
+function usePageVisible() {
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible');
+  useEffect(() => {
+    const on = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  return visible;
+}
 
 function BigEventOverlay({ state }: { state: GameState }) {
-  const now = useNow(true, 500);
-  const e = state.log.find(l => l.big);
-  if (!e || now - e.timestamp > BIG_EVENT_MS || now < e.timestamp - 3000) return null;
+  // Each popup gets its full time from when the screen can show it, one after another,
+  // so none is missed when an update comes late or the screen was in a background tab
+  const [openedAt] = useState(() => serverNow());
+  const [done, setDone] = useState<string[]>([]);
+  const visible = usePageVisible();
+  const now = useNow(true, 1000);
+  const e = state.log
+    .filter(l => l.big && !done.includes(l.id) && l.timestamp > openedAt - 3000 && now - l.timestamp < BIG_BACKLOG_MS)
+    .at(-1) ?? null; // the oldest one still to show (the log is newest first)
+  useEffect(() => {
+    if (!e || !visible) return;
+    const t = setTimeout(() => setDone(d => [...d, e.id].slice(-100)), BIG_EVENT_MS);
+    return () => clearTimeout(t);
+  }, [e?.id, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!e || !visible) return null;
   const p = e.playerId ? state.players[e.playerId] : null;
   const [title, ...rest] = e.description.split(': ');
   return (

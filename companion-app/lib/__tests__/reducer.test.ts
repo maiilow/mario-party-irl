@@ -727,6 +727,7 @@ describe('vs space and 1 vs 1 battles', () => {
     s = dispatch(s, { type: 'answerPending', id: 'e5', playerId: 'p2', answer: { type: 'deathroll' } }, seq(0)); // 1
     expect(s.current.players['p1'].coins).toBe(17 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(13);
+    expect(s.current.log.find(l => / beat /.test(l.description))?.big).toBe(true); // the result pops up on the screen
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
   });
@@ -854,6 +855,7 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
     expect(s.current.log[1].description).toMatch(/Nobody Guessed Right/);
+    expect(s.current.log[1].big).toBe(true); // a tie touches both: the screen pops it up
     s = dispatch(s, { type: 'undo', id: 'u1' });
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'vsBattle', quiz: { answer: 'Joe' } });
   });

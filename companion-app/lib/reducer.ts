@@ -242,7 +242,8 @@ function payStake(state: GameState, winnerId: string, loserId: string, stake: nu
   const actual = Math.min(stake, state.players[loserId].coins);
   state = addCoins(state, loserId, -actual);
   state = addCoins(state, winnerId, actual);
-  return addLog(state, logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${actual} Coins`, actual));
+  // A battle result touches both players: the screen and the other phones pop it up
+  return addLog(state, { ...logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${actual} Coins`, actual), big: true });
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
@@ -605,7 +606,7 @@ function finishVsBattle(state: GameState, step: Extract<PendingStep, { type: 'vs
     const names = `${state.players[step.attackerId].realName} and ${state.players[step.defenderId].realName}`;
     const both = !!step.quiz?.answer && step.quiz.guesses?.[step.attackerId] === step.quiz.answer;
     const why = step.quiz ? (both ? 'Both Right at the Same Moment' : 'Nobody Guessed Right') : 'Tie';
-    state = addLog(state, logEntry(null, `${battle.name}: ${why}, ${names} Keep Their Coins`));
+    state = addLog(state, { ...logEntry(null, `${battle.name}: ${why}, ${names} Keep Their Coins`), big: true });
   } else {
     const loserId = winnerId === step.attackerId ? step.defenderId : step.attackerId;
     state = payStake(state, winnerId, loserId, step.stake, battle.name);
