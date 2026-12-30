@@ -610,6 +610,8 @@ describe('event space', () => {
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 17 }, seq(0.9));
     s = dispatch(s, { type: 'answerPending', id: 'a1', playerId: 'p1', answer: { type: 'shootingStar' } }, seq(0));
     expect(s.current.players['p1'].coins).toBe(15 + CONFIG.landingCoins); // gained nothing
+    expect(s.current.log[1].description).toMatch(/^Shooting Star: \S+ Has No Coins$/);
+    expect(s.current.log[1].notes?.['p2']).toBe('Shooting Star: Drawn, but You Have No Coins');
     expect(s.current.players['p2'].coins).toBe(0);
   });
 
@@ -626,7 +628,11 @@ describe('event space', () => {
     const paid = ['p2', 'p3', 'p4'].filter(id => s.current.players[id].coins === CONFIG.startCoins - 1);
     expect(paid).toHaveLength(2);
     expect(s.current.players['p1'].coins).toBe(CONFIG.startCoins + 2 + CONFIG.landingCoins);
-    expect(s.current.log[1].description).toMatch(/Shooting Star: .* pay 1 Coin Each, \+2 Coins/);
+    // Says who pays whom; each player reads their own version
+    const line = s.current.log[1];
+    expect(line.description).toMatch(/^Shooting Star: p\d and p\d Each Pay p1 1 Coin$/);
+    expect(line.notes?.['p1']).toMatch(/^Shooting Star: p\d and p\d Each Pay You 1 Coin$/);
+    for (const id of paid) expect(line.notes?.[id]).toBe('Shooting Star: You Pay p1 1 Coin');
     expect(s.current.log[1].big).toBe(true); // others paid: the screen and the other phones pop it up
   });
 });
@@ -732,7 +738,11 @@ describe('vs space and 1 vs 1 battles', () => {
     s = dispatch(s, { type: 'answerPending', id: 'e5', playerId: 'p2', answer: { type: 'deathroll' } }, seq(0)); // 1
     expect(s.current.players['p1'].coins).toBe(17 + CONFIG.landingCoins);
     expect(s.current.players['p2'].coins).toBe(13);
-    expect(s.current.log.find(l => / beat /.test(l.description))?.big).toBe(true); // the result pops up on the screen
+    const result = s.current.log.find(l => / Beat /.test(l.description));
+    expect(result?.big).toBe(true); // the result pops up on the screen
+    expect(result?.description).toMatch(/: \S+ Beat \S+ and Wins \d+ Coins?$/);
+    expect(result?.notes?.['p2']).toMatch(/: You Lost to \S+$/); // the loser's popup: no "+" under "You lost"
+    expect(result?.notes?.['p1']).toMatch(/: You Beat \S+ and Win \d+ Coins?$/);
     expect(s.current.pendingQueue).toHaveLength(0);
     expect(s.current.turnIndex).toBe(1);
   });
@@ -1989,6 +1999,11 @@ describe('Bowser wheel on the TV, and new-rules announcements', () => {
     expect(Object.fromEntries(pops(s, 'e2').map(c => [c.playerId, [c.coins, c.reason]]))).toEqual({
       p1: [-3, 'Bowser Tax: −3 Coins (All You Had)'], p2: [0, 'Bowser Tax: No Coins to Lose'],
     });
+    // Asleep with fewer coins than the cost: others read "All They Had", the player "All You Had"
+    s = patch(mk2(), 'p1', { space: 14, coins: 1 });
+    s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });
+    expect(s.current.log.find(l => l.bowserHit)?.description).toBe('Bowser Asleep: −1 Coin (All They Had)');
+    expect(pops(s, 'e1')[0].reason).toBe('Bowser Asleep: −1 Coin (All You Had)');
     // Asleep with 0 coins
     s = patch(mk2(), 'p1', { space: 14, coins: 0 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 15 });

@@ -120,8 +120,13 @@ function setPlayer(state: GameState, player: Player): GameState {
 }
 
 // What a fixed loss really cost a player who had fewer coins: "−5 coins", "−3 coins (all you had)", "no coins to lose"
-function lossText(lost: number, wanted: number): string {
-  return lost === 0 ? 'No Coins to Lose' : lost < wanted ? `−${coinCount(lost)} (All You Had)` : `−${coinCount(lost)}`;
+function lossText(lost: number, wanted: number, who: 'You' | 'They' = 'They'): string {
+  return lost === 0 ? 'No Coins to Lose' : lost < wanted ? `−${coinCount(lost)} (All ${who} Had)` : `−${coinCount(lost)}`;
+}
+
+/** "Kevin", "Kevin and Lukas", "Kevin, Lukas and Joe". */
+function nameList(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /** "1 Coin", "5 Coins": an amount of coins for log lines. */
@@ -247,8 +252,15 @@ function payStake(state: GameState, winnerId: string, loserId: string, stake: nu
   const actual = Math.min(stake, state.players[loserId].coins);
   state = addCoins(state, loserId, -actual);
   state = addCoins(state, winnerId, actual);
+  const w = state.players[winnerId].realName, l = state.players[loserId].realName;
+  const text = actual > 0 ? `${label}: ${w} Beat ${l} and Wins ${coinCount(actual)}` : `${label}: ${w} Beat ${l}, ${l} Has No Coins to Pay`;
+  // Each of the two reads their own version
+  const notes = {
+    [winnerId]: actual > 0 ? `${label}: You Beat ${l} and Win ${coinCount(actual)}` : `${label}: You Beat ${l}, but ${l} Has No Coins`,
+    [loserId]: actual > 0 ? `${label}: You Lost to ${w}` : `${label}: You Lost to ${w}, No Coins to Pay`,
+  };
   // A battle result touches both players: the screen and the other phones pop it up
-  return addLog(state, { ...logEntry(winnerId, `${label}: ${state.players[winnerId].realName} beat ${state.players[loserId].realName}, +${coinCount(actual)}`, actual), big: true });
+  return addLog(state, { ...logEntry(winnerId, text, actual), notes, big: true });
 }
 
 // ─── Space effects ────────────────────────────────────────────────────────────
@@ -311,15 +323,32 @@ function drawShootingStar(state: GameState, playerId: string, rng: () => number)
   const payers = pool.slice(0, count);
 
   let gained = 0;
+  const paidBy: Record<string, number> = {};
   for (const id of payers) {
     const paid = loseCoinsUnlucky(state, id, CONFIG.shootingStarCoins);
     state = paid.state;
+    paidBy[id] = paid.lost;
     gained += paid.lost;
   }
   state = addCoins(state, playerId, gained);
-  const names = payers.map(id => state.players[id].realName);
-  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return addLog(state, { ...logEntry(playerId, `Shooting Star: ${who} ${payers.length === 1 ? 'pays' : 'pay'} ${CONFIG.shootingStarCoins} Coin${CONFIG.shootingStarCoins === 1 ? '' : 's'}${payers.length === 1 ? '' : ' Each'}, +${coinCount(gained)}`, gained), big: true }); // others pay: the screen pops it up
+  const name = (id: string) => state.players[id].realName;
+  // "Kevin and Lukas Each Pay Joe 1 Coin, Khoa Has No Coins": who pays whom, grouped by amount
+  const text = (to: string) => {
+    const amounts = [...new Set(payers.map(id => paidBy[id]))].filter(a => a > 0).sort((a, b) => b - a);
+    const parts = amounts.map(a => {
+      const ids = payers.filter(id => paidBy[id] === a);
+      return `${nameList(ids.map(name))} ${ids.length === 1 ? 'Pays' : 'Each Pay'} ${to} ${coinCount(a)}`;
+    });
+    const broke = payers.filter(id => paidBy[id] === 0);
+    if (broke.length) parts.push(`${nameList(broke.map(name))} ${broke.length === 1 ? 'Has' : 'Have'} No Coins`);
+    return `Shooting Star: ${parts.join(', ')}`;
+  };
+  // Each player reads their own version: the lander "…Pay You…", a payer "You Pay Joe 1 Coin"
+  const notes: Record<string, string> = { [playerId]: text('You') };
+  for (const id of payers) {
+    notes[id] = paidBy[id] > 0 ? `Shooting Star: You Pay ${name(playerId)} ${coinCount(paidBy[id])}` : `Shooting Star: Drawn, but You Have No Coins`;
+  }
+  return addLog(state, { ...logEntry(playerId, text(name(playerId)), gained), notes, big: true }); // others pay: the screen pops it up
 }
 
 /** Yoshi's Egg, once the player taps it: draw what's inside. */
@@ -412,7 +441,8 @@ function applyBowserSpace(state: GameState, playerId: string, rng: () => number)
   if (state.round <= CONFIG.bowserSleepRounds) {
     const lost = Math.min(state.players[playerId].coins, CONFIG.bowserSleepCost);
     state = addCoins(state, playerId, -lost);
-    state = addLog(state, { ...logEntry(playerId, `Bowser Asleep: ${lossText(lost, CONFIG.bowserSleepCost)}`, -lost), bowserHit: 'Bowser is asleep' });
+    state = addLog(state, { ...logEntry(playerId, `Bowser Asleep: ${lossText(lost, CONFIG.bowserSleepCost)}`, -lost), bowserHit: 'Bowser is asleep',
+      ...(lost < CONFIG.bowserSleepCost && lost > 0 ? { notes: { [playerId]: `Bowser Asleep: ${lossText(lost, CONFIG.bowserSleepCost, 'You')}` } } : {}) });
     return state;
   }
 
@@ -432,7 +462,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const lost = Math.floor(p.coins / 2);
       state = addCoins(state, playerId, -lost);
       state = addLog(state, logEntry(playerId, lost > 0 ? `Bowser's Toll: −${coinCount(lost)}`
-        : p.coins === 0 ? "Bowser's Toll: No Coins to Lose" : "Bowser's Toll: Half of 1 Coin Rounds Down, Nothing Lost", -lost));
+        : p.coins === 0 ? "Bowser's Toll: No Coins to Lose" : "Bowser's Toll: Nothing to Lose", -lost));
       return state;
     }
 
@@ -444,7 +474,8 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       } else {
         const lost = Math.min(p.coins, CONFIG.starGrabFallback);
         state = addCoins(state, playerId, -lost);
-        state = addLog(state, logEntry(playerId, `Bowser's Star Grab: No Star, ${lossText(lost, CONFIG.starGrabFallback)}`, -lost));
+        state = addLog(state, { ...logEntry(playerId, `Bowser's Star Grab: No Star, ${lossText(lost, CONFIG.starGrabFallback)}`, -lost),
+          ...(lost < CONFIG.starGrabFallback && lost > 0 ? { notes: { [playerId]: `Bowser's Star Grab: No Star, ${lossText(lost, CONFIG.starGrabFallback, 'You')}` } } : {}) });
       }
       return state;
     }
@@ -453,7 +484,7 @@ function applyBowserEvent(state: GameState, playerId: string, eventId: BowserEve
       const notes: Record<string, string> = {};
       for (const id of state.turnOrder) {
         const lost = Math.min(state.players[id].coins, 5);
-        if (lost < 5) notes[id] = `Bowser Tax: ${lossText(lost, 5)}`;
+        if (lost < 5) notes[id] = `Bowser Tax: ${lossText(lost, 5, 'You')}`;
         state = addCoins(state, id, -lost);
       }
       state = addLog(state, { ...logEntry(null, 'Bowser Tax: Everyone −5 Coins'), ...(Object.keys(notes).length ? { notes } : {}) });
