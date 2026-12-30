@@ -151,7 +151,7 @@ Before the game starts (`lobby`), `/` is the join screen: players pick a free ch
 ### `/host` — Host dashboard
 - Behind the host PIN (`/login`, then a cookie); host actions are checked by that cookie (scripts may still send `pin` in the body)
 - **🧪 Fill with test players** (lobby, 30 Dec, for testing the layout): every guest who hasn't joined joins with a free character (`/api/test-fill`, host only; one logged, undoable `join` each, with a player link)
-- **Layout (30 Dec):** the right column (Star, minigame payout, latest changes) takes 40% of the width, so the payout lanes hold all ten players without scrolling; player rows are compact (name and "Went home" on one line)
+- **Layout (30 Dec):** the header runs across the whole page; below it the player table takes about half the width (at most 44rem) with tall rows (40 px photos, large numbers, name and "Went home" on one line), and the right column (Star, minigame payout, latest changes) takes the rest, so the payout lanes hold all ten players without scrolling
 - Full player table with − / + controls for Stars and coins (dispatches `hostAdjust`)
 - Star location selector (buttons 1–4; dispatches `moveStar`)
 - Draw minigame — once the round is over, the host taps "Draw minigame" and the app picks a random game not drawn before. It is shown on `/host`, `/` and every phone. Undo puts it back

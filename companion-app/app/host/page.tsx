@@ -648,38 +648,40 @@ function Dashboard({ state }: { state: GameState }) {
   const recentLog = state.log.slice(0, 8); // newest first
 
   return (
-    <div className="min-h-screen p-6 flex gap-6" style={{ background: '#1b2745' }}>
-      {/* Left — player table */}
-      <div className="flex-1 min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div>
-            <h1 className="text-2xl font-black whitespace-nowrap">Host dashboard</h1>
-            <p className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
-              Round {state.round} of {CONFIG.rounds} · {state.turnOrder.length} players
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <a href="/display" target="_blank" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
-            <a href="/materials" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
-            <ResetButton busy={busy} run={run} />
+    <div className="min-h-screen p-6" style={{ background: '#1b2745' }}>
+      {/* Header across the whole page, so the columns below start right under it */}
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-2xl font-black whitespace-nowrap">Host dashboard</h1>
+          <p className="text-sm font-bold" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            Round {state.round} of {CONFIG.rounds} · {state.turnOrder.length} players
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href="/display" target="_blank" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>TV screen</a>
+          <a href="/materials" className="px-4 py-2 rounded-full text-sm font-black whitespace-nowrap" style={{ border: '2px solid #d4a93e', color: '#d4a93e' }}>Materials</a>
+          <ResetButton busy={busy} run={run} />
+          <button
+            disabled={busy}
+            onClick={() => run({ type: 'undo' })}
+            className="cc-btn-outline px-4 py-2 text-sm font-black whitespace-nowrap flex items-center gap-1 disabled:opacity-40"
+          >
+            ↺ Undo
+          </button>
+          {state.phase !== 'finished' && (
             <button
               disabled={busy}
-              onClick={() => run({ type: 'undo' })}
-              className="cc-btn-outline px-4 py-2 text-sm font-black whitespace-nowrap flex items-center gap-1 disabled:opacity-40"
+              onClick={() => run({ type: 'nextRound' })}
+              className="cc-btn px-4 py-2 text-sm font-black whitespace-nowrap disabled:opacity-40"
             >
-              ↺ Undo
+              {lastRound ? 'Finish game' : 'Start next round'}
             </button>
-            {state.phase !== 'finished' && (
-              <button
-                disabled={busy}
-                onClick={() => run({ type: 'nextRound' })}
-                className="cc-btn px-4 py-2 text-sm font-black whitespace-nowrap disabled:opacity-40"
-              >
-                {lastRound ? 'Finish game' : 'Start next round'}
-              </button>
-            )}
-          </div>
+          )}
         </div>
+      </div>
+    <div className="flex gap-6">
+      {/* Left — player table: not too wide, with tall rows; the right column gets the rest */}
+      <div className="shrink-0 min-w-0" style={{ width: 'min(44rem, 50%)' }}>
 
         {state.phase === 'minigame' && (
           <div className="cc-card p-4 mb-4 font-bold" style={{ outline: '2px solid #d4a93e' }}>
@@ -704,13 +706,12 @@ function Dashboard({ state }: { state: GameState }) {
           </div>
 
           {players.map(p => (
-            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_0.6fr] items-center gap-2 px-3 py-1.5"
+            <div key={p.id} className="cc-card grid grid-cols-[2fr_1fr_1fr_1fr_0.6fr] items-center gap-2 px-4 py-2.5"
               style={p.left ? { opacity: 0.45 } : undefined}>
               <div className="flex items-center gap-2 min-w-0">
-                <Avatar player={p} size={28} />
-                {/* Name and "Went home" on one line keep the rows short */}
+                <Avatar player={p} size={40} />
                 <div className="min-w-0 flex items-baseline gap-2">
-                  <div className="font-bold truncate">{p.realName}</div>
+                  <div className="font-black text-lg leading-tight truncate">{p.realName}</div>
                   {p.left ? (
                     <div className="text-xs font-bold shrink-0" style={{ color: 'rgba(255,255,255,0.6)' }}>🏠 Went home</div>
                   ) : state.phase !== 'finished' && (
@@ -726,13 +727,13 @@ function Dashboard({ state }: { state: GameState }) {
               {/* Stars */}
               <div className="flex items-center justify-center gap-1.5">
                 {!p.left && <AdjustButton label="−" onClick={() => adjust(p.id, undefined, -1)} />}
-                <span className="font-black w-5 text-center tabular-nums">{p.stars}</span>
+                <span className="font-black text-lg w-6 text-center tabular-nums">{p.stars}</span>
                 {!p.left && <AdjustButton label="+" onClick={() => adjust(p.id, undefined, 1)} />}
               </div>
               {/* Coins */}
               <div className="flex items-center justify-center gap-1.5">
                 {!p.left && <AdjustButton label="−" onClick={() => adjust(p.id, -1)} />}
-                <span className="font-black w-6 text-center tabular-nums">{p.coins}</span>
+                <span className="font-black text-lg w-8 text-center tabular-nums">{p.coins}</span>
                 {!p.left && <AdjustButton label="+" onClick={() => adjust(p.id, 1)} />}
               </div>
               {/* Items */}
@@ -745,14 +746,14 @@ function Dashboard({ state }: { state: GameState }) {
                 ))}
               </div>
               {/* Space */}
-              <div className="text-center font-bold">{p.space === null ? '—' : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
+              <div className="text-center font-black text-lg">{p.space === null ? '—' : p.space}{p.reversed && <span title="Next move goes backwards"> ↩</span>}</div>
             </div>
           ))}
         </div>
       </div>
 
       {/* Right sidebar: wide, so the minigame payout lanes hold everyone without scrolling */}
-      <div className="shrink-0 flex flex-col gap-4" style={{ width: '40%', minWidth: '18rem', maxWidth: '42rem' }}>
+      <div className="flex-1 min-w-[18rem] flex flex-col gap-4">
         {state.phase === 'finished' && <BonusStarsPanel state={state} busy={busy} run={run} />}
 
         {/* Star location */}
@@ -809,6 +810,7 @@ function Dashboard({ state }: { state: GameState }) {
             </div>
           </div>
         )}
+      </div>
       </div>
       {askNextRound && state.phase === 'minigame' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
