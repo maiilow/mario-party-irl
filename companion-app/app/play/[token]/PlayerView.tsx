@@ -7,7 +7,7 @@ import { ALL_ITEM_IDS, BONUS_STARS, EVENTS, ITEMS, CONFIG, MINIGAME_TEAMS, RULE_
 import Egg from './Egg';
 import { BONUS_REVEAL_MS, finalRevealMs } from '@/lib/bonusRace';
 import { positionName } from '@/lib/board-utils';
-import type { ItemId, GameState, LogEntry, PlayerChange } from '@/lib/game.types';
+import type { ItemId, GameState, LogEntry, PlayerChange, Player } from '@/lib/game.types';
 import { groupLog, groupedText, landedSpace } from '@/lib/logGroups';
 import PendingPanel from './PendingPanel';
 import { ITEM_HOW, ITEM_ICON, ItemEffect } from '@/lib/itemDisplay';
@@ -489,6 +489,21 @@ function BigPopup({ entry, state, onClose }: { entry: LogEntry; state: GameState
   );
 }
 
+/** You were picked for a battle (same space or VS Space): you choose which battle to play. */
+function ChallengedPopup({ attacker, stake, onClose }: { attacker?: Player; stake: number; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[55] flex items-center justify-center p-6" style={{ background: 'rgba(10,16,32,0.8)' }}>
+      <div className="cc-pop w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: '#2d3f7a', boxShadow: '0 0 0 4px #c94dab' }}>
+        <div className="text-xs font-black uppercase tracking-widest" style={{ color: '#f0a3dd' }}>⚔️ You&apos;ve been challenged!</div>
+        {attacker && <div className="flex justify-center my-3"><PlayerAvatar player={attacker} size={72} /></div>}
+        <div className="text-2xl font-black leading-tight">{attacker?.realName ?? 'Someone'} picked you for a VS battle</div>
+        <div className="text-base font-bold mt-2" style={{ color: '#d4a93e' }}>🪙 {stake} {stake === 1 ? 'coin' : 'coins'} at stake</div>
+        <button onClick={onClose} className="cc-btn w-full py-3 text-base mt-5" style={{ background: '#fbf1dc', color: '#1b2745' }}>Pick the battle</button>
+      </div>
+    </div>
+  );
+}
+
 // ── Scores tab ────────────────────────────────────────────────────────────────
 function ScoresTab({ state, playerId }: { state: GameState; playerId: string }) {
   const ranked = Object.values(state.players).sort((a, b) => b.stars - a.stars || b.coins - a.coins);
@@ -724,10 +739,16 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
   // Challenged to a battle: back to the Me tab, where the choice is
   const challenged = state?.pendingQueue[0]?.type === 'chooseVsBattle' && pendingResponder(state) === playerId;
   const [wasChallenged, setWasChallenged] = useState(false);
+  const [challengeSeen, setChallengeSeen] = useState(false);
   if (challenged !== wasChallenged) {
     setWasChallenged(challenged);
+    setChallengeSeen(false);
     if (challenged) setTab('home');
   }
+  // …and a popup that says so (and a buzz, on phones that allow it)
+  useEffect(() => {
+    if (challenged) try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+  }, [challenged]);
   // Bonus Stars count as revealed on the phone once the TV race is over
   const [clock, setClock] = useState(() => serverNow());
   const winnerShownAt = state?.winnerRevealedAt ? state.winnerRevealedAt + finalRevealMs(Object.keys(state.players).length) : 0;
@@ -1027,7 +1048,10 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       {/* Landed on Bowser: the wheel spins on this phone too; the result pops up once it stops */}
       {state.bowserSpin?.playerId === playerId && <BowserWheelOverlay state={state} compact />}
       {popups.change && <ChangePopup change={popups.change} more={popups.more} onClose={popups.dismiss} />}
-      {!popups.change && elsewhere.big && <BigPopup entry={elsewhere.big} state={state} onClose={elsewhere.closeBig} />}
+      {challenged && !challengeSeen && state.pendingQueue[0]?.type === 'chooseVsBattle' && (
+        <ChallengedPopup attacker={state.players[state.pendingQueue[0].attackerId]} stake={state.pendingQueue[0].stake} onClose={() => setChallengeSeen(true)} />
+      )}
+      {!(challenged && !challengeSeen) && !popups.change && elsewhere.big && <BigPopup entry={elsewhere.big} state={state} onClose={elsewhere.closeBig} />}
       {elsewhere.toast && <Toast entry={elsewhere.toast} state={state} />}
 
     </div>

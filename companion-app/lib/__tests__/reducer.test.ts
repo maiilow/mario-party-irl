@@ -650,6 +650,11 @@ describe('vs space and 1 vs 1 battles', () => {
     expect(s.current.pendingQueue[0]).toMatchObject({ type: 'chooseVsOpponent' });
   });
 
+  it('the challenge is big: the screen announces the battle', () => {
+    const line = challenged().current.log.find(e => e.description.startsWith('VS Battle:'))!;
+    expect(line.big).toBe(true);
+  });
+
   it('cannot challenge yourself', () => {
     let s = patch(mk2(), 'p1', { space: 9 });
     s = dispatch(s, { type: 'enterSpace', id: 'e1', playerId: 'p1', spaceId: 10 });
