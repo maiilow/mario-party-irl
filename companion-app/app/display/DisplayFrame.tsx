@@ -5,6 +5,11 @@
 // shows the same layout zoomed to 1.5×, so everything (photos, text, the QR code, the
 // Bowser wheel) grows together and still fits the screen. Any other window size is
 // fitted the same way, by whichever of its width or height runs out first.
+//
+// While full screen (the button, or the browser's own full screen filling the whole
+// screen) it holds a screen wake lock, so the computer doesn't dim, lock or start its
+// screensaver during the party. Needs https (the live site; on the LAN over http the
+// browser refuses it and nothing happens).
 import { useEffect, useState } from 'react';
 
 const DESIGN_WIDTH = 1280;
@@ -17,6 +22,34 @@ export function displayZoom(): number {
   return currentZoom;
 }
 
+/** Full screen: the page asked for it, or the browser window covers the whole screen (F11, ⌃⌘F). */
+function isFullScreen(): boolean {
+  return !!document.fullscreenElement
+    || (window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height);
+}
+
+/** Keeps the screen awake while `on`; asks again when the tab comes back (the browser drops the lock when it is hidden). */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let stopped = false;
+    const request = () => {
+      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+      navigator.wakeLock.request('screen')
+        .then(l => { if (stopped) l.release().catch(() => {}); else lock = l; })
+        .catch(() => {}); // refused (http, battery saver…): the screen may still lock
+    };
+    request();
+    document.addEventListener('visibilitychange', request);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', request);
+      lock?.release().catch(() => {});
+    };
+  }, [on]);
+}
+
 function fitZoom(): number {
   return Math.max(0.5, Math.min(window.innerWidth / DESIGN_WIDTH, window.innerHeight / DESIGN_HEIGHT));
 }
@@ -24,10 +57,12 @@ function fitZoom(): number {
 export default function DisplayFrame({ children }: { children: React.ReactNode }) {
   const [zoom, setZoom] = useState(1);
   const [full, setFull] = useState(false);
+  const [covers, setCovers] = useState(false);
+  useWakeLock(covers);
 
   useEffect(() => {
-    const fit = () => { currentZoom = fitZoom(); setZoom(currentZoom); };
-    const onFull = () => setFull(!!document.fullscreenElement);
+    const fit = () => { currentZoom = fitZoom(); setZoom(currentZoom); setCovers(isFullScreen()); };
+    const onFull = () => { setFull(!!document.fullscreenElement); setCovers(isFullScreen()); };
     fit();
     onFull();
     window.addEventListener('resize', fit);
