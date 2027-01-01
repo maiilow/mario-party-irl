@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     try {
       return await handle(req, structuredClone(body));
     } catch (e) {
-      if (!(e instanceof SaveConflict) || attempt >= 15) throw e;
+      if (!(e instanceof SaveConflict) || attempt >= 4) throw e;
       await new Promise(r => setTimeout(r, 30 + Math.random() * 120));
     }
   }

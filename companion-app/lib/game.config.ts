@@ -9,7 +9,7 @@ export const CONFIG = {
   landingCoins: 3,     // landing (own roll) on a space in LANDING_COINS_SPACES: +3, after everything else that move brings
   coinsLoss: 3,
   itemLimit: 3,
-  undoLimit: 30,
+  undoLimit: 6,
   signInDays: 7,       // a device that typed the party password or host PIN stays signed in this long
   maxRoll: 10,
   mushRoll: 3,         // extra spaces from Mushroom
