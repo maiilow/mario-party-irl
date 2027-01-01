@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { roleFor, signIn, signedInAs, type Role } from './lib/auth';
 
 const GUEST_PAGES = ['/', '/rejoin', '/submit', '/display'];
-const HOST_PAGES = ['/host', '/materials'];
+const HOST_PAGES = ['/host', '/materials', '/quizround'];
 const GUEST_APIS = ['/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/'];
 
 function needed(path: string): { role: Role; api: boolean } | null {
@@ -44,5 +44,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/rejoin', '/submit', '/display', '/host', '/materials', '/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/:path*'],
+  matcher: ['/', '/rejoin', '/submit', '/display', '/host', '/materials', '/quizround', '/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/:path*'],
 };
