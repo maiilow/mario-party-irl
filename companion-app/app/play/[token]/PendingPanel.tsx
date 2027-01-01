@@ -219,9 +219,12 @@ function QuizPanel({ state, step, quiz, playerId, busy, send }: {
   const guessed = players.filter(id => quiz.guesses?.[id]).length;
   const question = quiz.kind === 'photo' ? 'Who is in the photo?' : 'Who is the quote about?';
 
-  // Time's up on this phone: ask the server to reveal (it checks the time itself)
+  // Time's up: the two duelists' phones ask the server to reveal (it checks the time itself),
+  // a moment apart; the host page asks too. Not every phone: ten requests in the same second
+  // jammed the server at the party.
   const deadline = quizDeadline(quiz);
-  const timeUp = !!deadline && now >= deadline && !quiz.answer;
+  const [jitter] = useState(() => 500 + Math.random() * 2500);
+  const timeUp = duelist && !!deadline && now >= deadline + jitter && !quiz.answer;
   const sentTimeUp = useRef(false);
   useEffect(() => {
     if (!timeUp || sentTimeUp.current) return;

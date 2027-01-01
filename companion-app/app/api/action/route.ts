@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
     try {
       return await handle(req, structuredClone(body));
     } catch (e) {
-      if (!(e instanceof SaveConflict) || attempt >= 4) throw e;
+      if (!(e instanceof SaveConflict)) throw e;
+      if (attempt >= 4) return NextResponse.json({ error: 'Busy, tap again' }, { status: 409 });
       await new Promise(r => setTimeout(r, 30 + Math.random() * 120));
     }
   }
