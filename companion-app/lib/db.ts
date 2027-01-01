@@ -15,16 +15,38 @@ function serverClient() {
 // the undo history in game_history, which only the server reads. Older versions kept
 // the history inside game_state.store, which is still read as a fallback.
 export async function loadStore(): Promise<GameStore> {
+  return (await loadVersioned()).store;
+}
+
+/** Another request saved the game after this one read it: read again and redo the action. */
+export class SaveConflict extends Error {}
+
+/**
+ * The store plus its version (game_state.updated_at). saveStore(store, version) only
+ * writes if nobody saved in between, so two taps at the same moment can't overwrite
+ * each other (seen at the party: quiz guesses vanished while the server was slow).
+ */
+export async function loadVersioned(): Promise<{ store: GameStore; version: string | null }> {
   const db = serverClient();
-  const [stateRes, historyRes] = await Promise.all([
-    db.from('game_state').select('store').eq('id', 1).single(),
-    db.from('game_history').select('history').eq('id', 1).maybeSingle(),
-  ]);
-  const store = stateRes.data?.store as { current?: GameStore['current']; history?: GameStore['history'] } | undefined;
-  if (!store?.current) return initialStore();
-  // A history inside game_state was written by an older version (it never is now), so it is the newest
-  const history = store.history ?? (historyRes.data?.history as GameStore['history'] | undefined) ?? [];
-  return { current: store.current, history };
+  for (let attempt = 0; ; attempt++) {
+    const [stateRes, historyRes] = await Promise.all([
+      db.from('game_state').select('store, updated_at').eq('id', 1).single(),
+      db.from('game_history').select('history, updated_at').eq('id', 1).maybeSingle(),
+    ]);
+    const store = stateRes.data?.store as { current?: GameStore['current']; history?: GameStore['history'] } | undefined;
+    const version = (stateRes.data?.updated_at as string | undefined) ?? null;
+    if (!store?.current) return { store: initialStore(), version };
+    // Both rows get the same time on every save; different times mean a save is halfway (state written,
+    // history not yet): wait for it, or this action's undo snapshot would miss the last action
+    const historyVersion = historyRes.data?.updated_at as string | undefined;
+    if (version && historyVersion && Date.parse(historyVersion) !== Date.parse(version) && attempt < 10) {
+      await new Promise(r => setTimeout(r, 100));
+      continue;
+    }
+    // A history inside game_state was written by an older version (it never is now), so it is the newest
+    const history = store.history ?? (historyRes.data?.history as GameStore['history'] | undefined) ?? [];
+    return { store: { current: store.current, history }, version };
+  }
 }
 
 /** Only the current state, without the undo history (much smaller). */
@@ -48,14 +70,21 @@ export async function loadGameId(): Promise<string | undefined> {
   return (data as { gameId?: string } | null)?.gameId ?? undefined;
 }
 
-export async function saveStore(store: GameStore): Promise<void> {
+export async function saveStore(store: GameStore, version?: string | null): Promise<void> {
   const db = serverClient();
   const now = new Date().toISOString();
-  // History first: once game_state changes, every screen hears about it.
+  if (version) {
+    // Only if nobody saved since this request read the game (see loadVersioned)
+    const s = await db.from('game_state').update({ store: { current: store.current }, updated_at: now })
+      .eq('id', 1).eq('updated_at', version).select('id');
+    if (s.error) throw new Error(`Saving the game failed: ${s.error.message}`);
+    if (!s.data?.length) throw new SaveConflict('The game changed in the meantime');
+  } else {
+    const s = await db.from('game_state').upsert({ id: 1, store: { current: store.current }, updated_at: now });
+    if (s.error) throw new Error(`Saving the game failed: ${s.error.message}`);
+  }
   const h = await db.from('game_history').upsert({ id: 1, history: store.history, updated_at: now });
   if (h.error) throw new Error(`Saving the undo history failed: ${h.error.message}`);
-  const s = await db.from('game_state').upsert({ id: 1, store: { current: store.current }, updated_at: now });
-  if (s.error) throw new Error(`Saving the game failed: ${s.error.message}`);
 }
 
 // A session is stored as "<gameId>:<playerId>" so a link only works in the game it was made for.

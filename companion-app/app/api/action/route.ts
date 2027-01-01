@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { signedInAs } from '@/lib/auth';
 import { allGuessed, dispatch, fixSpaceProblem, itemProblem, moveProblem, removeProblem, undoTurnProblem } from '@/lib/reducer';
 import { newActionId } from '@/lib/actionId';
-import { loadStore, saveStore, getSession, deleteSessions } from '@/lib/db';
+import { loadVersioned, saveStore, getSession, deleteSessions, SaveConflict } from '@/lib/db';
 import { VS_BATTLES } from '@/lib/game.config';
 import { pickSubmission, quizAnswer } from '@/lib/quiz';
 import type { Action } from '@/lib/game.types';
@@ -16,14 +16,27 @@ const HOST_ACTIONS = new Set([
   'startGame', 'hostAdjust', 'moveStar', 'payMinigame', 'resolveVsBattle', 'revealQuizAnswer', 'drawMinigame', 'redrawMinigame', 'drawTeams', 'dismissAnnouncement', 'drawLetter', 'nextRound', 'skipTurn', 'resetGame', 'removePlayer', 'revealBonusStar', 'revealWinner', 'undo',
 ]);
 
+type Body = { action: Action; pin?: string; token?: string };
+
 export async function POST(req: NextRequest) {
-  let body: { action: Action; pin?: string; token?: string };
+  let body: Body;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
+  // Someone else saved between our read and our save: read the new game and apply this action to it
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await handle(req, structuredClone(body));
+    } catch (e) {
+      if (!(e instanceof SaveConflict) || attempt >= 15) throw e;
+      await new Promise(r => setTimeout(r, 30 + Math.random() * 120));
+    }
+  }
+}
 
+async function handle(req: NextRequest, body: Body) {
   const { action, pin, token } = body;
   if (!action?.id || !action?.type) {
     return NextResponse.json({ error: 'Missing action.id or action.type' }, { status: 400 });
@@ -34,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Join through /api/join' }, { status: 400 });
   }
 
-  const store = await loadStore();
+  const { store, version } = await loadVersioned();
 
   // A reset gets a fresh game id from the server, which ends every player link of the old game.
   if (action.type === 'resetGame') action.gameId = crypto.randomUUID();
@@ -113,7 +126,7 @@ export async function POST(req: NextRequest) {
     const answer = await quizAnswer(step.quiz.id);
     if (answer) newStore = dispatch(newStore, { type: 'revealQuizAnswer', id: newActionId(), answer });
   }
-  await saveStore(newStore);
+  if (newStore !== store) await saveStore(newStore, version);
 
   // A removed player's old links must not open the page of whoever takes the character next.
   if (action.type === 'removePlayer' && store.current.players[action.playerId] && !newStore.current.players[action.playerId]) {
