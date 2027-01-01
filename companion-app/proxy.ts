@@ -7,7 +7,7 @@ import { roleFor, signIn, signedInAs, type Role } from './lib/auth';
 
 const GUEST_PAGES = ['/', '/rejoin', '/submit', '/display'];
 const HOST_PAGES = ['/host', '/materials', '/quizround'];
-const GUEST_APIS = ['/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/'];
+const GUEST_APIS = ['/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/', '/api/quizround/'];
 
 function needed(path: string): { role: Role; api: boolean } | null {
   if (HOST_PAGES.includes(path)) return { role: 'host', api: false };
@@ -44,5 +44,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/rejoin', '/submit', '/display', '/host', '/materials', '/quizround', '/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/:path*'],
+  matcher: ['/', '/rejoin', '/submit', '/display', '/host', '/materials', '/quizround', '/api/join', '/api/rejoin', '/api/submit', '/api/party-key', '/api/quiz/photo/:path*', '/api/quizround/:path*'],
 };

@@ -1,4 +1,4 @@
-// GET /api/quizround                      the guest submissions not yet shown in tonight's game,
+// GET /api/quizround                      the guest submissions not yet shown in tonight's game or the quiz round,
 //                                          shuffled: [{ id, kind, quote?, hasFull }] (no answers)
 // GET /api/quizround?answer=<id>          who it is (the host pressed Reveal)
 // GET /api/quizround?photo=<id>[&full=1]  the zoomed-in (or full) photo
@@ -9,6 +9,7 @@ import { createClient } from '@supabase/supabase-js';
 import { signedInAs } from '@/lib/auth';
 import { loadCurrent } from '@/lib/db';
 import { quizAnswer, quizPhoto } from '@/lib/quiz';
+import { loadRound } from '@/lib/quizround';
 
 export async function GET(req: NextRequest) {
   if ((await signedInAs(req)) !== 'host') {
@@ -28,8 +29,8 @@ export async function GET(req: NextRequest) {
     return new NextResponse(photo, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' } });
   }
 
-  const state = await loadCurrent();
-  const used = new Set(state.usedSubmissions ?? []);
+  const [state, { round }] = await Promise.all([loadCurrent(), loadRound()]);
+  const used = new Set([...(state.usedSubmissions ?? []), ...round.shown]);
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!);
   const { data, error } = await db.from('quiz_submissions')
     .select('id, kind, quote, full_path, game_id')

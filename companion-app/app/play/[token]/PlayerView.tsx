@@ -1,5 +1,6 @@
 'use client';
 
+import QuizRoundPhone from './QuizRoundPhone';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayer } from '@/lib/useGameState';
@@ -1054,6 +1055,7 @@ export default function PlayerView({ token, playerId }: { token: string; playerI
       )}
       {!(challenged && !challengeSeen) && !popups.change && elsewhere.big && <BigPopup entry={elsewhere.big} state={state} onClose={elsewhere.closeBig} />}
       {elsewhere.toast && <Toast entry={elsewhere.toast} state={state} />}
+      <QuizRoundPhone token={token} playerId={playerId} />
 
     </div>
   );

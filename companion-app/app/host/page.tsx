@@ -12,6 +12,7 @@ import { useCountdown } from '@/lib/useCountdown';
 import { ITEM_ICON } from '@/lib/itemDisplay';
 import { bonusStarsInPlay, isActive, quizWinner } from '@/lib/reducer';
 import { PlayerAvatar } from '../PlayerAvatar';
+import QuizRoundHost from './QuizRoundHost';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -867,5 +868,5 @@ export default function HostPage() {
 
   if (state.phase === 'lobby') return <Lobby state={state} />;
 
-  return <Dashboard state={state} />;
+  return <><QuizRoundHost /><Dashboard state={state} /></>;
 }
