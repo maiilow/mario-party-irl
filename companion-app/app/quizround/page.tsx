@@ -48,14 +48,14 @@ export default function QuizRound() {
   const [counts, setCounts] = useState<Record<QRFilter, number> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(() => serverNow());
+  const [now, setNow] = useState(0); // set by the timer below (reading the clock here breaks the build's prerender)
   useEffect(() => { const t = setInterval(() => setNow(serverNow()), 250); return () => clearInterval(t); }, []);
 
   const active = !!round?.active;
   const cur = round?.current ?? null;
   const revealed = !!cur?.answer;
   const endsAt = cur ? cur.startedAt + (round?.seconds ?? 10) * 1000 : 0;
-  const secondsLeft = cur && !revealed ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
+  const secondsLeft = cur && !revealed ? (now ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : round?.seconds ?? 10) : 0;
 
   // Menu: how many are left of each kind
   useEffect(() => {
